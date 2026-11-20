@@ -65,7 +65,10 @@ def test_governor_even_approved_intent_holds_responded_domain(monkeypatch,tmp_pa
     assert result["decision"]=="HOLD" and not result["mutation_authorized"]
     assert "commercial_fit_no_repeat_outbound" in result["checks"]["hard_holds"]
     review["recipient"]="buyer@example.com"
-    assert evaluate_outbound(review,context,policy=policy)["decision"]=="AUTO_SEND_ELIGIBLE"
+    decision=evaluate_outbound(review,context,policy=policy)
+    assert decision["decision"]=="ESCALATE"
+    assert decision["mutation_authorized"] is False
+    assert "commercial_offer_review_unverified" in decision["checks"]["evidence_holds"]
 
 
 def test_database_send_claim_fails_before_provider_payload(monkeypatch,tmp_path):
