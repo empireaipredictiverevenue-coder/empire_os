@@ -80,6 +80,8 @@ def review_deliverability(
     }
 
 
+
+
 def build_message_brief(
     *,
     business_name: str,
@@ -153,4 +155,103 @@ def build_message_brief(
         "drafting_only": True,
         "send_enabled": False,
         "execution_authority": "none",
+    }
+
+
+def review_relationship_first_cold_draft(
+    *, subject: str, body: str, source_ref: str | None,
+    research: Mapping[str, Any] | None,
+    contact_history: Mapping[str, Any] | None,
+    sender: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """Read-only first-touch readiness review within the existing quality owner.
+
+    The supplied research and history are *claims*, not signed Smart CRM,
+    Search Fabric or Gmail authority.  This may hold a message for additional
+    verification but can never approve, send or publish one.
+    Customer replies, support and transactional mail use their existing gates.
+    """
+    import re
+    from empire_os.business_contact_identity import POSTAL_ADDRESS
+    from empire_os.rapport_value_final_boundary import review_cold_message
+
+    r = dict(research or {})
+    history = dict(contact_history or {})
+    sender = dict(sender or {})
+    reviewed = review_cold_message(
+        subject=subject, body=body, evidence_ref=source_ref,
+    )
+    holds = list(reviewed["blockers"])
+    def require(condition: bool, code: str) -> None:
+        if not condition:
+            holds.append(code)
+
+    require(bool(_text(r.get("company_name"))), "COMPANY_NOT_IDENTIFIED")
+    require(bool(_text(r.get("recipient_department_or_role"))),
+            "ROLE_OR_DEPARTMENT_NOT_IDENTIFIED")
+    require(r.get("recipient_identity_researched") is True,
+            "RECIPIENT_IDENTITY_RESEARCH_UNVERIFIED")
+    require(r.get("decision_maker_or_department_verified") is True,
+            "APPROPRIATE_CONTACT_UNVERIFIED")
+    require(r.get("first_party_source_reviewed") is True,
+            "FIRST_PARTY_RESEARCH_UNVERIFIED")
+    url = _text(r.get("first_party_source_url"))
+    require(url.startswith("https://") and len(url) > 20,
+            "FIRST_PARTY_SOURCE_URL_MISSING")
+    observation = _text(r.get("specific_observation"))
+    require(len(observation) >= 24 and observation.casefold() in body.casefold(),
+            "USEFUL_OBSERVATION_NOT_ANCHORED_IN_COPY")
+    require(bool(_text(r.get("why_relevant_to_recipient"))),
+            "RECIPIENT_RELEVANCE_NOT_EXPLAINED")
+    require(history.get("crm_and_mail_history_checked") is True,
+            "CRM_AND_MAIL_HISTORY_UNVERIFIED")
+    require(history.get("prior_contact_exists") is False,
+            "PRIOR_CONTACT_OR_DUPLICATE_ROUTE_HOLD")
+    require(history.get("suppression_checked") is True
+            and history.get("suppressed") is False,
+            "SUPPRESSION_CLEARANCE_UNVERIFIED")
+    require(history.get("opt_out_checked") is True
+            and history.get("opted_out") is False,
+            "OPTOUT_CLEARANCE_UNVERIFIED")
+    require(sender.get("verified_identity") is True
+            and sender.get("verified_business_details") is True,
+            "VERIFIED_SENDER_AND_BUSINESS_DETAILS_REQUIRED")
+    require(bool(_text(sender.get("from_address"))),
+            "VERIFIED_FROM_ADDRESS_REQUIRED")
+    require(_text(POSTAL_ADDRESS).casefold() in body.casefold(),
+            "BUSINESS_POSTAL_ADDRESS_MISSING")
+    require("Founder, Empire AI" in body or "Founder of Empire AI" in body,
+            "FOUNDER_SENDER_ROLE_MISSING")
+    require("\n\n" in body, "SEPARATED_PARAGRAPHS_REQUIRED")
+    require(not re.search(
+        r"(?i)\b(?:i hope this email finds you well|i wanted to reach out|"
+        r"we(?:'|’)ve developed an ai-powered|we(?:'|’)re testing a new product|"
+        r"would you be interested in our solution|"
+        r"a public-source observation relevant to)\b",
+        body,
+    ), "GENERIC_FIRST_TOUCH_COPY")
+    # Default first touch is non-commercial, not a sales funnel invitation.
+    require(not re.search(
+        r"(?i)\b(?:book (?:a |the )?(?:call|demo|meeting)|"
+        r"schedule a demo|buy our|our paid|purchase our|"
+        r"pricing starts|if that(?:'|’)s something you buy|"
+        r"send (?:a |the )?proposal)\b",
+        body,
+    ), "PREMATURE_SALES_LANGUAGE")
+    words = len(re.findall(r"\b[\w’'-]+\b", body))
+    return {
+        "policy": "empire.relationship_first_cold_review.v1",
+        "review_type": "UNSOLICITED_FIRST_TOUCH_ONLY",
+        "content_review_eligible": not holds,
+        "holds": sorted(set(holds)),
+        "advisories": ([] if 70 <= words <= 120 else
+                       ["PREFERRED_70_TO_120_WORDS"]),
+        "word_count_including_footer": words,
+        "context_is_self_reported_not_provider_authenticated": True,
+        "source_claim_verified_independently": False,
+        "smart_crm_suppression_verification_still_required_at_send": True,
+        "sender_approval_still_required_at_send": True,
+        "send_authority": "none",
+        "crm_writes": False,
+        "email_sent": False,
     }

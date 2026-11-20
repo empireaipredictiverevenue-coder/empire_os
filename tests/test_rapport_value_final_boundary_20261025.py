@@ -134,11 +134,12 @@ def test_email_address_domain_is_not_a_website_link():
     assert r["send_authority"]=="none"
 
 
-def test_direct_mail_value_only_preview_is_allowed_but_never_authorised_to_send():
+def test_short_value_only_preview_is_held_until_relationship_first_quality_is_met():
     body="Hi Dan,\n\nA relevant public observation: a new permit was issued.\nSource: public-permit:123.\n\nBest,\nPhil\n"+FOOT
     report=review_manual_email_draft(subject="A documented permit update",
             body=body,evidence_ref="public-permit:123")
-    assert report["approved_for_cold_content_review"] is True
+    assert report["approved_for_cold_content_review"] is False
+    assert "INSUFFICIENT_SUBSTANTIVE_VALUE" in report["blockers"]
     assert report["send_authority"]=="none"
 
 
@@ -174,8 +175,9 @@ def test_cli_requires_explicit_read_only_and_does_not_echo_raw_message():
     assert mod["main"]([],input_stream=source,output_stream=out)==2
     assert "HOLD_READ_ONLY_REQUIRED" in out.getvalue()
     source=StringIO(json.dumps(doc));out=StringIO()
-    assert mod["main"](["--read-only"],input_stream=source,output_stream=out)==0
+    assert mod["main"](["--read-only"],input_stream=source,output_stream=out)==1
     result=json.loads(out.getvalue())
+    assert result["status"]=="HOLD_PREMATURE_COMMERCIAL_DRAFT"
     assert result["send_authority"]=="none"
     assert result["external_gmail_send_intercepted"] is False
     assert "Noteworthy" not in out.getvalue()

@@ -327,14 +327,16 @@ def test_repeated_insight_is_blocked():
     assert "REPEATED_INSIGHT" in review["blockers"]
 
 
-def test_safe_first_touch_passes_copy_gate():
+def test_old_safe_first_touch_is_now_held_for_missing_canonical_relationship_evidence():
     plan = base_plan()
     review = review_outbound_draft(
         account=account(), plan=plan, subject="Intercept Roofing & Construction",
         body=safe_body(), used_evidence_refs=["e1"],
     )
-    assert review["eligible"] is True
-    assert review["blockers"] == []
+    assert review["eligible"] is False
+    assert review["relationship_first_review"]["content_review_eligible"] is False
+    assert "CRM_AND_MAIL_HISTORY_UNVERIFIED" in review["blockers"]
+    assert "FIRST_PARTY_RESEARCH_UNVERIFIED" in review["blockers"]
     assert review["execution_authority"] == "none"
     assert review["send_enabled"] is False
 

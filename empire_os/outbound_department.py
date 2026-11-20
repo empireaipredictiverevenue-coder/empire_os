@@ -12,6 +12,7 @@ import re
 from typing import Any, Iterable, Mapping
 
 from empire_os.outreach_message_optimizer import human_copy_gate
+from empire_os.outreach_quality import review_relationship_first_cold_draft
 
 
 RELATIONSHIP_STATES = (
@@ -834,8 +835,18 @@ def review_outbound_draft(
     action_type = _text(plan.get("action_type"))
     has_soft_cta = SOFT_CTA_PATTERN.search(clean_body) is not None
     has_hard_cta = HARD_CTA_PATTERN.search(clean_body) is not None
+    # A genuine single, non-commercial industry question is permitted in a
+    # new relationship-first note. The original final cold-message boundary
+    # separately rejects sales questions, interviews, demos and fake rapport.
+    question_only = (
+        stage == "COLD_VERIFIED" and touch_number == 1
+        and action_type == "DRAFT_RAPPORT_TOUCH"
+        and clean_body.count("?") == 1
+        and not has_soft_cta and not has_hard_cta
+        and CTA_PATTERN.search(clean_body.replace("?", "")) is None
+    )
     has_cta = (
-        CTA_PATTERN.search(clean_body) is not None
+        (CTA_PATTERN.search(clean_body) is not None and not question_only)
         or has_soft_cta
         or has_hard_cta
     )
@@ -860,10 +871,35 @@ def review_outbound_draft(
     if not clean_body or len(clean_body.split()) < 8:
         blockers.append("EMPTY_PERSONALIZATION")
 
+    # Reuse the original Outreach Quality owner. Draft copy does not supply
+    # trusted first-party research, canonical CRM history or sender clearance
+    # by merely asserting booleans. Send-side authority remains independent.
+    relationship_first_review = None
+    if (stage == "COLD_VERIFIED" and touch_number == 1
+            and action_type == "DRAFT_RAPPORT_TOUCH"):
+        research = account.get("relationship_first_research")
+        history_review = account.get("relationship_first_history")
+        sender_review = account.get("relationship_first_sender")
+        selected = list(refs)
+        source_ref = selected[0] if len(selected) == 1 else None
+        relationship_first_review = review_relationship_first_cold_draft(
+            subject=clean_subject, body=clean_body, source_ref=source_ref,
+            research=research if isinstance(research, Mapping) else None,
+            contact_history=history_review if isinstance(history_review, Mapping) else None,
+            sender=sender_review if isinstance(sender_review, Mapping) else None,
+        )
+        # Only the originally selected plan evidence can be claimed by copy.
+        if len(selected) != 1 or source_ref not in allowed_refs:
+            blockers.append("COLD_ORIGINAL_SELECTED_EVIDENCE_REQUIRED")
+        if isinstance(research, Mapping) and _text(research.get("company_name")) != full_company:
+            blockers.append("COLD_RESEARCH_ACCOUNT_MISMATCH")
+        blockers.extend(relationship_first_review["holds"])
+
     blockers = list(dict.fromkeys(blockers))
     return {
         "schema_version": "empire.outbound_department.copy_review.v1",
         "eligible": not blockers,
+        "relationship_first_review": relationship_first_review,
         "blockers": blockers,
         "policy": "rapport_first_human_specific_v1",
         "relationship_stage": stage or None,

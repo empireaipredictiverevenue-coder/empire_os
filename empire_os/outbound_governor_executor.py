@@ -27,6 +27,66 @@ class OutboundGovernorExecutionError(RuntimeError):
     pass
 
 
+def _verify_current_original_outbound_authority(sender_rpc, intent_id: str) -> None:
+    """Re-read canonical intent, relationship context and exact Sales Director proof.
+
+    A direct call to this executor must not turn a forged/stale policy result
+    into a provider send. All three scoped RPC reads precede the DB send claim.
+    Missing original CRM provenance stays held (not synthesized from copy).
+    """
+    from collections.abc import Mapping
+    from empire_os.founder_one_to_one_suppression import bind_original_governor_contact_custody
+    from empire_os.outbound_governor import (
+        OutboundGovernorPolicy, evaluate_outbound,
+    )
+
+    params = {"p_intent_id": intent_id}
+    try:
+        review = sender_rpc("get_outbound_intent_review", params)
+        context = sender_rpc("get_outbound_governor_context", params)
+        proof = sender_rpc("get_outbound_sales_director_review", params)
+    except Exception as exc:
+        raise OutboundGovernorExecutionError(
+            "canonical outbound preclaim evidence unavailable"
+        ) from exc
+    if (not isinstance(review, Mapping)
+            or not isinstance(context, Mapping)
+            or not isinstance(proof, Mapping)
+            or str(review.get("intent_id") or "") != intent_id
+            or str(review.get("status") or "") != "approved"):
+        raise OutboundGovernorExecutionError(
+            "canonical outbound preclaim identity or approval unavailable"
+        )
+    try:
+        context = bind_original_governor_contact_custody(
+            sender_rpc, dict(review), dict(context),
+        )
+        checked = evaluate_outbound(
+            review, context,
+            policy=OutboundGovernorPolicy(
+                mode="GUARDED_EXECUTE",
+                allow_auto_approval=False,
+                allow_auto_send=True,
+            ),
+            sales_director_proof=proof,
+        )
+    except (ValueError, TypeError, KeyError, RuntimeError) as exc:
+        raise OutboundGovernorExecutionError(
+            "canonical outbound preclaim policy evaluation failed"
+        ) from exc
+    if (checked.get("decision") != "AUTO_SEND_ELIGIBLE"
+            or checked.get("mutation_authorized") is not True
+            or checked.get("checks", {}).get(
+                "relationship_first_copy_passed"
+            ) is not True
+            or any(checked.get("checks", {}).get(k) for k in (
+                "hard_holds", "evidence_holds", "repairable"
+            ))):
+        raise OutboundGovernorExecutionError(
+            "canonical relationship-first and original send gates held"
+        )
+
+
 def execute_governor_decision(
     decision: dict[str, Any],
     *,
@@ -52,19 +112,11 @@ def execute_governor_decision(
 
 
     if action == "AUTO_APPROVE_ELIGIBLE":
-        if approver_rpc is None:
-            raise OutboundGovernorExecutionError("approver transport required")
-        result = approver_rpc("approve_outbound_intent", {
-            "p_intent_id": intent_id,
-            "p_approved_by": actor,
-            "p_note": "Approved automatically by Outbound Governor policy.",
-        })
-        return {
-            "decision": "AUTO_APPROVED",
-            "intent_id": intent_id,
-            "result": result,
-            "actual_revenue": False,
-        }
+        # A caller could forge a policy result. Automatic approval must never
+        # mint founder authority at the executor boundary.
+        raise OutboundGovernorExecutionError(
+            "automatic outbound founder approval disabled"
+        )
 
     if action == "AUTO_SEND_ELIGIBLE":
         if sender_rpc is None:
@@ -87,6 +139,10 @@ def execute_governor_decision(
         if not provider or not callable(getattr(transport, "send", None)):
             raise OutboundGovernorExecutionError("valid email transport required")
 
+        # Independently re-read the existing owner immediately BEFORE the
+        # single-flight database claim, even when a caller supplied an
+        # apparently approved governor decision. No preclaim writes.
+        _verify_current_original_outbound_authority(sender_rpc, intent_id)
         claim = sender_rpc("claim_outbound_send", {
             "p_intent_id": intent_id,
             "p_actor": actor,

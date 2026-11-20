@@ -36,38 +36,43 @@ def context(**overrides):
         "contact_confidence": 0.75,
         "company_score": 85,
         "provider_ready": True,
+        "commercial_offer_review_approved": True,
     }
     value.update(overrides)
     return value
 
 
-def test_observe_is_fail_closed_even_when_every_check_passes():
+def test_observe_escalates_without_authenticated_sales_director_proof():
     result = evaluate_outbound(review(), context())
-    assert result["decision"] == "READY_FOR_HUMAN_APPROVAL"
+    assert result["decision"] == "ESCALATE"
     assert result["mutation_authorized"] is False
+    assert "commercial_offer_review_unverified" in result["checks"]["evidence_holds"]
 
 
-def test_guarded_execute_can_mark_low_risk_intent_auto_approval_eligible():
+def test_guarded_execute_cannot_auto_approve_with_spoofed_review_flag():
     result = evaluate_outbound(
-        review(), context(),
+        review(), context(commercial_offer_review_approved=True),
         policy=OutboundGovernorPolicy(
             mode="GUARDED_EXECUTE", allow_auto_approval=True
         ),
     )
-    assert result["decision"] == "AUTO_APPROVE_ELIGIBLE"
-    assert result["mutation_authorized"] is True
+    assert result["decision"] == "ESCALATE"
+    assert result["mutation_authorized"] is False
+    assert "commercial_offer_review_unverified" in result["checks"]["evidence_holds"]
 
 
-def test_approved_intent_can_be_auto_send_without_auto_approval():
+def test_preapproved_intent_cannot_auto_send_with_spoofed_review_flag():
     result = evaluate_outbound(
-        review(status="approved"), context(),
+        review(status="approved"), context(commercial_offer_review_approved=True),
         policy=OutboundGovernorPolicy(
             mode="GUARDED_EXECUTE",
             allow_auto_approval=False,
             allow_auto_send=True,
         ),
     )
-    assert result["decision"] == "AUTO_SEND_ELIGIBLE"
+    assert result["decision"] == "ESCALATE"
+    assert result["mutation_authorized"] is False
+    assert "commercial_offer_review_unverified" in result["checks"]["evidence_holds"]
 
 
 def test_missing_evidence_escalates_instead_of_auto_approving():
@@ -87,13 +92,16 @@ def test_suppression_is_hard_hold():
     assert "recipient_suppressed" in result["checks"]["hard_holds"]
 
 
-def test_missing_optout_is_repairable_in_assist_mode():
+def test_missing_optout_cannot_trigger_automatic_mutation_without_director_proof():
     bad = review(body_text="Hello\n68 Wentbridge Road\nBolton\nBL1 2QR\nUK")
     result = evaluate_outbound(
-        bad, context(), policy=OutboundGovernorPolicy(mode="ASSIST")
+        bad, context(commercial_offer_review_approved=True),
+        policy=OutboundGovernorPolicy(mode="ASSIST"),
     )
-    assert result["decision"] == "AUTO_REPAIR"
+    assert result["decision"] == "ESCALATE"
+    assert result["mutation_authorized"] is False
     assert "missing_visible_opt_out" in result["checks"]["repairable"]
+    assert "commercial_offer_review_unverified" in result["checks"]["evidence_holds"]
 
 
 def test_auto_flags_are_rejected_outside_guarded_execute():
@@ -112,3 +120,13 @@ def test_founder_excluded_domain_hard_blocks_even_approved_intent(mode):
     assert result['decision'] == 'HOLD'
     assert not result['mutation_authorized']
     assert 'founder_do_not_pursue_recipient_domain' in result['checks']['hard_holds']
+
+
+def test_commercial_offer_review_missing_blocks_send_even_if_approved():
+    result = evaluate_outbound(
+        review(status="approved"), context(commercial_offer_review_approved=None),
+        policy=OutboundGovernorPolicy(mode="GUARDED_EXECUTE", allow_auto_send=True),
+    )
+    assert result["decision"] == "ESCALATE"
+    assert result["mutation_authorized"] is False
+    assert "commercial_offer_review_unverified" in result["checks"]["evidence_holds"]

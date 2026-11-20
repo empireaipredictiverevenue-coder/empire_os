@@ -9,6 +9,10 @@ from empire_os.buyer_review_holds import is_do_not_pursue_domain
 from empire_os.commercial_outbound_holds import (commercial_outbound_hold, CommercialOutboundHoldError)
 
 from empire_os.business_contact_identity import POSTAL_ADDRESS
+from empire_os.commercial_sales_director_outbound_review import director_review_verified
+from empire_os.relationship_first_outreach_policy import (
+    review_relationship_first_copy, review_outbound_first_contact_context,
+)
 ALLOWED_CHANNELS = {"email"}
 ALLOWED_EVIDENCE_SOURCES = {
     "official_site", "official_site_current", "public_record", "press_release"
@@ -74,6 +78,7 @@ def evaluate_outbound(
     *,
     policy: OutboundGovernorPolicy | None = None,
     now: datetime | None = None,
+    sales_director_proof: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     policy = policy or OutboundGovernorPolicy()
     context = dict(context or {})
@@ -98,6 +103,23 @@ def evaluate_outbound(
     if not str(review.get("subject") or "").strip():
         repairable.append("missing_subject")
     repairable.extend(_body_checks(str(review.get("body_text") or "")))
+    # Only the existing DB-issued governor context and the separately scoped
+    # Sales Director receipt can establish contact/suppression authority.
+    # Unknown prior contact, source or a generic pitch always blocks sends;
+    # returning a quality flag from a draft or agent never grants approval.
+    source_reference = context.get("first_party_evidence_ref")
+    relationship = review_relationship_first_copy(
+        subject=str(review.get("subject") or ""),
+        body=str(review.get("body_text") or ""),
+        evidence_ref=source_reference if isinstance(source_reference, str) else None,
+    )
+    evidence.extend(
+        "relationship_first_" + reason.lower()
+        for reason in relationship["blockers"]
+    )
+    evidence.extend(review_outbound_first_contact_context(
+        context, evidence_ref=source_reference, now=now
+    ))
 
     expires_at = _parse_time(review.get("expires_at"))
     if expires_at is None:
@@ -135,14 +157,20 @@ def evaluate_outbound(
     if company_score < policy.min_company_score:
         evidence.append("company_score_below_policy")
 
+    # Only a separately retrieved, database-issued Sales Director review for
+    # the exact final message can qualify. Ignore caller context approval flags.
+    if not director_review_verified(review, sales_director_proof, now=now):
+        evidence.append("commercial_offer_review_unverified")
+
     provider_ready = context.get("provider_ready") is True
     if hard:
         action = "HOLD"
-    elif repairable:
-        action = "AUTO_REPAIR" if policy.mode != "OBSERVE" else "REPAIR_REQUIRED"
+    # Unknown authority or suppression must block all mutations, including
+    # automatic copy repair; never let formatting errors outrank safety gates.
     elif evidence:
         action = "ESCALATE"
-
+    elif repairable:
+        action = "AUTO_REPAIR" if policy.mode != "OBSERVE" else "REPAIR_REQUIRED"
     elif status == "approved":
         action = (
             "AUTO_SEND_ELIGIBLE"
@@ -150,7 +178,8 @@ def evaluate_outbound(
             else "READY_FOR_SEND_GATE"
         )
     elif policy.mode == "GUARDED_EXECUTE" and policy.allow_auto_approval:
-        action = "AUTO_APPROVE_ELIGIBLE"
+        # Commercial review is never a substitute for founder approval.
+        action = "READY_FOR_HUMAN_APPROVAL"
     else:
         action = "READY_FOR_HUMAN_APPROVAL"
 
@@ -168,5 +197,8 @@ def evaluate_outbound(
             "repairable": repairable,
             "evidence_holds": evidence,
             "provider_ready": provider_ready,
+            "relationship_first_policy": relationship["policy"],
+            "relationship_first_copy_passed": relationship["copy_quality_passed"],
+            "relationship_first_advisories": relationship.get("advisories", []),
         },
     }

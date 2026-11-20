@@ -51,15 +51,15 @@ def test_executor_rejects_observe_even_if_action_is_forged():
         )
 
 
-def test_auto_approval_uses_only_approver_transport():
+def test_forged_automatic_approval_cannot_use_approver_transport():
     approver = Rpc()
-    result = execute_governor_decision(
-        guarded("AUTO_APPROVE_ELIGIBLE"),
-        approver_rpc=approver,
-        actor="outbound_governor",
-    )
-    assert result["decision"] == "AUTO_APPROVED"
-    assert approver.calls[0][0] == "approve_outbound_intent"
+    with pytest.raises(OutboundGovernorExecutionError, match="automatic outbound founder approval disabled"):
+        execute_governor_decision(
+            guarded("AUTO_APPROVE_ELIGIBLE"),
+            approver_rpc=approver,
+            actor="outbound_governor",
+        )
+    assert approver.calls == []
 
 
 def test_non_executable_action_is_rejected():
@@ -70,7 +70,12 @@ def test_non_executable_action_is_rejected():
         )
 
 
-def test_auto_send_claims_validates_sends_and_records():
+def test_auto_send_claims_validates_sends_and_records(monkeypatch):
+    # Isolate transport formatting; real canonical recheck has separate tests.
+    monkeypatch.setattr(
+        "empire_os.outbound_governor_executor._verify_current_original_outbound_authority",
+        lambda *_: None,
+    )
     class Emails:
         @staticmethod
         def send(payload, options=None):
