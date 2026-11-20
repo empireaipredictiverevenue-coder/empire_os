@@ -146,7 +146,6 @@ def _message(review: Mapping[str, Any]) -> tuple[str, str]:
         f"Worth sending over?\n\n"
         f"Phil\n"
         f"Founder, Empire AI\n"
-        f"empire-ai.co.uk\n\n"
         f"{POSTAL_ADDRESS}\n"
         f"If you’d rather not hear from me, reply “opt out”."
     )

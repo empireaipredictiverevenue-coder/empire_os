@@ -155,7 +155,7 @@ def build_closer_reply(context: Mapping[str, Any]) -> dict[str, str]:
 
     body = (
         message
-        + "\n\nBest,\nPhil\nFounder, Empire AI\nempire-ai.co.uk\n\n"
+        + "\n\nBest,\nPhil\nFounder, Empire AI\n\n"
         + POSTAL_ADDRESS
         + "\nIf you’d rather not hear from me, reply “opt out”."
     )

@@ -106,7 +106,7 @@ def build_permit_buyer_outreach_draft(
         f"• whether {price}/month is in the right range if the feed is useful\n\n"
         "If easier, just send the coverage area and capacity and I’ll map the "
         "current verified feed against it.\n\n"
-        f"Best,\n{founder_name}\nFounder, Empire AI\nempire-ai.co.uk\n\n"
+        f"Best,\n{founder_name}\nFounder, Empire AI\n\n"
         f"{POSTAL_ADDRESS}\n"
         "If you’d rather not hear from me, reply “opt out”."
     )

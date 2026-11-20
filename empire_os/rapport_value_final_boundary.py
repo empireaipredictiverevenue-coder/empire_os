@@ -21,6 +21,7 @@ OFFER=re.compile(
     r"grab a seat|claim a lane|let's discuss|lets discuss)\b",re.I,
 )
 LINK=re.compile(r"(?:https?://)?(?:www\.)?empire-ai\.co\.uk/(?:buy|checkout|pricing|book|demo)",re.I)
+COMPANY_SITE=re.compile(r"(?<!@)(?:https?://)?(?:www\.)?empire-ai\.co\.uk(?:/[^\s]*)?",re.I)
 # One-way informational cold first touches have no requested action.
 CTA=re.compile(r"\?|\b(?:reply|respond|contact me|call me|send me|let me know)\b",re.I)
 FOOTER=re.compile(r"(?im)^if you.d rather not hear from me, reply .opt out.[^\n]*$")
@@ -38,6 +39,8 @@ def review_cold_message(*,subject:str,body:str,evidence_ref:str|None)->dict[str,
         blockers.append("VERIFIED_SOURCE_REFERENCE_REQUIRED")
     if PRICE.search(content) or OFFER.search(content) or LINK.search(content):
         blockers.append("COMMERCIAL_PITCH_REQUIRES_AUTHENTICATED_BUYER_SIGNAL")
+    if COMPANY_SITE.search(subject) or COMPANY_SITE.search(body):
+        blockers.append("OWNED_WEBSITE_LINK_IN_FIRST_CONTACT")
     if CTA.search(content):
         blockers.append("COLD_CTA_REQUIRES_AUTHENTICATED_BUYER_SIGNAL")
     if SENSITIVE.search(content):
@@ -88,7 +91,7 @@ def compose_verified_value_first(*,first_name:str,business:str,niche:str,metro:s
         f"For {niche} activity around {metro}, this is worth noting as a "
         "documented market observation, not a claim about your current plans "
         "or buying needs.\n\n"
-        "Best,\nPhil\nFounder, Empire AI\nempire-ai.co.uk\n\n"
+        "Best,\nPhil\nFounder, Empire AI\n\n"
         f"{POSTAL_ADDRESS}\n"
         'If you’d rather not hear from me, reply “opt out”.'
     )

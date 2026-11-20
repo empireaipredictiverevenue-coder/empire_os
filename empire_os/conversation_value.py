@@ -195,7 +195,7 @@ def build_first_touch_copy(
     body = (
         f"Hi {first},\n\n"
         f"{optimised['body']}\n\n"
-        "Best,\nPhil\nFounder, Empire AI\nempire-ai.co.uk\n\n"
+        "Best,\nPhil\nFounder, Empire AI\n\n"
         f"{POSTAL_ADDRESS}\n"
         "If you’d rather not hear from me, reply “opt out”."
     )
@@ -315,7 +315,7 @@ def build_followup_copy(
         )
     body = (
         message
-        + "Best,\nPhil\nFounder, Empire AI\nempire-ai.co.uk\n\n"
+        + "Best,\nPhil\nFounder, Empire AI\n\n"
         + POSTAL_ADDRESS
         + "\nIf you’d rather not hear from me, reply “opt out”."
     )

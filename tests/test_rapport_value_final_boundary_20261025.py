@@ -39,6 +39,7 @@ def test_actual_gtm_first_touch_has_no_ask_pricing_or_checkout():
     assert r["p_metadata"]["final_message_gate"]["commercial_cta_allowed"] is False
     assert r["p_metadata"]["final_message_stage"]=="RAPPORT_VALUE_NO_BUYER_SIGNAL"
     assert "public-permit:wichita:123" in text
+    assert "empire-ai.co.uk" not in text
     assert "?" not in text
     assert not any(w in text for w in ("pilot","$199","$1,500","buy-leads",
                                        "book a call","want me to","would you like"))
@@ -83,6 +84,44 @@ def test_malicious_or_promotional_source_cannot_leak_into_final_message(commerci
     evidence={**EVIDENCE,"why_now":{**EVIDENCE["why_now"],"summary":commercial_summary}}
     with pytest.raises(ValueError,match="SOURCE_SUMMARY_CONTAINS_COMMERCIAL_ASK"):
         build_outbound_payload({**REVIEW,"evidence":evidence},now=NOW)
+
+
+@pytest.mark.parametrize("website",[
+    "empire-ai.co.uk",
+    "https://empire-ai.co.uk",
+    "www.empire-ai.co.uk",
+    "https://www.empire-ai.co.uk/",
+    "https://empire-ai.co.uk/commercial",
+])
+def test_first_contact_blocks_company_website_in_all_rendered_forms(website):
+    body=(
+        "Hi Dan,\n\n"
+        "A public permit record identified a new local project, and the "
+        "published specifications could help contractors verify the scope "
+        "rather than assume a new buyer or contract is available. "
+        "Source: public-permit:123.\n\n"
+        f"{website}\n\n"
+        "Best,\nPhil\n"+FOOT
+    )
+    r=review_manual_email_draft(subject="A documented permit update",
+            body=body,evidence_ref="public-permit:123")
+    assert "OWNED_WEBSITE_LINK_IN_FIRST_CONTACT" in r["blockers"]
+    assert r["approved_for_cold_content_review"] is False
+    assert r["send_authority"]=="none"
+
+
+def test_email_address_domain_is_not_a_website_link():
+    body=(
+        "Hi Dan,\n\n"
+        "A real first-party research receipt on a local project has an exact "
+        "source reference. Source: public-permit:123. The source record is "
+        "not evidence of the recipient's purchasing plans or sales demand.\n\n"
+        "Best,\nPhil\nphil@empire-ai.co.uk\n"+FOOT
+    )
+    r=review_manual_email_draft(subject="A documented permit update",
+            body=body,evidence_ref="public-permit:123")
+    assert "OWNED_WEBSITE_LINK_IN_FIRST_CONTACT" not in r["blockers"]
+    assert r["send_authority"]=="none"
 
 
 def test_direct_mail_value_only_preview_is_allowed_but_never_authorised_to_send():

@@ -161,7 +161,6 @@ def draft_email(target: dict, prospect_email: str,
         f"Quick one — pay-per-delivered-lead for {niche} in {metro}. "
         f"Reply 'send sample' for one free lead in 24h.\n\n"
         f"-- Empire OS\n"
-        f"   https://empire-ai.co.uk\n"
     )
     return subject, body, "outreach_v1_plain"
 
