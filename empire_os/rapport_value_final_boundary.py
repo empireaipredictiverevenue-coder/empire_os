@@ -21,7 +21,7 @@ OFFER=re.compile(
     r"grab a seat|claim a lane|let's discuss|lets discuss)\b",re.I,
 )
 LINK=re.compile(r"(?:https?://)?(?:www\.)?empire-ai\.co\.uk/(?:buy|checkout|pricing|book|demo)",re.I)
-COMPANY_SITE=re.compile(r"(?<!@)(?:https?://)?(?:www\.)?empire-ai\.co\.uk(?:/[^\s]*)?",re.I)
+COMPANY_SITE=re.compile(r"(?<![\w@.-])(?:https?://)?(?:[a-z0-9-]+\.)*empire-ai\.co\.uk(?:/[^\s]*)?",re.I)
 # One-way informational cold first touches have no requested action.
 CTA=re.compile(r"\?|\b(?:reply|respond|contact me|call me|send me|let me know)\b",re.I)
 FOOTER=re.compile(r"(?im)^if you.d rather not hear from me, reply .opt out.[^\n]*$")

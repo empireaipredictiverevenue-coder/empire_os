@@ -91,6 +91,7 @@ def test_malicious_or_promotional_source_cannot_leak_into_final_message(commerci
     "https://empire-ai.co.uk",
     "www.empire-ai.co.uk",
     "https://www.empire-ai.co.uk/",
+    "https://mail.empire-ai.co.uk/",
     "https://empire-ai.co.uk/commercial",
 ])
 def test_first_contact_blocks_company_website_in_all_rendered_forms(website):
@@ -108,6 +109,15 @@ def test_first_contact_blocks_company_website_in_all_rendered_forms(website):
     assert "OWNED_WEBSITE_LINK_IN_FIRST_CONTACT" in r["blockers"]
     assert r["approved_for_cold_content_review"] is False
     assert r["send_authority"]=="none"
+
+
+@pytest.mark.parametrize("sender", [
+    "phil@empire-ai.co.uk",
+    "phil@mail.empire-ai.co.uk",
+])
+def test_sender_addresses_are_not_websites(sender):
+    from empire_os.rapport_value_final_boundary import COMPANY_SITE
+    assert COMPANY_SITE.search(sender) is None
 
 
 def test_email_address_domain_is_not_a_website_link():
