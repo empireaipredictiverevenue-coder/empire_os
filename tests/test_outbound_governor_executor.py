@@ -76,6 +76,13 @@ def test_auto_send_claims_validates_sends_and_records(monkeypatch):
         "empire_os.outbound_governor_executor._verify_current_original_outbound_authority",
         lambda *_: None,
     )
+    # Isolate this fake transport test from the non-versioned commercial
+    # relationship registry. Its missing-source fail-closed behaviour is
+    # covered separately in test_commercial_outbound_holds.py.
+    monkeypatch.setattr(
+        "empire_os.outbound_provider.require_no_commercial_hold",
+        lambda *_: None,
+    )
     class Emails:
         @staticmethod
         def send(payload, options=None):
