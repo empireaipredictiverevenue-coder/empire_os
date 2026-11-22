@@ -1,0 +1,91 @@
+{
+  "current_main_commit": "dd4bf016280efb1ce87219692be95146dd6f062a",
+  "empire-buyer-acquisition-scout_service": {
+    "ActiveState": "inactive",
+    "ExecMainExitTimestamp": "Sun 2026-11-22 20:48:09 UTC",
+    "ExecMainStartTimestamp": "Sun 2026-11-22 20:48:09 UTC",
+    "ExecMainStatus": "0",
+    "Result": "success"
+  },
+  "empire-linkedin-revenue-department_service": {
+    "ActiveState": "inactive",
+    "ExecMainExitTimestamp": "Sun 2026-11-22 20:48:09 UTC",
+    "ExecMainStartTimestamp": "Sun 2026-11-22 20:48:09 UTC",
+    "ExecMainStatus": "0",
+    "Result": "success"
+  },
+  "evidence_separation": {
+    "new_customer_created_or_confirmed": false,
+    "new_sales_or_revenue_claim": false,
+    "no_new_scheduler_or_paid_search_enabled": true,
+    "original_owner_other_dirty_changes_untouched": true,
+    "source_self_claim_is_not_independently_verified_buyer": true
+  },
+  "full_post_cycle_unpromoted_review_ready_census": {
+    "checked_after_2026_11_22_20_48_UTC": true,
+    "inspected_pages": 3,
+    "inspected_unpromoted_ready_rows": 513,
+    "intent_only_false_ready_count": 0,
+    "outbound_sent": false,
+    "read_only": true
+  },
+  "linkedin_revenue_department_latest": {
+    "candidate_count": 12,
+    "canonical_promotion_performed": null,
+    "execution_authority": "none",
+    "generated_at": "2026-11-22T20:48:09.671231+00:00",
+    "intent_seed_domain_count": null,
+    "new_holding_database_writes": false,
+    "outbound_sent": false,
+    "research_only_intent_candidates": 0,
+    "review_ready_count": null
+  },
+  "observed_at": "2026-11-22T20:48:17.630792+00:00",
+  "promotion_plan_latest": {
+    "candidate_count": null,
+    "canonical_promotion_performed": false,
+    "execution_authority": "none",
+    "generated_at": "2026-11-22T20:48:08.145140+00:00",
+    "intent_seed_domain_count": null,
+    "new_holding_database_writes": false,
+    "outbound_sent": false,
+    "research_only_intent_candidates": 0,
+    "review_ready_count": null
+  },
+  "receipt_completed_at": "2026-11-22T20:48:39.915659+00:00",
+  "reconciliation_latest": {
+    "candidate_count": 12,
+    "canonical_promotion_performed": null,
+    "execution_authority": "none",
+    "generated_at": "2026-11-22T20:47:49.125474+00:00",
+    "intent_seed_domain_count": null,
+    "new_holding_database_writes": false,
+    "outbound_sent": false,
+    "research_only_intent_candidates": 0,
+    "review_ready_count": null
+  },
+  "review_readiness_latest": {
+    "candidate_count": 200,
+    "canonical_promotion_performed": false,
+    "execution_authority": "none",
+    "generated_at": "2026-11-22T20:47:50.893726+00:00",
+    "intent_seed_domain_count": null,
+    "new_holding_database_writes": false,
+    "outbound_sent": false,
+    "research_only_intent_candidates": 0,
+    "review_ready_count": 0
+  },
+  "scout_latest": {
+    "candidate_count": 12,
+    "canonical_promotion_performed": null,
+    "execution_authority": "none",
+    "generated_at": "2026-11-22T20:47:40.432364+00:00",
+    "intent_seed_domain_count": 1,
+    "new_holding_database_writes": false,
+    "outbound_sent": false,
+    "research_only_intent_candidates": 1,
+    "review_ready_count": null
+  },
+  "scout_owner_commit": "dd4bf016280efb1ce87219692be95146dd6f062a",
+  "status": "POST_COMMIT_ORIGINAL_TIMER_AND_ARTIFACTS_VERIFIED"
+}
