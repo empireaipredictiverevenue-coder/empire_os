@@ -24,7 +24,7 @@ def test_buyer_scout_timer_is_not_high_frequency():
         ROOT / "deploy/systemd/empire-buyer-acquisition-scout.timer"
     ).read_text()
 
-    assert "OnUnitInactiveSec=30min" in text
+    assert "OnUnitInactiveSec=15min" in text
     assert "Persistent=true" in text
 
 

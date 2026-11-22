@@ -11,7 +11,8 @@ Unknown evidence remains unknown.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from math import isfinite
 import json
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -27,6 +28,9 @@ from empire_os.reply_classifier import classify_reply_text
 
 
 SCHEMA_VERSION = "empire.linkedin_revenue_department.v1"
+# A source observation may be retained indefinitely, but stale evidence must
+# not become a current outreach rationale in this read-only projection.
+MAX_CURRENT_SIGNAL_AGE = timedelta(days=90)
 SCOUT_SNAPSHOT = Path("runtime/buyer_acquisition/scout_latest.json")
 OPPORTUNITY_VALUE_SNAPSHOT = Path("runtime/opportunity_factory/value_latest.json")
 OUTPUT = Path("runtime/buyer_acquisition/linkedin_revenue_department_latest.json")
@@ -61,22 +65,43 @@ def _observed_signals(
     *,
     now: datetime,
 ) -> list[dict[str, Any]]:
-    """Keep only timestamped, evidenced, non-future public/observed signals."""
+    """Admit only fresh, evidenced and explicitly timestamped observations.
+
+    An observed signal remains research evidence, never proof of buyer intent,
+    purchase authority or permission to send. The source store owns history.
+    """
     rows: list[dict[str, Any]] = []
     for raw in signals or ():
+        if not isinstance(raw, Mapping):
+            continue
         evidence_ref = _text(raw.get("evidence_ref"))
-        observed_at = _parse_time(raw.get("observed_at"))
+        timestamp = raw.get("observed_at")
+        if not isinstance(timestamp, str):
+            continue
+        try:
+            stamp = datetime.fromisoformat(timestamp.strip().replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if stamp.utcoffset() is None:
+            continue  # Do not invent a timezone for commercial evidence.
+        observed_at = stamp.astimezone(timezone.utc)
+        age = now - observed_at
+        if not evidence_ref or age < timedelta(0) or age > MAX_CURRENT_SIGNAL_AGE:
+            continue
+        confidence = _number(raw.get("confidence"))
+        if raw.get("confidence") is not None and (
+            confidence is None or not isfinite(confidence)
+            or not 0.0 <= confidence <= 1.0
+        ):
+            continue
         signal_type = _text(raw.get("signal_type")) or "other"
         summary = _text(raw.get("summary"))
-        if not evidence_ref or observed_at is None or observed_at > now:
-            continue
-        age_days = max(0.0, (now - observed_at).total_seconds() / 86400.0)
         rows.append({
             "signal_type": signal_type,
             "summary": summary or None,
             "observed_at": observed_at.isoformat(),
-            "age_days": round(age_days, 2),
-            "confidence": _number(raw.get("confidence")),
+            "age_days": round(age.total_seconds() / 86400.0, 2),
+            "confidence": confidence,
             "evidence_ref": evidence_ref,
             "source": _text(raw.get("source")) or None,
             "observed": True,

@@ -89,7 +89,7 @@ def test_existing_systemd_timer_is_reused_without_new_unit():
     timer = (root / "deploy/systemd/empire-buyer-acquisition-scout.timer").read_text()
     src = (root / "scripts/run_buyer_acquisition_scout.py").read_text()
     assert "run_buyer_acquisition_scout.py" in unit
-    assert "OnUnitInactiveSec=30min" in timer
+    assert "OnUnitInactiveSec=15min" in timer
     assert "research_network_after_scout(" in src
     assert "mailbox_preflight=mailbox_preflight" in src
     assert "--skip-buyer-network-research" in src

@@ -105,6 +105,54 @@ def test_future_or_unevidenced_signals_are_not_promoted():
     assert "buying_signal_unknown" in row["review_readiness"]["blockers"]
 
 
+def test_stale_signal_stays_out_of_current_outreach_review():
+    old = {**_signal("Old expansion announcement"), "observed_at": "2026-06-01T12:00:00Z"}
+    result = build_linkedin_revenue_opportunity(
+        {"business_name": "Old News Ltd", "first_party_people": [_person()], "signals": [old]},
+        now=NOW,
+    )
+    assert result["stage_04_buying_signals"]["observed_signal_count"] == 0
+    assert result["stage_06_personalised_outreach"]["draft"] is None
+    assert "buying_signal_unknown" in result["review_readiness"]["blockers"]
+    assert result["review_readiness"]["outreach_authorized"] is False
+
+
+def test_malformed_confidence_cannot_create_outreach_reason():
+    for bad in (float("nan"), float("inf"), -0.1, 1.01, "not_a_number"):
+        signal = {**_signal("Needs our product"), "confidence": bad}
+        result = build_linkedin_revenue_opportunity(
+            {"business_name": "Evidence Ltd", "first_party_people": [_person()],
+             "signals": [signal]},
+            now=NOW,
+        )
+        assert result["stage_04_buying_signals"]["observed_signal_count"] == 0
+        assert result["stage_06_personalised_outreach"]["draft"] is None
+
+
+def test_ambiguous_signal_timezone_and_non_mapping_are_not_promoted():
+    vague = {**_signal(), "observed_at": "2026-10-03T12:00:00"}
+    result = build_linkedin_revenue_opportunity(
+        {"business_name": "Unknown Clock Ltd", "first_party_people": [_person()],
+         "signals": [None, "not a signal", vague]},
+        now=NOW,
+    )
+    assert result["stage_04_buying_signals"]["state"] == "UNKNOWN"
+    assert result["stage_06_personalised_outreach"]["draft"] is None
+
+
+def test_first_party_signal_without_numeric_confidence_stays_observed_not_approved():
+    original = {**_signal(), "confidence": None}
+    result = build_linkedin_revenue_opportunity(
+        {"business_name": "First Party Ltd", "first_party_people": [_person()],
+         "signals": [original]},
+        now=NOW,
+    )
+    assert result["stage_04_buying_signals"]["observed_signal_count"] == 1
+    assert result["stage_04_buying_signals"]["signals"][0]["confidence"] is None
+    assert result["stage_04_buying_signals"]["binding_intent_verified"] is False
+    assert result["review_readiness"]["outreach_authorized"] is False
+
+
 def test_suppression_and_unsubscribe_force_stop_recommendation():
     row = build_linkedin_revenue_opportunity(
         {

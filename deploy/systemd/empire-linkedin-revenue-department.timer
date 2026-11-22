@@ -1,9 +1,9 @@
 [Unit]
-Description=Refresh LinkedIn Revenue Department review snapshot every thirty minutes
+Description=Refresh LinkedIn Revenue Department review snapshot every fifteen minutes
 
 [Timer]
 OnBootSec=12min
-OnUnitInactiveSec=30min
+OnUnitInactiveSec=15min
 AccuracySec=2min
 Persistent=true
 Unit=empire-linkedin-revenue-department.service

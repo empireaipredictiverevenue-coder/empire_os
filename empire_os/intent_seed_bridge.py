@@ -9,10 +9,54 @@ is granted.
 """
 from __future__ import annotations
 
+import html
 import json
+import re
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Collection, Iterable, Mapping, Sequence
 from urllib.parse import urlparse
+
+
+def reserve_intent_scout_research_slots(
+    ranked_domains: Sequence[str],
+    *,
+    intent_domains: Iterable[str],
+    protected_domains: Collection[str],
+    max_probes: int,
+    as_of: datetime,
+) -> list[str]:
+    """Keep at most two existing site-probe opportunities for intent research.
+
+    The original Scout still verifies first-party sites and supplies all CRM
+    and outbound gates. This helper never discovers, fetches or sends anything.
+    It only replaces low-priority domain candidates *within* the existing cap.
+    """
+    if as_of.utcoffset() is None:
+        raise ValueError("timezone-aware source rotation required")
+    selected = list(ranked_domains)
+    intent = sorted(set(intent_domains))
+    if not selected or not intent:
+        return selected
+    slots = min(2, max(0, int(max_probes) // 6), len(intent))
+    if not slots:
+        return selected
+    tick = int(as_of.timestamp() // 1800)
+    start = tick % len(intent)
+    protected = set(protected_domains) | set(intent)
+    for i in range(slots):
+        target = intent[(start + i) % len(intent)]
+        if target in selected:
+            continue
+        replaceable = next((
+            domain for domain in reversed(selected)
+            if domain not in protected
+        ), None)
+        if replaceable is None:
+            continue
+        selected.remove(replaceable)
+        selected.append(target)
+    return selected
 
 
 SIGNAL_INBOX = Path("runtime/acquisition/signal_inbox.json")
@@ -32,20 +76,27 @@ HOME_SERVICE_INTENT_NICHES = {
 }
 
 NON_BUSINESS_HOSTS = {
-    "reddit.com",
-    "old.reddit.com",
-    "www.reddit.com",
-    "linkedin.com",
-    "www.linkedin.com",
-    "facebook.com",
-    "www.facebook.com",
-    "x.com",
-    "www.x.com",
-    "twitter.com",
-    "www.twitter.com",
-    "youtube.com",
-    "www.youtube.com",
+    "reddit.com", "redd.it", "linkedin.com", "facebook.com",
+    "x.com", "twitter.com", "youtube.com", "google.com",
+    "cloudflare.com", "revenuecat.com", "vercel.app",
 }
+
+_OWNER_CLAIM = re.compile(
+    r"\b(?:my|our)\s+(?:website|site|company|business|startup|saas|"
+    r"app|product|service)\b|\b(?:i|we)\s+(?:built|build|run|"
+    r"own|founded|started|launched|operate)\b",
+    re.IGNORECASE,
+)
+_PERSONAL_COMMERCIAL_REQUEST = re.compile(
+    r"\b(?:i|i'm|i've|we|we're|we've)\b[^.!?\n]{0,100}?"
+    r"\b(?:need|looking for|struggl(?:e|ing)|trying to|"
+    r"how (?:can|do) (?:i|we)|want(?:ing)?|can't|cannot|"
+    r"having trouble)\b[^.!?\n]{0,120}?"
+    r"\b(?:leads?|customers?|users?|clients?|appointments?|"
+    r"sales?|signups?|sign-ups?|conversions?|traffic|seo|"
+    r"marketing|visibility|revenue|growth)\b",
+    re.IGNORECASE,
+)
 
 
 def _host(value: Any) -> str:
@@ -55,6 +106,24 @@ def _host(value: Any) -> str:
         return ""
     host = host.split("@")[-1].split(":")[0]
     return host[4:] if host.startswith("www.") else host
+
+
+def _claimed_business_need(observation: Mapping[str, Any], domain: str) -> bool:
+    """Do not mistake third-party links or promotional posts for buying intent.
+
+    The poster must mention this specific site, claim a business/product link
+    and ask for acquisition or commercial help in their own voice. Even a
+    positive match is only a *self-claim* requiring independent verification.
+    """
+    message = html.unescape(
+        str(observation.get("title") or "") + " "
+        + str(observation.get("text") or "")
+    ).casefold()[:24000]
+    return (
+        domain in message
+        and bool(_OWNER_CLAIM.search(message))
+        and bool(_PERSONAL_COMMERCIAL_REQUEST.search(message))
+    )
 
 
 def _score(value: Any) -> int:
@@ -147,8 +216,12 @@ def build_intent_seed_records(
             if (
                 not candidate.startswith(("http://", "https://"))
                 or not host
-                or host in NON_BUSINESS_HOSTS
+                or any(
+                    host == excluded or host.endswith("." + excluded)
+                    for excluded in NON_BUSINESS_HOSTS
+                )
                 or host in seen_domains
+                or not _claimed_business_need(observation, host)
             ):
                 continue
             website = candidate
@@ -177,6 +250,8 @@ def build_intent_seed_records(
             "seed_buyer_pools": pools,
             "seed_product_code": "managed_service",
             "seed_source": "community_intent_signal",
+            "seed_intent_site_relation": "POSTER_SELF_CLAIM_NOT_VERIFIED",
+            "seed_intent_need_relation": "FIRST_PERSON_REQUEST_OBSERVED",
             "seed_intent_signal_id": str(raw.get("signal_id") or signal_id),
             "seed_intent_source": source,
             "seed_intent_score": score,

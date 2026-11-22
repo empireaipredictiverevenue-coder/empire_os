@@ -24,7 +24,7 @@ def test_linkedin_revenue_department_timer_is_bounded():
         / "deploy/systemd/empire-linkedin-revenue-department.timer"
     ).read_text()
 
-    assert "OnUnitInactiveSec=30min" in text
+    assert "OnUnitInactiveSec=15min" in text
     assert "Persistent=true" in text
     assert "Unit=empire-linkedin-revenue-department.service" in text
 

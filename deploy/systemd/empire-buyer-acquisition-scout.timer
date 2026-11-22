@@ -1,9 +1,9 @@
 [Unit]
-Description=Scout buyer candidates every thirty minutes
+Description=Scout buyer candidates every fifteen minutes
 
 [Timer]
 OnBootSec=8min
-OnUnitInactiveSec=30min
+OnUnitInactiveSec=15min
 AccuracySec=2min
 Persistent=true
 Unit=empire-buyer-acquisition-scout.service

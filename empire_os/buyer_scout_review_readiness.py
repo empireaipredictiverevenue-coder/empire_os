@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any, Callable, Mapping
 from empire_os.buyer_claim_provenance import verified_direct_purchase_receipt
+from empire_os.intent_review_hold import intent_only_review_candidate
 import re
 import urllib.parse
 
@@ -107,7 +108,7 @@ def quarantine_stale_official_readiness(
     *,
     patch_call: PatchCall | None = None,
 ) -> dict[str, Any]:
-    """Quarantine only unpromoted false-ready official registry/site joins.
+    """Quarantine unpromoted false-ready official or intent-only records.
 
     This operation never creates prospects, sends messages or changes terms.
     An empty/ambiguous PATCH response fails closed: no success is claimed.
@@ -123,10 +124,13 @@ def quarantine_stale_official_readiness(
             or row.get("canonical_buyer_id")
         ):
             continue
-        if _official_source_identity_matches(
-            row.get("query_evidence") or [],
-            row.get("site_evidence") or {},
-            str(row.get("business_name") or ""),
+        if (
+            _official_source_identity_matches(
+                row.get("query_evidence") or [],
+                row.get("site_evidence") or {},
+                str(row.get("business_name") or ""),
+            )
+            and not intent_only_review_candidate(row)
         ):
             continue
         identifier = str(row.get("id") or "").strip()
@@ -176,6 +180,10 @@ def review_readiness(row: Mapping[str, Any]) -> tuple[bool, str]:
         return False, "not_new_external_candidate"
     if str(row.get("review_state") or "") not in {"discovered", "reconciled"}:
         return False, "review_state_not_eligible"
+    # A community post plus a valid website does not establish buying intent.
+    # Preserve the research record but never mark intent-only holdings ready.
+    if intent_only_review_candidate(row):
+        return False, "community_intent_only_not_buyer_evidence"
 
     business_name = str(row.get("business_name") or "").strip()
     website = str(row.get("website") or "").strip()

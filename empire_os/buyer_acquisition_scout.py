@@ -786,6 +786,19 @@ def run_buyer_scout(
         | intent_seed_domains
     )
     ranked_domains = ordered_domains[:domain_budget]
+    # An observed intent domain is not a verified buyer. Rotate up to two
+    # pre-existing probe slots for source research without increasing budgets.
+    from empire_os.intent_seed_bridge import reserve_intent_scout_research_slots
+    ranked_domains = reserve_intent_scout_research_slots(
+        ranked_domains,
+        intent_domains=intent_seed_domains,
+        protected_domains=(
+            opportunity_seed_domains | low_yield_canonical_domains
+            | primary_search_domains
+        ),
+        max_probes=max_probes,
+        as_of=datetime.now(timezone.utc),
+    )
     for host in preferred:
         if host in ranked_domains:
             continue
