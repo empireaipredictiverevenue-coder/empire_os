@@ -143,6 +143,53 @@ def test_short_value_only_preview_is_held_until_relationship_first_quality_is_me
     assert report["send_authority"]=="none"
 
 
+@pytest.mark.parametrize("technical_text", [
+    "Stephen Price's explanation of AmpliSi differentiates porous silicon from a generic energy claim.",
+    "Molyon is moving towards pilot production while testing material behaviour in practical cells.",
+])
+def test_battery_research_language_does_not_masquerade_as_a_sales_pitch(technical_text):
+    from empire_os.business_contact_identity import POSTAL_ADDRESS
+    observation = "The public study describes measurable cell and manufacturing limitations."
+    body=(
+        "Hi research team,\n\n"
+        f"{technical_text} "
+        f"{observation} "
+        "The difficulty is comparing test conditions before making statements "
+        "about repeatability, rather than assuming that energy density alone "
+        "establishes commercial readiness.\n\n"
+        "How do you distinguish a laboratory result from evidence of a "
+        "reproducible manufacturing process?\n\n"
+        "Best,\nPhil\nFounder, Empire AI\n"
+        f"{POSTAL_ADDRESS}\n"
+        "If you'd prefer no further emails, reply 'opt out'."
+    )
+    outcome=review_manual_email_draft(
+        subject="Battery materials research",
+        body=body,evidence_ref=observation)
+    assert "COMMERCIAL_PITCH_REQUIRES_AUTHENTICATED_BUYER_SIGNAL" not in outcome["blockers"]
+    assert outcome["send_authority"]=="none"
+
+
+@pytest.mark.parametrize("sales_text",[
+    "Our paid pilot is ready for your team.",
+    "Our price is available on request.",
+    "Book a pilot production demo of our service.",
+])
+def test_real_commercial_pitch_still_blocked(sales_text):
+    body=(
+        "Hi research team,\n\n"
+        "A public observation is available. Source: battery:study:123. "
+        +sales_text+
+        "\n\nBest,\nPhil\n"
+        "If you'd prefer no further emails, reply 'opt out'."
+    )
+    result=review_manual_email_draft(
+        subject="Research correspondence",body=body,evidence_ref="battery:study:123")
+    assert result["approved_for_cold_content_review"] is False
+    assert result["send_authority"]=="none"
+
+
+
 @pytest.mark.parametrize("body",[
     "Hi Dan, three public expansion sources. Our pilot is $600. Want to discuss?\n"+FOOT,
     "Hi Dan, here are sources. Would you like our $600 pilot?\n"+FOOT,

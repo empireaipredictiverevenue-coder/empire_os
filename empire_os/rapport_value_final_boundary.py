@@ -13,9 +13,9 @@ from empire_os.conversation_value import _fresh_why_now, _specific_public_proof
 from empire_os.relationship_first_outreach_policy import review_relationship_first_copy
 
 POLICY="empire.rapport.value_first_final_boundary.v1"
-PRICE=re.compile(r"(?:[$£€]\s*\d|\b(?:pricing|price|fee|per month|\/month|retainer)\b)",re.I)
+PRICE=re.compile(r"(?:[$£€]\s*\d|\b(?:pricing|price(?![’']s\b)|fee|per month|\/month|retainer)\b)",re.I)
 OFFER=re.compile(
-    r"\b(?:pilot|book a call|book a meeting|schedule|calendar|demo|checkout|"
+    r"\b(?:pilot(?!\s+production\b)|book a call|book a meeting|schedule|calendar|demo|checkout|"
     r"our (?:service|offer|product)|we offer|we sell|paid package|buy now|"
     r"payment link|reply [\"“']?(?:pilot|gap|map|sample)\b|"
     r"want me to|would you like|can i send|shall i|"
