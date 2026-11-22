@@ -1,0 +1,32 @@
+{
+  "boundary_jobs_held": [],
+  "buyer_accepted": false,
+  "commercial_data_redistribution_authorized": false,
+  "complete_official_work_type_set": [
+    "Earth Work",
+    "Foundation",
+    "General Construction"
+  ],
+  "customer_identified": false,
+  "issued_day": "2026-11-19",
+  "no_sales_authority": true,
+  "observed_at_utc": "2026-11-22T20:33:03.715183+00:00",
+  "official_source_datasets": [
+    "https://data.cityofnewyork.us/d/rbx6-tga4",
+    "https://data.cityofnewyork.us/d/w9ak-ipjd"
+  ],
+  "official_source_payload_sha256": {
+    "filings": "a658cb29e286779b64136e263a5dfbadec4def4e8d635bf7056c074b881742a2",
+    "permits": "166bd1f5a8e686152a001201670b22b303f5bd1de380f38b7d0ad6dca42d6a11"
+  },
+  "original_customer_snapshot_overwritten": false,
+  "original_filing_crosscheck": true,
+  "original_owner_code_changed_during_read": false,
+  "public_job_ref": "B01324244-S2",
+  "raw_official_initial_permit_rows": 3,
+  "release_status": "INTERNAL_SOURCE_RESEARCH_ONLY",
+  "revenue_recognized": null,
+  "review_mode": "LIVE_READ_ONLY_ORIGINAL_SOURCE_OWNER",
+  "schema_version": "empire.dobnow.original_owner_exact_job_verified.v1",
+  "source_module_sha256": "55f029fad321e8cdd3e90fa866295271de630bd49e92cbc79587685d28d82c2c"
+}
