@@ -15,6 +15,10 @@ def payload(**overrides):
         "entity_unlinked_acquisition_rows":2,
         "founder_binding_exact_one_rows":1,
         "founder_binding_missing_or_ambiguous_rows":2,
+        "brokerage_acquisition_rows":3,
+        "brokerage_internal_qa_rows":1,
+        "brokerage_non_qa_consent_review_rows":1,
+        "brokerage_non_qa_unverified_rows":1,
     }
     d.update(overrides)
     return json.dumps(d)
@@ -110,3 +114,25 @@ def test_runner_exception_does_not_expose_error():
     report=probe.run(euid=0,command_runner=failed)
     assert report["status"]=="UNVERIFIED"
     assert "password" not in json.dumps(report)
+
+
+def test_brokerage_owner_counts_never_promote_to_founder_crm_sale():
+    result=probe.classify(privileged=True,returncode=0,stdout=payload())
+    assert result["status"]=="SALES_ACQUISITION_SOURCE_OBSERVED_REVIEW_REQUIRED"
+    assert result["brokerage_acquisition_rows"]==3
+    assert result["brokerage_internal_qa_rows"]==1
+    assert result["brokerage_non_qa_consent_review_rows"]==1
+    assert result["brokerage_qualified_buyer_count_verified"] is False
+    assert result["brokerage_revenue_verified"] is False
+    assert result["founder_crm_delivery_verified"] is False
+
+
+def test_brokerage_mismatch_stays_unverified():
+    for changed in (
+        {"brokerage_internal_qa_rows":2},
+        {"brokerage_acquisition_rows":2},
+        {"brokerage_non_qa_unverified_rows":-1},
+    ):
+        out=probe.classify(privileged=True,returncode=0,stdout=payload(**changed))
+        assert out["status"]=="UNVERIFIED"
+        assert out["founder_crm_delivery_verified"] is False
