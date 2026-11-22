@@ -36,6 +36,13 @@ REVIEWABLE_OFFER_KEYS = frozenset({
     "solar_opportunity_map",
     "managed_service",
     "software_mrr",
+    "permit_intelligence",
+    "private_capital_rollup",
+    # buyer_discovery currently maps software / technology and the
+    # general search-growth lane to search_growth_command. Admission
+    # here authorizes internal buyer-review evaluation only; it does
+    # not authorize outbound or commercial execution.
+    "search_growth_command",
     "white_label",
     "high_ticket",
     *(
@@ -419,10 +426,54 @@ def run_buyer_review_materializer(
             ) or None,
         })
 
-    def queue_deferred(candidate, reason: str) -> None:
+    def queue_deferred(
+        candidate,
+        reason: str,
+        *,
+        result: Mapping[str, Any] | None = None,
+    ) -> None:
         nonlocal deferred_enrichment
         if defer is None:
             return
+
+        # Preserve already-observed decision-maker identity as an
+        # enrichment hint only. Contact verification and outbound
+        # authority remain separate governed gates.
+        target_people: list[dict[str, Any]] = []
+        decision = (
+            result.get("decision_maker")
+            if isinstance(result, Mapping)
+            else None
+        )
+
+        if isinstance(decision, Mapping):
+            name = str(
+                decision.get("name") or ""
+            ).strip()
+            title = str(
+                decision.get("title") or ""
+            ).strip()
+
+            if name and title:
+                target_people.append({
+                    "name": name,
+                    "title": title,
+                    "source": (
+                        str(
+                            decision.get("source") or ""
+                        ).strip()
+                        or None
+                    ),
+                    "evidence_url": (
+                        str(
+                            decision.get("url")
+                            or decision.get("source_url")
+                            or ""
+                        ).strip()
+                        or None
+                    ),
+                })
+
         payload = {
             "prospect_id": candidate.prospect_id,
             "business_name": candidate.business_name,
@@ -430,6 +481,7 @@ def run_buyer_review_materializer(
             "phone": getattr(candidate, "phone", None),
             "entity_id": getattr(candidate, "entity_id", None),
             "reason": reason,
+            "target_people": target_people,
         }
         try:
             if defer(payload):
@@ -481,7 +533,7 @@ def run_buyer_review_materializer(
                     )
                 reason = reason or "contact_not_ready"
                 rejection_counts[reason] += 1
-                queue_deferred(candidate, reason)
+                queue_deferred(candidate, reason, result=result)
                 skipped_ineligible += 1
                 record_outcome(
                     candidate,
@@ -494,7 +546,11 @@ def run_buyer_review_materializer(
             decision = result.get("decision_maker")
             if not isinstance(decision, Mapping):
                 rejection_counts["decision_maker_missing"] += 1
-                queue_deferred(candidate, "decision_maker_missing")
+                queue_deferred(
+                    candidate,
+                    "decision_maker_missing",
+                    result=result,
+                )
                 skipped_ineligible += 1
                 record_outcome(
                     candidate,
@@ -511,7 +567,11 @@ def run_buyer_review_materializer(
                 decision_score = 0.0
             if decision_score < 0.70:
                 rejection_counts["decision_score_below_floor"] += 1
-                queue_deferred(candidate, "decision_score_below_floor")
+                queue_deferred(
+                    candidate,
+                    "decision_score_below_floor",
+                    result=result,
+                )
                 skipped_ineligible += 1
                 record_outcome(
                     candidate,
