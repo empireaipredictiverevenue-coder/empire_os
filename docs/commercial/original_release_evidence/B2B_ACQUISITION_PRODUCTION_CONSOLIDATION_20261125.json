@@ -1,0 +1,171 @@
+{
+  "schema_version": "empire.commercial.production_consolidation_evidence.v1",
+  "observed_at": "2026-11-25T19:36:48.119480+00:00",
+  "status": "EXISTING_RUNTIME_INTEGRATED_AND_NATURAL_CYCLES_VERIFIED",
+  "production_root": "/srv/empire_os",
+  "releases": [
+    {
+      "release": "commercial_progression_reconcile_20261125",
+      "activation": {
+        "status": "SOURCE_ACTIVATED_PENDING_NATURAL_CYCLE",
+        "files": 18,
+        "at": "2026-11-25T16:27:51.739875+00:00",
+        "production_write_performed": true,
+        "services_or_timers_changed": false,
+        "outbound_authorized": false,
+        "natural_cycle_verified": false
+      }
+    },
+    {
+      "release": "b2b_marketing_owner_reconcile_20261125",
+      "activation": {
+        "status": "SOURCE_ACTIVATED",
+        "at": "2026-11-25T19:20:31.714863+00:00",
+        "files": 3,
+        "existing_services_changed": false,
+        "outreach_authorized": false,
+        "natural_cycle_verified": false
+      }
+    },
+    {
+      "release": "commercial_progression_reconcile_20261125/expired_campaign_priority_correction",
+      "activation": {
+        "status": "SOURCE_ACTIVATED_PENDING_NATURAL_CYCLE",
+        "at": "2026-11-25T19:32:44.846317+00:00",
+        "files": 2,
+        "tests_passed": 128,
+        "production_write_performed": true,
+        "service_or_timer_changed": false,
+        "campaign_control_changed": false,
+        "outbound_authorized": false,
+        "natural_cycle_verified": false,
+        "supersedes_two_postimages_in_original_release": true
+      }
+    }
+  ],
+  "current_unique_postimages": {
+    "empire_os/autonomous_commercial_progression_runtime.py": "39d1009588c35279c817c7bddb4ace78e1c7ba5ae5f597a27124a86523b7929c",
+    "empire_os/buyer_acquisition_scout.py": "d7d4f6c127cc40da0a174a922bc18d6dcdfcda2447bfb5fe9b40ccebafdda77d",
+    "empire_os/buyer_discovery.py": "a8d7d48c8f27c3a41747787a6f77192e0794199c936d614cec045e4ed69b9f53",
+    "empire_os/buyer_flow_recovery.py": "074117ab0b694be59e938c685458992b083b2e7cdbd441e4ebb395c1bea68960",
+    "empire_os/buyer_probe_worker.py": "96e148e033b92dc968bd4ee7a1dfdcc38520472008354a0be771ae2e4ce8aaed",
+    "empire_os/buyer_review_materializer.py": "a18738715726cdfada44bd29021926e41ef7527058e001d12bb0eb52224a0fee",
+    "empire_os/linkedin_revenue_department.py": "34f34d78ff6d5cab59e809870e0e14ca546f6c28eb8c3b2f19f9aef3a543f17d",
+    "empire_os/public_person_contact_evidence.py": "91ef8635b13368c8f6afd6585cfa36a32897ef3cd6a1b9e3c79959534bd626d4",
+    "empire_os/revenue_flow_meter.py": "d188234531910f2952a12fd88e9aecaadc0eda8a9624ebb3aa1704a15d0fa2d3",
+    "empire_os/search_fabric/site_probe.py": "f12e2c3032128c705d80dac0c6f7ce8605afcd1cff0f4237848989ea9b44456e",
+    "tests/test_autonomous_commercial_progression_runtime.py": "01cd05ad409bb19f065c57319bff9602c55b0b5faa0ee3c05a1c9e1469fe77bd",
+    "tests/test_buyer_discovery.py": "54fdd5d397d7534b8ef5b33370ed09b76012569d5918022c6221281eda5937f0",
+    "tests/test_buyer_flow_recovery.py": "5622fec21f76c7464187299bdae3238ae85345ec75d8448e3d668b14b310fd65",
+    "tests/test_buyer_review_materializer.py": "71c745ed45bf03c1359f0a3483faa2f0f7b96e65c4e64e64e35d4817dc0d18dd",
+    "tests/test_linkedin_revenue_department.py": "9770e2fbf0db47478c2789d289eb38644818956384419f7342662fbf85a9ffee",
+    "tests/test_public_person_contact_evidence.py": "1c8744d313de5906d6e343b149d246600041631f34f22a6523173f2414c72e03",
+    "tests/test_site_probe_people.py": "ea6491170ecd8bd46ccd5667c0f2fe176a301b7db5b1f00c073a70333ad82f92",
+    "scripts/materialize_buyer_scout_review_readiness.py": "7cd05d9a976bb2ed6445ab2ebb4ac58f5c65d0690aad6480e68e4a4a9c638987",
+    "docs/marketing/REVENUE_LEAKAGE_OWNED_CAMPAIGN_PREVIEW_20261124.json": "4f660c7e318dc5dd3d0067267cab10b1864dbad16766884f75f721248e421d56",
+    "empire_os/marketing_agency.py": "bc85e903b8abbac67394038b8da7494d38f630e372eab5c2b9d47f6cfbe48ba5",
+    "tests/test_owned_marketing_campaign_20261124.py": "1aa661300c0bb6a5a7f225e8d7ba0e7fe974a7e89c2698ab4168b550a8074272"
+  },
+  "all_current_hashes_verified": true,
+  "source_receipts": [
+    {
+      "path": "runtime/astra/department_cycle_latest.json",
+      "sha256": "022336b76bee44c613be9b106b134f5cb638e7d01517ed606ab20cf19f987cd6"
+    },
+    {
+      "path": "runtime/autonomous_commercial_progression/latest.json",
+      "sha256": "4c2f0e5c5c92a6119c6fcaaaa36a723611ce90d9e1055eddc6963c7e1503d456"
+    },
+    {
+      "path": "runtime/commercial_funnel/latest.json",
+      "sha256": "9f82d49e7326209000f01f3436ecff72a80c324956445dfabfe80b4699c8b9aa"
+    },
+    {
+      "path": "runtime/buyer_acquisition/flow_meter_latest.json",
+      "sha256": "db14acaa9271c2680508a5f40b31778c9dc18370e261ff2b3816742830c0384e"
+    },
+    {
+      "path": "runtime/revenue_completion_supervisor/latest.json",
+      "sha256": "2be469756206f5f8aa215175b124092d01305739e88094ec64825e803ccdba4f"
+    },
+    {
+      "path": "runtime/departments/work/done/dept_work_b051838ea2835b4cb28ab0e6.json",
+      "sha256": "070912c2e79ef9a1e9042ade1b354868c8d9bf37949431fc4c3f624162fb8642"
+    }
+  ],
+  "marketing": {
+    "layers": 6,
+    "existing_owner_review_tasks": 5,
+    "natural_cycle_at": "2026-11-25T19:34:58.784514+00:00",
+    "status": "REVIEW_ONLY_NOT_COMPLETED_COMMERCIAL_EXECUTION"
+  },
+  "commercial_progression": {
+    "natural_cycle_at": "2026-11-25T19:35:16.916095+00:00",
+    "repeated_blocker_holds": 2,
+    "expired_campaign_held": true,
+    "next_review": {
+      "buyer_fit_verified": false,
+      "domain": "assetjay.com",
+      "next_original_owner_action": "VERIFY_BUYER_SCOPE_AND_DELIVERY_RIGHTS",
+      "offer_authorized": false,
+      "outbound_authorized": false,
+      "owner": "existing_sales_revenue_and_product_owner",
+      "priority": 1,
+      "product_code": "managed_service",
+      "state": "CATALOG_TERMS_READY_BUYER_FIT_UNVERIFIED",
+      "track": "existing_product_demand"
+    },
+    "assetjay_existing_owner_work": "dept_work_b051838ea2835b4cb28ab0e6",
+    "assetjay_next_verification": "VERIFY_SOURCE_RELEVANCE_AND_COMPANY_IDENTITY_BEFORE_COMMERCIAL_ACTION"
+  },
+  "funnel": {
+    "generated_at": "2026-11-25T19:26:16.884419+00:00",
+    "counts": {
+      "buyer_reviews": 198,
+      "buyer_reviews_approved": 77,
+      "closer_cases": 0,
+      "commercial_outcomes": 0,
+      "commercial_replies": 0,
+      "commercial_terms_approved": 0,
+      "commercial_terms_reviews": 0,
+      "fulfilled_orders": 0,
+      "fulfilment_orders": 0,
+      "outbound_delivered": 73,
+      "outbound_intents": 163,
+      "payment_requests": 0,
+      "prospect_acquisitions": 6370,
+      "recognized_revenue_events": 0,
+      "unsubscribe_replies": 4,
+      "verified_payment_evidence": 0
+    },
+    "recognized_revenue_cents": 0,
+    "automatic_refresh_verified": true
+  },
+  "existing_supervisor_next_action": "EXISTING_DATABASE_RELEASE_OWNER_INSTALL_AND_BIND_TESTED_PROPOSAL_CAPABILITY",
+  "ownership": {
+    "canonical_checkpoint": "docs/MASTER_REMAINING_CHECKLIST.md",
+    "founder_standard": "docs/FOUNDER_DIRECTIVE_OS.md",
+    "no_new_workspace_agent_scheduler_or_queue": true,
+    "mixed_preexisting_owner_paths": [
+      "empire_os/autonomous_commercial_progression_runtime.py",
+      "empire_os/buyer_acquisition_scout.py",
+      "empire_os/buyer_flow_recovery.py",
+      "empire_os/public_person_contact_evidence.py",
+      "empire_os/search_fabric/site_probe.py",
+      "scripts/materialize_buyer_scout_review_readiness.py",
+      "docs/marketing/REVENUE_LEAKAGE_OWNED_CAMPAIGN_PREVIEW_20261124.json",
+      "empire_os/marketing_agency.py"
+    ],
+    "source_git_closeout": "SHARED_OWNER_RECONCILIATION_REQUIRED_BEFORE_SOURCE_COMMIT",
+    "new_execution_authority": "none"
+  },
+  "remaining": [
+    "Existing database release owner: install and bind tested restricted proposal capability under separate release controls",
+    "Existing Sales Director: authenticate and progress exact buyer review and pending intent",
+    "Existing Marketing Director: obtain campaign-level engagement and conversion evidence",
+    "Existing commercial and Finance owners: genuine accepted offer, delivery, verified payment and recognized revenue"
+  ],
+  "outbound_sent": false,
+  "payment_authorized": false,
+  "campaign_control_changed": false
+}
