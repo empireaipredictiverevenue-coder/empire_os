@@ -2,6 +2,20 @@
 
 This section overrides any conflicting historical wording below.
 
+### Founder directive — 2026-11-25: System-first engineering is mandatory
+
+Apply the **Founder System-First Engineering Standard** in
+`docs/FOUNDER_DIRECTIVE_OS.md` across all system/product builds and chat or
+agent handoffs. The working backend and original operational lifecycle are
+the product; the console, chat, browser, dashboard and workspace are consumers,
+not runtime dependencies or evidence of completion. Reuse the existing
+EmpireOS execution, data, intelligence, security and recovery owners. Prove
+real headless input-to-output behaviour, integration, failure recovery and
+authorised live operation before claiming a system is complete. Treat
+presentation-only work according to its actual scope. No duplicate platforms
+or services, no change of owner, no new authority or removal of Founder gates.
+All agents must retrieve this standard rather than restart settled designs.
+
 ### Founder directive — 2026-11-25: Production excellence and executive accountability
 
 Read and apply the canonical permanent standard in

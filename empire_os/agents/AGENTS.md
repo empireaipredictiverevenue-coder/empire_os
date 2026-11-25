@@ -1,3 +1,12 @@
+## Founder system-first standard — 2026-11-25
+
+Before system/product work, apply the canonical system-first standard in
+`docs/FOUNDER_DIRECTIVE_OS.md` and root `AGENTS.md`. Build and verify the
+operational backend and original lifecycle independently of any chat,
+browser or dashboard. Interfaces are consumers, not completion evidence.
+Preserve original owners, approval gates and revenue priorities. No new
+agent, scheduler or parallel system solely to implement this instruction.
+
 # Empire OS v3 — Agent Fleet
 
 ## Mandatory inherited Founder operating standard
