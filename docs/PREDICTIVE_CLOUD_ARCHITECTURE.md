@@ -425,3 +425,14 @@ The existing headless operator preview is read-only and does not dispatch work.
 Native model/browser acceptance receipts do not prove this full prompt corpus.
 Founder and customer permissions must remain distinct; no founder-wide access
 for a customer prompt. DesignOS owns the conversational and dashboard experience.
+
+## Autonomous operation is mandatory - 2026-11-25
+
+The conversational acceptance corpus and Command Centres are consumers of the
+headless system. They must not be required to originate or advance authorised
+intelligence work. Apply the proactive intelligence acceptance in
+`AUTONOMOUS_PREDICTIVE_CLOUD_REVENUE_LOOP.md`: continuous observation,
+self-initiated discovery, investigation, specialist coordination, permitted
+execution, recovery, verification and governed learning through existing owners
+and schedules. Verify naturally triggered end-to-end outcomes separately from
+prompt-driven use cases and snapshot freshness.

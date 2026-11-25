@@ -194,3 +194,60 @@ Near-term work should:
 
 The target is an EmpireOS that keeps improving and pursuing evidence-backed
 commercial opportunity even when the founder is not actively operating it.
+
+## Proactive intelligence and independent operation acceptance - 2026-11-25
+
+Founder clarification: the conversational prompt corpus is a user interface
+acceptance requirement, not a prerequisite for intelligence. Predictive Cloud
+and Predictive Revenue must also independently originate work from authorised
+standing objectives, new evidence, detected anomalies, due reviews, changed
+conditions, unresolved tasks and verified outcomes. Preserve the original
+continuous loop and Founder Directive OS system-first standard. The system
+must continue permitted work with the chat and dashboards closed.
+
+Use existing source schedules, event and department workflows, Opportunity
+Radar/Factory, Quant Brain, ASTRA dispatcher, RAZOR/operator memory, AgentOS,
+Empire Coder, CRM, Revenue Truth and Economic Memory. Do not create a second
+scheduler, task database, agent control plane or conversational prerequisite.
+
+| Self-initiated work | Required proof |
+|---|---|
+| Discover opportunities and emerging market/technology changes | New admissible evidence, dedupe, commercial relevance and existing owner handoff |
+| Detect risks, anomalies, operational defects and stale sources | Bounded diagnosis, verified cause or explicit uncertainty, recovery or actionable escalation |
+| Research and challenge assumptions | Existing specialist execution receipt, provenance and independent comparison |
+| Propose product, pricing, acquisition and allocation improvements | Existing commercial/product owner, measured constraints, economics and evidence |
+| Run analyses, simulations and permitted experiments | Versioned inputs, method, result and uncertainty; no synthetic actuals |
+| Progress assigned work without repeated prompts | Durable objective, unique ownership, authorised action receipt, next stage and completion evidence |
+| Learn from results and optimise costs | Authenticated outcomes, baseline comparisons and governed learning eligibility |
+
+Each internally originated task needs an attributable trigger, existing task
+identity, owner, evidence, expected value, resource budget, permitted scope,
+completion criterion and deduplication. Use bounded retries, backoff, alternate
+approved routes and evidence-based escalation; do not requeue unchanged or
+obsolete work indefinitely. Independent workstreams continue when one is held.
+Existing standing authority is respected; new sensitive actions require the
+applicable retained approval. No autonomous sending, spending, publication,
+production mutation, financial recognition or authority expansion beyond that
+scope. No model output is allowed to grant itself authority.
+
+Live readback on 2026-11-25: original Cloud materializer reports 30/30 fresh
+components; the 23:10:18Z ASTRA dispatcher receipt shows six guarded internal
+jobs dispatched with return code zero. Opportunity loop at 23:02:17Z covered
+26 candidates and recorded 266 internal evidence routes, but all 26 remained
+blocked, no value packet available and no new research observations. All 26
+lack offer/distribution and required normalized evidence; six additionally
+lack independent evidence. Department dispatch retained eight existing items,
+queued zero new items, and reports 1700 unresolved exceptions (not a tenant
+failed-job count). These are operational receipts, not completed research,
+commercial validation or proof of end-to-end autonomy. Prioritise the original
+Radar/Factory evidence and owner progression defects, distinguish stale backlog
+from eligible work, and prove one genuine naturally triggered input-to-result
+cycle before claiming the whole autonomous capability complete.
+
+Acceptance: test with no new prompt, no UI and no manual advancement. Record
+natural trigger, permission checks, specialist result, durable state transition,
+consumer readback and outcome or legitimate hold. Also verify duplicate/stale
+inputs, provider outage, denied authority, tenant isolation and bounded recovery.
+Separate monitoring, analysis, planning, internal execution and real commercial
+outcomes. Continue lawful descriptive/diagnostic intelligence even when
+customer forecast or commercial execution is unavailable.
