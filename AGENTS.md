@@ -2,6 +2,19 @@
 
 This section overrides any conflicting historical wording below.
 
+### Founder directive — 2026-11-25: Production excellence and executive accountability
+
+Read and apply the canonical permanent standard in
+`docs/FOUNDER_DIRECTIVE_OS.md` (25 November 2026 section) before selecting,
+delegating, implementing or accepting any task. Retrieve prior approved
+work, rejections and owner scope; use existing specialists and the proven
+working method. Correct known quality defects internally and verify real
+outcomes before presenting work. A test PASS, handoff or generated asset
+does not establish production-grade acceptance. Use the existing completion
+and verification controls. Report implemented, reviewed, approved and live
+states separately. No new governance system, duplicate worker or automatic
+authority expansion. All protected owner scopes and Founder gates remain.
+
 ### Founder directive — 2026-11-19: Relationship-first outreach is mandatory
 
 **All existing outreach agents and business-contact workflows** must apply the

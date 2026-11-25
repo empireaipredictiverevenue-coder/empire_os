@@ -1,5 +1,9 @@
 # Empire OS v3 — Agent Fleet
 
+## Mandatory inherited Founder operating standard
+
+All existing agents and directors inherit the root `AGENTS.md` and the canonical 25 November 2026 production excellence standard in `docs/FOUNDER_DIRECTIVE_OS.md`. Retrieve prior decisions, rejections and assigned owner before acting; reject known defects internally, use existing specialist workflows, verify real outputs, and preserve existing authority. Historical fleet descriptions below do not override these requirements. Do not infer runtime enforcement from this instruction file alone.
+
 Each agent runs in its own Incus container with its own identity (SOUL.md),
 its own log, and its own observe-reason-act cycle. **No cron, no schedules**
 — each agent decides when to tick internally. A single orchestrator
