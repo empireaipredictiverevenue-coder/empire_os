@@ -111,4 +111,48 @@ def review_elcc_for_department_cycle(repo_root: Path) -> dict:
         # Bad previous state is not evidence admission and cannot prevent
         # independent current source review.
         pass
-    return advance_elcc_cycle(root, previous=previous)
+    result = advance_elcc_cycle(root, previous=previous)
+    # Reuse the original compiler/spatial engine inside this SAME heartbeat.
+    # A failed optional source cannot erase the four independently admitted lanes.
+    try:
+        from empire_os.elcc_fusion import build_elcc_fusion
+        options = {} if root == Path("/srv/empire_os") else {
+            "dataset_root": root / "runtime/data_brokerage"
+        }
+        fusion = build_elcc_fusion(root, **options)
+        if (fusion.get("schema_version") != "empire.elcc.evidence_fusion.v1"
+                or fusion.get("execution_authority") != "none"
+                or fusion.get("forecast_verified") is not False
+                or fusion.get("customer_delivery_authorized") is not False
+                or fusion.get("raw_records_exported") is not False):
+            raise ValueError("FUSION_AUTHORITY_HELD")
+        # Capsule digests bind time-dependent evidence; they are retained for
+        # audit but do not turn every unchanged analytical result into new work.
+        stable = {k: v for k, v in fusion.items() if k not in ("generated_at", "views")}
+        stable["views"] = {
+            k: {a: b for a, b in v.items() if a != "capsule_sha256"}
+            for k, v in fusion["views"].items()
+        }
+        fingerprint = _digest(stable)
+        prior = previous if isinstance(previous, dict) and (
+            previous.get("schema_version") == SCHEMA
+            and previous.get("execution_authority") == "none") else {}
+        old = prior.get("fusion_fingerprint")
+        result["evidence_fusion"] = fusion
+        result["fusion_fingerprint"] = fingerprint
+        result["fusion_transition"] = (
+            "INITIAL" if not isinstance(old, str) else
+            "UNCHANGED" if old == fingerprint else "CHANGED")
+    except Exception as exc:
+        result["evidence_fusion"] = {
+            "schema_version": "empire.elcc.evidence_fusion.v1",
+            "status": "HELD_FUSION_UNAVAILABLE",
+            "reason_class": type(exc).__name__,
+            "execution_authority": "none",
+            "forecast_verified": False,
+            "customer_delivery_authorized": False,
+            "raw_records_exported": False,
+        }
+        result["fusion_fingerprint"] = None
+        result["fusion_transition"] = "HELD"
+    return result
