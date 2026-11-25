@@ -245,6 +245,9 @@ def run_observer_cycle(
     payload: dict[str, Any] = {
         "ok": True,
         "mode": "OBSERVE",
+        # True materialization clock only; independent outcome and
+        # operational freshness are validated by their existing evidence gates.
+        "generated_at": datetime.now(timezone.utc).isoformat(),
         "feedback_limit": limit,
         "feedback_rows": len(rows),
         "calibration": calibration.as_dict(),

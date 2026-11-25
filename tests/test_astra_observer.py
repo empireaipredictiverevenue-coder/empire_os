@@ -91,6 +91,13 @@ def test_cycle_reads_feedback_and_writes_local_snapshot_without_decision(tmp_pat
     assert result["calibration"]["actual_revenue_cents"] == 10000
     assert result["calibration"]["calibration_ready"] is False
     assert json.loads(output.read_text()) == result
+    # Snapshot timestamp is the real materialization clock, never a claimed
+    # model execution or prediction outcome.
+    observed = datetime.fromisoformat(result["generated_at"])
+    assert observed.utcoffset() is not None
+    assert 0 <= (datetime.now(timezone.utc) - observed).total_seconds() < 15
+    assert result["mode"] == "OBSERVE"
+    assert result["side_effects"] == "none"
 
 
 def test_complete_observed_snapshot_can_produce_plan_only_decision(tmp_path):
