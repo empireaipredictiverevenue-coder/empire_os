@@ -137,3 +137,15 @@ Avoid disconnected apps with conflicting metrics.
 Any major backend capability should receive a visible read surface soon after implementation unless a documented reason prevents exposure.
 
 The console reflects canonical evidence contracts; it is never a second database or source of truth.
+
+## Conversational intelligence acceptance - 2026-11-25
+
+The Founder Console and both predictive Command Centres must expose a natural-language
+interface to the existing headless intelligence and execution systems. Preserve the
+complete prompt acceptance corpus and lifecycle in `PREDICTIVE_CLOUD_ARCHITECTURE.md`
+(Natural-language intelligence and execution acceptance). The interface is not a
+separate system. Show evidence, typed truth, uncertainty, assumptions, owner, task
+progress and legitimate approval requirements; use original RAZOR and specialist
+routes. Prove the backend without the UI, then verify DesignOS implementation and
+actual authenticated customer/Founder workflows. Do not grant customer access to
+Founder-wide data or treat a natural-language instruction as execution authority.

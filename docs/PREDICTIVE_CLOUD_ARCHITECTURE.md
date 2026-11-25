@@ -349,3 +349,79 @@ and domain-specific read models with provenance. Continue independently
 deliverable descriptive, diagnostic and licensed intelligence without waiting
 for forecasts. Acceptance requires domain-specific end-to-end evidence,
 tenant-negative tests, reproducibility and verified customer value.
+
+## Natural-language intelligence and execution acceptance - 2026-11-25
+
+Founder continuation: preserve the full original ambition, including business
+questions, open-ended research, analysis, recommendations, simulations, governed
+execution, monitoring and learning. The conversational interface is a consumer
+of the real headless system, not its replacement. The canonical Founder Console
+operating specification and Founder Directive OS system-first requirements apply.
+Reuse RAZOR, existing native model adapters, operator memory, Founder Directives,
+AgentOS, ASTRA, specialist departments, Quant Brain and existing product APIs.
+The same authorised task must be durable and recoverable after the interface closes.
+
+### Conversational acceptance corpus
+
+The following examples are preserved from the current Founder architecture
+conversation, including examples presented as historical recall and new extensions.
+Their preservation does not attest historical wording or current implementation.
+For each, validate the actual input-to-output lifecycle; a generic LLM reply,
+keyword match, suggested plan, or passing unit test alone does not constitute success.
+
+| Prompt | Required grounded result |
+|---|---|
+| What changed in the last 24 hours? | Time-bounded evidence-backed changes across relevant domains |
+| Where are we losing conversions? | Canonical funnel boundaries, denominators and bottlenecks |
+| Which sources are producing valuable opportunities? | Source-to-qualified-outcome linkage and costs |
+| What markets are accelerating? | Comparable market trends and source freshness |
+| Which predictions are wrong? | Frozen forecast versus mature verified outcome comparison |
+| What actually produced revenue? | Revenue Truth and attributable evidence, not pipeline scores |
+| Where are we wasting effort? | Cost, workload, throughput and outcome evidence |
+| What would a strong competitor do differently? | Current competitive evidence and testable alternatives |
+| Which 20 prospects are actually worth pursuing today? | Permission-aware ranked opportunities; fewer if insufficient |
+| Find the strongest route to another GBP 100k ARR without increasing fulfilment risk beyond our current capacity. | Capacity-constrained scenarios and expected economics; target not guarantee |
+| Empire, what's the strongest thing we can do today to increase revenue? | Ranked evidence-backed action and owner, with authority status |
+| We sell roofing in Dallas. | Business context, geography, demand, competition, acquisition, buyer and capacity evidence; clarify only indispensable missing facts |
+| Analyse my entire business and identify where I am losing money. | Diagnostic findings with observed versus estimated loss and corrective actions |
+| Find the most profitable markets for my company to enter. | Comparable risk-adjusted market economics and market-entry constraints |
+| Build a strategy to double my customer acquisition without doubling costs. | Baseline, feasible scenarios, cost and capacity constraints |
+| Identify companies likely to require our services within 90 days. | Evidence-backed signals and calibrated probabilities only where supported |
+| Find areas experiencing significant new construction activity. | Permit and geographic evidence with coverage and dates |
+| Analyse satellite imagery and identify evidence of industrial expansion. | Admitted imagery, temporal change, uncertainty and independent corroboration |
+| Build a digital twin of my business and simulate three expansion strategies. | Versioned baseline, three comparable scenarios and sensitivity analysis |
+| Identify emerging threats to my supply chain. | Evidence-backed dependencies, exposure and mitigations |
+| Find businesses that may be acquisition targets based on my criteria. | Candidate identities, criteria, diligence evidence and limitations |
+| Investigate my competitors and identify underserved customer segments. | Documented competitors, demand gaps and testable hypotheses |
+| Determine which products I should expand, consolidate or discontinue. | Product economics, customer value, capacity and uncertainty |
+| Identify a more profitable pricing strategy for my services. | Cost, demand and price scenarios; no automatic price change |
+| Discover emerging technologies that could disrupt my industry. | Scientific source review, evidence grade and commercial relevance |
+| Find new business models using our existing assets and capabilities. | Existing asset reuse, demand evidence, cost and time-to-value |
+| Monitor my industry and alert me when commercially significant changes occur. | Existing governed recurring workflow, thresholds, evidence and notification authority |
+| Research this commercial opportunity, challenge the assumptions and produce an implementation strategy. | Specialist research, independent critique, constraints and bounded implementation route |
+
+### Native integration and acceptance
+
+A prompt must resolve authenticated tenant, actor, purpose and authority before
+retrieval; recover relevant original context; classify intent and required domains;
+select existing specialist owners and tools; gather and validate evidence; perform
+appropriate deterministic or scientific computation; compare alternatives; return
+provenance, uncertainty, missing evidence and next action. Distinguish query,
+research, scenario, recommendation, draft, authorised execution and monitoring.
+Only permitted actions may enter the original durable queue; no implicit send,
+spend, deployment, data disclosure, model promotion or authority expansion.
+Record task identity, evidence cutoff, methods, outcome and owner in existing
+state where required. Verify negative tenant and authority tests, duplicate-safe
+continuation, real specialist receipts, and user-visible outputs. Multi-domain
+requests must combine actual owner results rather than generic routing labels.
+
+Existing implementation targets: business_operator_runtime.py,
+operator_memory_v3.py, founder_business_expert.py, founder_directive_planner.py,
+founder_directives_api.py, signal_intent_actor_router.py and original RAZOR native
+runtime owner release razor_native_chat_owner_20261125_9f1f821ae. Inspect and
+preserve existing owner changes; several files are currently untracked or modified.
+Do not create a competing chatbot, prompt router, data store or scheduler.
+The existing headless operator preview is read-only and does not dispatch work.
+Native model/browser acceptance receipts do not prove this full prompt corpus.
+Founder and customer permissions must remain distinct; no founder-wide access
+for a customer prompt. DesignOS owns the conversational and dashboard experience.
