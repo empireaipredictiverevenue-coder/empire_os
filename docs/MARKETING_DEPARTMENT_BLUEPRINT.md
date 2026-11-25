@@ -496,3 +496,78 @@ Marketing is not "make content."
 Marketing owns the system that connects:
 **market intelligence -> positioning -> demand -> buyer intent -> pipeline ->
 revenue -> retention -> expansion -> advocacy -> learning.**
+
+## 15. Managed Growth and unfinished-work reconciliation - 2026-11-25
+
+Founder clarification: done-for-you digital marketing and campaign delivery are
+existing customer-facing product commitments, not just internal acquisition or
+advice. Preserve the original Managed Growth / Done-For-You recovery product,
+Campaign Forge, Content Engine and Marketing Agency. Predictive Cloud identifies
+and researches work; Predictive Revenue evaluates commercial economics; the
+original Marketing & Growth department owns delivery with existing specialists.
+No new agency, campaign engine, queue or site generator.
+
+Customer delivery includes research/positioning, ICP, complete campaign strategy
+and execution, blogging/articles/editorial calendars, technical and local SEO,
+AEO/GEO/AI visibility, keywords, content clusters, backlinks/earned authority,
+landing pages and microsites, lead magnets/free tools, copy, social/community,
+video/graphics, email and lifecycle nurture, PPC under approved budget, PR,
+partner/affiliate, conversion optimisation, testing, attribution, reports,
+onboarding, retention, renewals and expansion. Support agency/white-label and
+enterprise customers through existing tenant-aware product and delivery contracts.
+Retrieve customer context and approved brand assets; establish scope, channels,
+assets, frequency, costs, capacity, rights and authority. No invented pricing,
+promised performance or customer-wide data access.
+
+Recovered original free-traffic products: Territory Opportunity Scanner,
+Territory Availability Checker, Revenue Leak Scanner, AI Visibility Checker,
+Competitor Revenue Radar, Lead Value Calculator, Buyer Capacity Calculator,
+Corridor Profitability Calculator, Permit Opportunity Checker, Storm/Property
+Opportunity Checker and Market Demand Scanner. Reconcile existing catalogue and
+routes; do not rebuild or claim all are live. Preserve reports, comparisons,
+guides, newsletters, alerts, partner packs and citation-worthy original research.
+
+### Evidence and completion boundaries
+
+- Existing marketing agency: five campaign plans, 20 draft assets, 30 creative
+  briefs, five conversion and attribution plans. Historical draft readiness is
+  not customer delivery. Verify tenant-scoped customer intake and fulfilment.
+- Owned campaign release 16 October records deployment verification for five
+  campaigns. Observer 25 November 23:09:30Z identifies five campaigns; source age
+  3501835 seconds, freshness/output quality/outcome linkage unverified. Verify
+  live scope and genuine events; preserve existing release.
+- Revenue Leakage campaign record `marketing/REVENUE_LEAKAGE_OWNED_CAMPAIGN_PREVIEW_20261124.json`:
+  manual LinkedIn publications and article founder-confirmed; independent metrics
+  and customer outcomes unverified. Next theme copy ready, artwork review pending;
+  Facebook/Instagram held for security and asset approval. Preserve original
+  creative and channel owners; no automatic reposting.
+- MediaOS zero verified research packs and canonical content candidates; SEO
+  owner handoff no title-matched citations. Finish real research-to-content work
+  using existing Last30Days, God's Eye, Search Fabric and journalist research.
+- GROWTH001 website release live-verified 7 November per original checklist;
+  do not reopen release; indexing, traffic, enquiries and economics unmeasured.
+- Revenue Distribution 25 November: 261 review candidates, 137 service customer
+  research records, zero verified service customer qualifications. Prioritise
+  existing authentic relationships and scope/fulfilment.
+
+### Recover and finish without duplication
+
+Master register census: 31 rows, 24 OPEN, 3 PARTIAL_LIVE, 2 LIVE and
+2 LIVE_OR_ENGINEERING_DONE. Detailed checklist 296 unchecked / 602 checked.
+Git has 1086 registered worktrees; not a count of unfinished projects. These are
+historical/current record counts, not independently verified completion states.
+Reconcile original checklist, Blueprint V6 phases 6-18, recovery registry (17
+products), legacy recovery index, original specialist owner and actual runtime.
+Preserve dirty master checklist and original release artifacts. Do not restore
+retired systems or create duplicates. Recover managed growth, hourly intelligence,
+Omega Value Meter, enterprise/white-label, diagnostics, marketplace, physical
+and data intelligence against actual current evidence and catalogue.
+
+Use existing register P1-05/P1-08/P1-11/P2-02/P2-04/P2-08/P2-11 and original
+completion/salvage owners. Acceptance: one authorised customer objective or
+natural market trigger progresses through real research, complete campaign/asset
+delivery, verified quality, permitted distribution, canonical CRM outcomes and
+measured economics. Scope, pricing, cost, capacity, tenant isolation, consent,
+publication/send/spend and customer delivery remain distinct. Continue lawful
+internal work independently of forecast maturity. No unauthorised external
+publication, spending, sending, deployment, migration or service restart.

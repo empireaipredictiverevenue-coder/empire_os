@@ -298,3 +298,12 @@ Priority: original owners must turn a genuine fresh research signal into a
 verified useful deliverable through the existing SEO/content/microsite path,
 then measure its approved downstream customer outcome. No new scheduler or site
 factory. Preserve existing specialist worktrees and unfinished changes.
+
+## Managed Growth / Done-For-You recovery - 2026-11-25
+
+The full existing customer-facing digital marketing delivery scope, Campaign
+Forge, original free-traffic tools and unfinished-work recovery requirements are
+preserved in `MARKETING_DEPARTMENT_BLUEPRINT.md` section 15. Autonomous and
+conversational requests must reach real authorised deliverables through original
+Marketing & Growth, Search Intelligence, DesignOS, MediaOS, Microsite Factory,
+CRM and fulfilment owners. Existing recovery items remain open until reconciled.
