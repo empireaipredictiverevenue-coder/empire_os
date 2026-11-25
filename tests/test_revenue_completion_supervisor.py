@@ -334,9 +334,24 @@ def test_supervisor_next_action_avoids_repeated_parked_searches(
         "evidence_parked_count": 2051,
         "backlog_health": "CRITICAL",
     })
+    monkeypatch.setattr(supervisor, "relationship_execution_status", lambda *a, **kw: {})
     r = supervisor.build_snapshot()
     assert r["next_action"] == "await_automatic_first_party_evidence_refresh"
     assert r["buyers"]["evidence_parked_count"] == 2051
     assert "buyer_enrichment_backlog_critical" in r["blockers"]
     assert r["outbound_sent"] is False
     assert r["execution_authority"] == "none"
+
+def test_supervisor_prioritises_existing_relationship_execution_owner(monkeypatch,tmp_path):
+    import empire_os.revenue_completion_supervisor as supervisor
+    monkeypatch.setattr(supervisor,"DEFAULT_TAM_RUNTIME",tmp_path/"coder")
+    monkeypatch.setattr(supervisor,"DEFAULT_TAM_SNAPSHOT",tmp_path/"missing.json")
+    monkeypatch.setattr(supervisor,"buyer_status",lambda:{"genuine_review_ready_count":0,"evidence_rich_high_priority":17,"due_now":0})
+    action="EXISTING_DATABASE_RELEASE_OWNER_INSTALL_AND_BIND_TESTED_PROPOSAL_CAPABILITY"
+    monkeypatch.setattr(supervisor,"relationship_execution_status",lambda *a,**kw:{
+        "tested_restricted_proposal_release":True,"live_proposal_execution_verified":False,
+        "exact_proposals_prepared":2,"next_existing_owner_action":action,"outbound_authorized":False})
+    r=supervisor.build_snapshot()
+    assert r["next_action"]==action
+    assert "relationship_proposal_production_execution_unverified" in r["blockers"]
+    assert r["execution_authority"]=="none" and r["outbound_sent"] is False

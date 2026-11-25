@@ -1,0 +1,22 @@
+{
+  "status": "RESTRICTED_RELATIONSHIP_PROPOSAL_ISOLATED_AUTHENTICATED_PASS",
+  "checks": [
+    "fixture_app_login_DENIED",
+    "fixture_reader_login_DENIED",
+    "UNBOUND_PROPOSER_DENIED",
+    "RAW_CONTACT_READ_DENIED",
+    "RAW_APPROVAL_WRITE_DENIED",
+    "COMMERCIAL_BRANCH_DENIED",
+    "FORGED_APPROVAL_DENIED",
+    "SUPPRESSION_DENIED",
+    "PENDING_CONTACT_DENIED",
+    "AUTHENTICATED_PROPOSER_PENDING_ONLY_EXACT_REPLAY",
+    "CHANGED_COPY_DUPLICATE_DENIED",
+    "BUYER_QUALIFICATION_UNCHANGED"
+  ],
+  "count": 12,
+  "sql_sha256": "a4dc597330c6dd7f3c5b468141dbba2ee45d54c1a477984d40dc76c53e65be8c",
+  "production_applied": false,
+  "production_role_created": false,
+  "outbound_sent": false
+}

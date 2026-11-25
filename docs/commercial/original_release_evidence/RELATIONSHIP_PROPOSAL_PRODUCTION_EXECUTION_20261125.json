@@ -1,0 +1,49 @@
+{
+  "status": "EXISTING_PROPOSER_LIVE_TWO_PENDING_RECEIPTS_VERIFIED",
+  "observed_at": "2026-11-25T22:03:16.346772+00:00",
+  "original_owner": "existing_buyer_acquisition_team",
+  "runtime_source_hashes_verified": true,
+  "natural_cycle_verified": true,
+  "proposal_receipts": [
+    {
+      "company": "Poth Labs",
+      "state": "PENDING_PROPOSAL_COMMITTED",
+      "canonical_status_at_commit": "pending_approval",
+      "attempted_at": "2026-11-25T21:02:52.190835+00:00",
+      "authenticated_proposer_verified": true
+    },
+    {
+      "company": "Pelica",
+      "state": "PENDING_PROPOSAL_COMMITTED",
+      "canonical_status_at_commit": "pending_approval",
+      "attempted_at": "2026-11-25T21:03:12.611730+00:00",
+      "authenticated_proposer_verified": true
+    }
+  ],
+  "supervisor_next_action": "EXISTING_SALES_DIRECTOR_AUTHENTICATE_EXACT_PENDING_PROPOSALS",
+  "current_database_status_independently_verified": false,
+  "director_signature_verified": false,
+  "director_exact_copy_advisory_review_passed": true,
+  "existing_director_operator_action_required": true,
+  "outbound_sent": false,
+  "new_scheduler_or_agent": false,
+  "source_commit_paths": [
+    "deploy/empiredb/relationship_first_contact_proposal_held.sql",
+    "deploy/empiredb/relationship_first_contact_proposal_fixture_receipt.json",
+    "tests/test_revenue_completion_supervisor.py",
+    "tests/test_relationship_proposer_runtime_binding.py"
+  ],
+  "shared_source_paths_held_for_original_owner_reconciliation": [
+    "empire_os/gtm_pipeline_worker.py",
+    "empire_os/relationship_review_agent.py",
+    "empire_os/revenue_completion_supervisor.py",
+    "scripts/refresh_buyer_acquisition_team.py"
+  ],
+  "release_source_hashes": {
+    "empire_os/relationship_review_agent.py": "148a4df754416f8d263b9fe461a5d7a1b7c79b82cd1437cae63f3afe81220f93",
+    "scripts/refresh_buyer_acquisition_team.py": "225d533d8b7799edd3595171e8738c4475f4a9acd613fd0cf64c800813c649a8",
+    "empire_os/revenue_completion_supervisor.py": "8d8b8b02ab17c214b89deae3a58e4ef0a7f8f9cc581f56fe7aa87d90010b8a12",
+    "tests/test_relationship_proposer_runtime_binding.py": "8a521d9c3920e6c35d4282df9d9b00c52835c7b1a001b73af0ed76676a5897f5"
+  },
+  "director_operator_script_sha256": "82b90041c578eb2bd658d873f7325fa3b600623eae990722a4b3d637357ee3ca"
+}
