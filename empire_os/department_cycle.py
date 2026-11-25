@@ -145,7 +145,20 @@ def run_department_cycle(
         benchmark_variable_limit=18,
     )
     live_queue_truth = build_live_queue_truth(root)
+    # ELCC is passive internal intelligence in the original heartbeat.
+    # An independent source/adapter failure must not stop other departments.
+    try:
+        from empire_os.elcc_lifecycle import review_elcc_for_department_cycle
+        elcc_intelligence = review_elcc_for_department_cycle(root)
+    except Exception as exc:
+        elcc_intelligence = {
+            "status": "HELD_ELCC_ADAPTER_UNAVAILABLE",
+            "reason_class": type(exc).__name__,
+            "execution_authority": "none",
+            "jobs_dispatched": 0,
+        }
     payload = {
+        "elcc_intelligence": elcc_intelligence,
         "schema_version": "empire.department_cycle.v1",
         "mode": "OBSERVE",
         "generated_at": datetime.now(timezone.utc).isoformat(),
