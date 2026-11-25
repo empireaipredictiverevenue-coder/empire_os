@@ -152,7 +152,7 @@ def test_wrapper_classifies_failures_without_secrets(stage, reason, tmp_path, mo
     path.write_text('old-evidence')
     monkeypatch.setattr(wrapper, 'SNAPSHOT_PATH', path)
     search = Mock(side_effect=RuntimeError('secret-fixture')) if stage == 'search' else Mock(return_value=fresh())
-    monkeypatch.setattr(wrapper, 'refresh_snapshot', lambda path, writer: snapshot.refresh_snapshot(path, writer, search_fn=search))
+    monkeypatch.setattr(wrapper, 'refresh_snapshot', lambda path, writer, **kwargs: snapshot.refresh_snapshot(path, writer, search_fn=search, page_audit_fn=lambda: {}))
     if stage == 'write':
         monkeypatch.setattr(snapshot.tempfile, 'NamedTemporaryFile', Mock(side_effect=OSError('secret-fixture')))
     assert wrapper.main() == 1
@@ -161,3 +161,37 @@ def test_wrapper_classifies_failures_without_secrets(stage, reason, tmp_path, mo
     assert json.loads(output.out)['reason'] == reason
     assert json.loads(output.out)['snapshot_replaced'] is False
     assert path.read_text() == 'old-evidence'
+
+def test_existing_producer_attaches_optional_page_receipt():
+    receipt = {"source": "four_surface_discovery", "pages": {}}
+    result = snapshot.build_snapshot(MARKETS, search_fn=Mock(return_value=fresh()), page_audit_fn=lambda: receipt)
+    assert result["owned_page_audits"] == receipt
+    result = snapshot.build_snapshot(MARKETS, search_fn=Mock(return_value=fresh()), page_audit_fn=Mock(side_effect=ValueError("private")))
+    assert result["owned_page_audits"] == {"status": "source_unavailable"}
+
+
+def test_original_scheduled_producer_collects_owned_pages_without_wrapper(tmp_path, monkeypatch):
+    path = tmp_path / "canonical_snapshot.json"
+    monkeypatch.setattr(snapshot, "CANONICAL_SNAPSHOT_PATH", path)
+    monkeypatch.setattr(snapshot, "observe_markets", lambda writer: MARKETS)
+    receipt = {"source": "four_surface_discovery", "pages": {}}
+    collect = Mock(return_value=receipt)
+    monkeypatch.setattr(snapshot, "collect_owned_page_audits", collect)
+    result = snapshot.refresh_snapshot(path, object(), search_fn=Mock(return_value=fresh()))
+    collect.assert_called_once_with()
+    assert result["owned_page_audits"] == receipt
+    assert json.loads(path.read_text()) == result
+    scratch = tmp_path / "scratch.json"
+    assert "owned_page_audits" not in snapshot.refresh_snapshot(scratch, object(), search_fn=Mock(return_value=fresh()))
+    collect.assert_called_once_with()
+
+
+def test_original_scheduled_producer_failure_does_not_break_fresh_search(tmp_path, monkeypatch):
+    path = tmp_path / "canonical_snapshot.json"
+    monkeypatch.setattr(snapshot, "CANONICAL_SNAPSHOT_PATH", path)
+    monkeypatch.setattr(snapshot, "observe_markets", lambda writer: MARKETS)
+    monkeypatch.setattr(snapshot, "collect_owned_page_audits", Mock(side_effect=RuntimeError("private")))
+    result = snapshot.refresh_snapshot(path, object(), search_fn=Mock(return_value=fresh()))
+    assert result["owned_page_audits"] == {"status": "source_unavailable"}
+    assert result["counts"]["search_queries"] == 1
+    assert json.loads(path.read_text()) == result

@@ -15,6 +15,7 @@ from empire_os.search_fabric.search import search
 # Search Fabric providers, so cap the per-snapshot budget at ten market attempts.
 MAX_SEARCH_MARKET_ATTEMPTS = 10
 TARGET_SEARCH_OBSERVATIONS = 3
+CANONICAL_SNAPSHOT_PATH = Path("/srv/empire_os/runtime/agent_web/canonical_snapshot.json")
 
 class MarketObservationsUnavailable(ValueError):
     """Canonical database observations could not be obtained."""
@@ -50,7 +51,14 @@ def observe_markets(writer: PostgresIntelligenceMaterializer) -> list[dict[str, 
             return [dict(zip(names, row, strict=True)) for row in cursor.fetchall()]
 
 
-def build_snapshot(markets: list[dict], *, search_fn=search) -> dict:
+def collect_owned_page_audits() -> dict:
+    # Existing fixed first-party observer; never accept a caller-supplied URL.
+    from empire_os.search_intelligence.four_surface_discovery import PATHS, fetch_public, review
+    pages = review({p: fetch_public(p) for p in PATHS[:3]})["seo"]["pages"]
+    return {"observed_at": datetime.now(timezone.utc).isoformat(),
+            "source": "four_surface_discovery", "pages": pages}
+
+def build_snapshot(markets: list[dict], *, search_fn=search, page_audit_fn=None) -> dict:
     if not markets:
         raise MarketObservationsUnavailable("canonical market observations unavailable")
     observations = []
@@ -100,7 +108,7 @@ def build_snapshot(markets: list[dict], *, search_fn=search) -> dict:
     for market in markets:
         normalized.append({key: (float(value) if value is not None and key.startswith('avg_') else value)
                            for key, value in market.items()})
-    return {
+    payload = {
         "schema_version": "empire.agent-web-snapshot.v1",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "source": "empiredb_current_aggregate_and_public_search_fabric",
@@ -115,13 +123,25 @@ def build_snapshot(markets: list[dict], *, search_fn=search) -> dict:
         "buyer_intent_inferred": False, "revenue_inferred": False,
     }
 
+    if page_audit_fn is not None:
+        try:
+            payload["owned_page_audits"] = page_audit_fn()
+        except Exception:
+            payload["owned_page_audits"] = {"status": "source_unavailable"}
+    return payload
 
-def refresh_snapshot(path: Path, writer: PostgresIntelligenceMaterializer, *, search_fn=search) -> dict:
+
+def refresh_snapshot(path: Path, writer: PostgresIntelligenceMaterializer, *, search_fn=search, page_audit_fn=None) -> dict:
     try:
         markets = observe_markets(writer)
     except Exception:
         raise MarketObservationsUnavailable("canonical market observations unavailable") from None
-    snapshot = build_snapshot(markets, search_fn=search_fn)
+    # The original scheduled marketing recovery calls this producer directly.
+    # Collect only on the canonical destination unless an explicit observer
+    # is supplied; scratch/test destinations remain offline by default.
+    if page_audit_fn is None and Path(path) == CANONICAL_SNAPSHOT_PATH:
+        page_audit_fn = collect_owned_page_audits
+    snapshot = build_snapshot(markets, search_fn=search_fn, page_audit_fn=page_audit_fn)
     # Serialize completely before touching the destination; failure preserves it.
     encoded = json.dumps(snapshot, indent=2, sort_keys=True, allow_nan=False) + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
