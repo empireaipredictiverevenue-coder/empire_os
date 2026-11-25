@@ -290,3 +290,62 @@ into this shared Predictive Cloud contract.
 Predictive Cloud succeeds when Empire can move from evidence to a calibrated,
 economically useful decision faster than competitors, then prove whether that
 decision was right from the real outcome.
+
+## Original-scope integration reconciliation - 2026-11-25
+
+The advanced predictive assignment extends the original enterprise intelligence
+and commercial execution mission, not a forecast-only programme. Preserve
+`MASTER_BUSINESS_BLUEPRINT.md`, `BLUEPRINT_V6.md`, `DATA_INFRASTRUCTURE_BLUEPRINT.md`,
+`AGI_INTELLIGENCE_ARCHITECTURE.md`, `GLOBAL_OPPORTUNITY_GROWTH_DOCTRINE.md`,
+`AUTONOMOUS_PREDICTIVE_CLOUD_REVENUE_LOOP.md` and
+`PREDICTIVE_REVENUE_COMMERCIAL_LADDER.md` as canonical scope references.
+Use the existing completion register P2-04 and related commercial, spatial,
+finance and fulfilment items. No parallel programme or owner.
+
+| Original domain | Existing integration target | Required outcome |
+|---|---|---|
+| Market/demand, Trend Radar/Horizon, Revenue GPS | market_gps, future_trend_intelligence | Market selection and timing |
+| Customer/buyer, Account Twins | Smart CRM, buyer acquisition, account_digital_twin | Qualified relationship and next action |
+| Conversion/growth, Demand Genesis, causal experiments | conversion_intelligence, demand_genesis, experiment_engine | Measured bottleneck and intervention impact |
+| Search/attention/recommendations | search_intelligence, Search Fabric, MediaOS | Observed visibility and attributable commercial progression |
+| Operations/fulfilment | existing department, delivery, CRM and Revenue Truth contracts | Verified capacity, costs and delivery |
+| Physical/spatial | spatial_physical_intelligence and existing ELCC owners | Admitted asset, permit, storm, satellite and industrial evidence |
+| Risk/resilience and capital/portfolio | Quant Brain, capital_allocator, risk/governance controls | Risk-adjusted decisions and measured allocation |
+| Opportunity Graph/Foundry and market entry | Opportunity Radar/Factory, commercial offer book | Opportunities progress to owner and product |
+| Digital Twins and decision intelligence | digital_twin, predictive_cloud_scenario_optimization, Quant Brain | Reproducible scenario comparisons |
+| Predictive Revenue and execution | predictive_revenue_formula, GTM/Exchange/CRM/Revenue Truth | Accepted scope, delivery, settlement and verified economics |
+| Learning/science | economic_memory, predictive_calibration, prospective freeze/outcome evaluation | Authenticated outcomes and baseline comparison |
+
+Preserve original product ladder: permit, storm, satellite, industrial, market
+scanner and business crawler data products; Market Intelligence, Buyer
+Intelligence, Revenue GPS, Revenue Twin, Opportunity/Risk/Experiment engines;
+self-serve intelligence, Commercial Exchange, diagnostics, enterprise deployments,
+GTM, subscriptions, buyer portal and partner/white-label distribution. Confirm
+rights, readiness and demand separately; do not change approved terms.
+
+Extend the original authenticated Founder API and `apps/search-command-centre`,
+including `/v1/predictive-revenue/demo` and existing Cloud status contract. Cloud
+views cover all original intelligence domains, evidence, models, agents, scenarios
+and operational state. Revenue views cover acquisition, opportunity, pipeline,
+pricing, decisions, retention, delivery, attribution and actual economics. DesignOS
+owns visuals. Current host snapshot 23:04:35Z reports 30/30 fresh components; this
+is not domain acceptance or forecast validation. Missing domain evidence is unknown.
+
+Scientific upgrades require gap and baseline verification: point-in-time replay,
+hierarchical reconciliation, conformal intervals, survival, causal methods,
+value-of-information and cost-aware routing. Quant Brain already specifies
+Bayesian, Monte Carlo, portfolio, constrained optimisation and information-value
+capabilities. Neural/federated methods remain research until incremental value
+is demonstrated. No duplicate implementations.
+
+Formula candidate `791d2fd628afb6d1c05cb9a10b3ae3aeb136c5f0` rejects nonfinite
+monetary inputs and overflowing ERV totals; 152 tests passed in the existing
+predictive-revenue-brain-bridge worktree. Not promoted or deployed.
+
+Immediate execution: resolve commercial owner/tenant/source/suppression
+reconciliation; authenticated outcomes and prospective custody; ASTRA tenant
+failed-job attribution with EmpireDB/GTM owner; original spatial admission;
+and domain-specific read models with provenance. Continue independently
+deliverable descriptive, diagnostic and licensed intelligence without waiting
+for forecasts. Acceptance requires domain-specific end-to-end evidence,
+tenant-negative tests, reproducibility and verified customer value.
