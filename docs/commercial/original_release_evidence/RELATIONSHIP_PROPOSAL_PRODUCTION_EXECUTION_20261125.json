@@ -45,5 +45,24 @@
     "empire_os/revenue_completion_supervisor.py": "8d8b8b02ab17c214b89deae3a58e4ef0a7f8f9cc581f56fe7aa87d90010b8a12",
     "tests/test_relationship_proposer_runtime_binding.py": "8a521d9c3920e6c35d4282df9d9b00c52835c7b1a001b73af0ed76676a5897f5"
   },
-  "director_operator_script_sha256": "82b90041c578eb2bd658d873f7325fa3b600623eae990722a4b3d637357ee3ca"
+  "director_operator_script_sha256": "82b90041c578eb2bd658d873f7325fa3b600623eae990722a4b3d637357ee3ca",
+  "founder_supplied_director_operator_receipt": {
+    "status": "EXACT_DIRECTOR_REVIEWS_VERIFIED",
+    "reviewed": 2,
+    "new_signatures": 2,
+    "pending_founder_approval": 2,
+    "outbound_sent": false,
+    "founder_send_approvals_created": 0,
+    "source": "founder_supplied_successful_local_operator_output",
+    "recorded_at": "2026-11-25T22:13:45.627899+00:00",
+    "installer_hash_matches": true,
+    "independent_current_db_readback_by_this_process": false
+  },
+  "supervisor_readback_after_reported_director_review": {
+    "observed_at": "2026-11-25T22:11:51.933969+00:00",
+    "next_action": "EXISTING_SALES_DIRECTOR_AUTHENTICATE_EXACT_PENDING_PROPOSALS",
+    "director_execution_verified": false,
+    "canonical_director_receipt_integration_required": true
+  },
+  "next_gate": "EXISTING_DIRECTOR_PROOF_READBACK_THEN_EXPLICIT_FOUNDER_SEND_DECISION"
 }
