@@ -12,7 +12,10 @@ class OutcomeTransportError(RuntimeError):
 ROLE_FUNCTIONS = {
     "empire_astra_observer": {
         "get_commercial_outcome_feedback": (
-            "select public.get_commercial_outcome_feedback(%s)",
+            # Preserve the original caller interface, but route ASTRA to
+            # the dedicated session-user tenant bound projection; the
+            # generic original function may expose unscoped order evidence.
+            "select public.get_astra_tenant_outcome_feedback(%s)",
             ("p_limit",),
         ),
         "get_astra_operational_evidence": (

@@ -92,7 +92,8 @@ def test_astra_observer_can_read_feedback_only():
 
     assert result[0]["actual_revenue_cents"] == 10000
     assert factory.cursor.calls[0][0] == "SET LOCAL ROLE empire_astra_observer"
-    assert "get_commercial_outcome_feedback" in factory.cursor.calls[-1][0]
+    assert "get_astra_tenant_outcome_feedback" in factory.cursor.calls[-1][0]
+    assert "get_commercial_outcome_feedback" not in factory.cursor.calls[-1][0]
 
     with pytest.raises(OutcomeTransportError, match="not allowed"):
         rpc("record_commercial_outcome", {})
