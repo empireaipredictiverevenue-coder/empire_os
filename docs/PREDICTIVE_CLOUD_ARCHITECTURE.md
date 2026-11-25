@@ -436,3 +436,14 @@ self-initiated discovery, investigation, specialist coordination, permitted
 execution, recovery, verification and governed learning through existing owners
 and schedules. Verify naturally triggered end-to-end outcomes separately from
 prompt-driven use cases and snapshot freshness.
+
+## Connected production and growth intelligence - 2026-11-25
+
+Predictive Cloud is the intelligence and decision layer for existing research,
+SEO/AEO/GEO, website, landing-page, content, media, campaign, sales, product and
+engineering capabilities. RAZOR and ASTRA route to original owners; DesignOS,
+MediaOS, Search Intelligence, Predictive Microsite Factory, Coder and Smart CRM
+retain their responsibilities. Both proactive objectives and conversational
+requests must reach real governed work and measured results, not stop at advice.
+See the connected research, growth and production acceptance in
+`AUTONOMOUS_PREDICTIVE_CLOUD_REVENUE_LOOP.md`.

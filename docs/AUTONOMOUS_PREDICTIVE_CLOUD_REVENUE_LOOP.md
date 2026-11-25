@@ -251,3 +251,50 @@ inputs, provider outage, denied authority, tenant isolation and bounded recovery
 Separate monitoring, analysis, planning, internal execution and real commercial
 outcomes. Continue lawful descriptive/diagnostic intelligence even when
 customer forecast or commercial execution is unavailable.
+
+## Connected research, growth and production capabilities - 2026-11-25
+
+Founder clarification: autonomous and conversational intelligence must use the
+full existing EmpireOS capabilities to deliver work, not simply analysis or
+recommendations. Preserve the original GTM, organic growth, creative, product,
+engineering and customer delivery commitments in the Master Business Blueprint
+and Blueprint V6. Research, SEO/AEO/GEO, landing pages, websites, campaigns,
+content, media, sales and product creation are connected execution capabilities,
+not separate assistants or parallel projects. Reuse original owners, skills,
+approved assets, APIs, runtime and durable queues.
+
+| Objective or natural trigger | Existing capability chain | Required result |
+|---|---|---|
+| Research an industry, competitor or commercial opportunity | RAZOR, Search Fabric, JEV, Scientific Agent, Intelligence Forge | Verified evidence, original analysis, commercially useful findings |
+| Improve search visibility and acquisition | Search Fabric, Search Intelligence, SEO Department, Search Command Centre | Prioritised evidence-backed SEO/AEO/GEO corrections and measured acquisition |
+| Discover a valuable keyword or audience gap | Search Intelligence, Market GPS, Growth, copy specialists | Evidence-backed intent, offer, content brief and conversion route |
+| Build a landing page for a viable opportunity | Predictive Microsite Factory, DesignOS, copy specialists, Coder, existing site owner | Working private candidate, approved brand, truthful claims, mobile QA, conversion and consent tests |
+| Create content, video, graphics and campaigns | MediaOS, DesignOS, Content Engine, Demand Genesis, Marketing/Growth | Evidence-checked assets, approved creative, distribution and attribution plan |
+| Convert interest to customer value | GTM, Smart CRM, buyer/closer, fulfilment and Revenue Truth | Permission-aware progression, delivery and independently verified economics |
+| Optimise an existing product or workflow | ASTRA, original department owner, Empire Coder, Quant and experiments | Bounded tested improvement, real acceptance evidence and measured impact |
+
+The same backend must handle a user instruction or a naturally detected trigger.
+Retrieve previous research, approved artwork, existing pages, canonical product
+and customer context before building. Reuse a matching existing asset or update
+it rather than duplicate it. Research must produce actionable owner handoffs;
+content and pages must pass original information-gain, source, copy, DesignOS,
+SlopMonster, security and conversion checks. Preserve noindex/private preview
+and existing publication approvals. No unauthorised outbound, spend, publication,
+production deployment, migration, restart or financial action. Existing explicit
+approval applies only to its original scope. Track real enquiries, customers,
+fulfilment and economics through Smart CRM and Economic Memory. Do not count
+traffic, briefs, renders or tests as revenue.
+
+Current evidence: the 23:07:53Z department cycle reports five active campaign
+plans, 20 content assets, 30 creative briefs, 17 unchanged SEO handoffs, seven
+unchanged source lanes with zero current evidence lanes, no owned engineering
+task and zero processed worker items. MediaOS research handoff has 12 source
+observations across three topics, but zero verified research packs and zero
+canonical content candidates in its pipeline; SEO review reports no title-matched
+citations. Existing predictive microsite owner worktree commit 27f11810b contains
+private cinematic assessment generation; five focused tests passed on host.
+These are component and routing receipts, not proof of a complete growth loop.
+Priority: original owners must turn a genuine fresh research signal into a
+verified useful deliverable through the existing SEO/content/microsite path,
+then measure its approved downstream customer outcome. No new scheduler or site
+factory. Preserve existing specialist worktrees and unfinished changes.
