@@ -307,3 +307,49 @@ preserved in `MARKETING_DEPARTMENT_BLUEPRINT.md` section 15. Autonomous and
 conversational requests must reach real authorised deliverables through original
 Marketing & Growth, Search Intelligence, DesignOS, MediaOS, Microsite Factory,
 CRM and fulfilment owners. Existing recovery items remain open until reconciled.
+
+## Specialist production and native Tango-style workflow continuity - 2026-11-25
+
+Founder clarification: production is the objective, not another research or
+planning layer. Integrate the original Empire-native Tango-style system:
+AgentOS, AVAR, ASTRA, Hermes, RAZOR, existing department work queue, Engineering,
+Honcho/procedural memory, Jev and Browser Operator. Agents must observe,
+communicate, pick up assigned work, coordinate dependencies, execute permitted
+procedures, produce real deliverables, verify, recover and learn. No third-party
+Tango dependency, additional scheduler, task store or competing browser.
+
+Reuse the existing `tools/browser_operator/demonstrated_workflow.cjs`, sealed
+session actions, session_task, broker, evidence ledger and task memory. Current
+owner branch feature/empire-browser-operator-20261021 at c361319eb contains
+original demonstration integration 21702e3a5. Capture/review/replay is bounded
+same-origin navigation and scrolling with explicit reviewed digest; exact URL
+and visible-text proof, changed-label recovery only for the same unique target.
+No sensitive capture, unattended submissions, arbitrary cross-application replay
+or new authority. Preserve the original reviewed workflow when refining it;
+record input version, actor, tenant, owner, permitted action scope, expiry and
+completion evidence through existing stores. The 23 Nov original AgentOS timer
+engineering pickup receipt verifies queue pickup, not completed delivery.
+
+Use the existing department dispatcher and worker for production. Microsite
+owner commit 413ec2e19 adds a bounded Marketing & Growth private preview action
+through the original factory, not another builder. Regression 50 passed;
+isolated replay of the original Southampton spec generated exactly 268075 bytes,
+SHA256 c175f5733f0c4ab3a6933cead1f0905f56c8852d40b81a00df6209a99301ab6b,
+verified queue deduplication. Receipt remains in original Southampton private
+release custody. Candidate HOLD_EVIDENCE; no public/customer delivery. Current
+Browser Operator demonstration unit tests 6 passed; three self-contained real
+Chromium replay tests passed (navigation, scrolling, changed label), zero
+external writes. Separate sealed-session test requires missing local fixture on
+port 3217 and was not verified. No live combined execution claimed.
+
+Acceptance: existing AgentOS/ASTRA objective creates owner-bound tasks,
+RAZOR/Hermes and specialists perform real work, original factory writes private
+artifact, independent reviewer verifies exact artifact and quality, applicable
+reviewed Browser Operator workflow may inspect or navigate within its existing
+scope, and original memory/queue retain result and next stage. Use reviewed
+workflow hashes and authenticated evidence; do not confuse recording, planning,
+queue completion, preview production, browser verification, publication, customer
+fulfilment or actual revenue. Natural trigger and prompt-driven paths share the
+same contracts. Preserve concurrent worker/queue changes and reconcile the
+candidate with current owner before any activation. Full combined live handoff,
+procedural memory binding and other production adapters remain open.

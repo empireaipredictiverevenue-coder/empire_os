@@ -447,3 +447,13 @@ retain their responsibilities. Both proactive objectives and conversational
 requests must reach real governed work and measured results, not stop at advice.
 See the connected research, growth and production acceptance in
 `AUTONOMOUS_PREDICTIVE_CLOUD_REVENUE_LOOP.md`.
+
+## Native Tango-style specialist workflow integration - 2026-11-25
+
+Use the existing AgentOS/AVAR/ASTRA/Hermes/RAZOR coordination and Browser Operator
+reviewed demonstration/replay with Honcho and original procedural memory.
+The autonomous loop document records the original owner versions, verified
+private microsite dispatch rehearsal, browser replay tests and remaining live
+integration requirements. Production artifacts and independently verified
+outcomes, not review packets, are the completion boundary. No duplicate queue,
+browser, memory or scheduler. Existing approval and tenant boundaries apply.
