@@ -395,6 +395,68 @@ def _approved_later_checkout_buy_sha256()->str:
     return APPROVED_LATER_BUY_SHA
 
 
+# Existing 22 November owner publication, not a new checkout authority.
+CINEMATIC_RECEIPT_DIR=ROOT/"docs/commercial/original_release_evidence/cinematic_20261122"
+CINEMATIC_BUY_SHA="c777c1b614f7abbbc9a4797d8cd9747e086bf923090da0afecd700e699158511"
+CINEMATIC_EVIDENCE_PINS={
+    "candidate_release_manifest.json":"efd55fa6dc5e4ebe1e9795da4bb3159876977c8d687384271dc6a177f485a65e",
+    "candidate_file_sha256.txt":"e8212c5499edde6cea4d322ae9a2bc62b7ba140ee7c9d9ffbcf45044bf6e58a4",
+    "public_https_integrity_receipt.json":"0f05f1b1b18317cdf2ffeb1b2266326b287649025eab87e9a78c856274430e0a",
+    "FOUNDER_GO_LIVE_HANDOFF_20261122.md":"9e94e29cf4ad5194dd73c0b03bf9ac5f8693f976806b7208e379701b28e5bdb3",
+}
+
+def _approved_cinematic_checkout_verified(page:Path)->None:
+    """Use the original founder publication handoff and exact pre-release inventory."""
+    import re
+    from hashlib import sha256
+    from html.parser import HTMLParser
+    def read_pinned(path,expected,limit):
+        if path.is_symlink() or path.resolve(strict=True)!=path or not path.is_file() or path.stat().st_size>limit:
+            raise ValueError("cinematic checkout owner evidence absent")
+        data=path.read_bytes()
+        if len(data)>limit or sha256(data).hexdigest()!=expected:
+            raise ValueError("cinematic checkout owner evidence digest mismatch")
+        return data
+    evidence={n:read_pinned(CINEMATIC_RECEIPT_DIR/n,h,300000) for n,h in CINEMATIC_EVIDENCE_PINS.items()}
+    m=json.loads(evidence["candidate_release_manifest.json"])
+    q=json.loads(evidence["public_https_integrity_receipt.json"])
+    if (m.get("schema_version")!="empire.website.cinematic_release_candidate.v1"
+            or m.get("founder_requested_publication") is not True
+            or m.get("source_commit")!="91d65af136d7849553adb6b5a8d814e47f5ff76c"
+            or m.get("candidate_file_count")!=1078
+            or m.get("overlay_page_paths",{}).get("buy.html")!=CINEMATIC_BUY_SHA
+            or m.get("gate_conditions",{}).get("commercial_purchase_execution_unchanged") is not True
+            or m.get("gate_conditions",{}).get("payment_execution_activated") is not False
+            or q.get("schema")!="empire.website.public_https_integrity.v1"
+            or q.get("read_only") is not True
+            or not any(row.get("route")=="/buy" and row.get("http")==200 and row.get("digest_ok") is True
+                       for row in q.get("results",[]))
+            or b"Founder supplied root operator success receipt: LIVE_LOOPBACK_ROUTES_AND_ART_VERIFIED" not in evidence["FOUNDER_GO_LIVE_HANDOFF_20261122.md"]):
+        raise ValueError("cinematic checkout publication evidence not verified")
+    inventory={}
+    for line in evidence["candidate_file_sha256.txt"].decode().splitlines():
+        h,name=line.split("  ",1)
+        if name in inventory or not re.fullmatch(r"[0-9a-f]{64}",h):
+            raise ValueError("cinematic checkout inventory invalid")
+        inventory[name]=h
+    if len(inventory)!=1078 or inventory.get("buy.html")!=CINEMATIC_BUY_SHA:
+        raise ValueError("cinematic checkout inventory mismatch")
+    class Assets(HTMLParser):
+        def __init__(self):super().__init__();self.refs=set()
+        def handle_starttag(self,tag,attrs):
+            attrs=dict(attrs)
+            ref=attrs.get("src") if tag=="script" else attrs.get("href") if tag=="link" else None
+            if isinstance(ref,str) and ref.startswith("/_next/static/"):self.refs.add(ref[1:])
+    parser=Assets()
+    parser.feed(read_pinned(page,CINEMATIC_BUY_SHA,800000).decode())
+    if len(parser.refs)!=12:
+        raise ValueError("cinematic checkout direct asset set mismatch")
+    for name in sorted(parser.refs):
+        if (name not in inventory or not re.fullmatch(r"_next/static/[A-Za-z0-9_./-]+",name)
+                or any(part in {"",".",".."} for part in Path(name).parts)):
+            raise ValueError("cinematic checkout asset unpinned")
+        read_pinned(page.parent/name,inventory[name],5000000)
+
 def _published_checkout_verified()->None:
     """Insist on the already-released, content-hashed buyer checkout UI."""
     from hashlib import sha256
@@ -404,7 +466,9 @@ def _published_checkout_verified()->None:
         raise ValueError("published checkout evidence absent")
     values=json.loads(manifest.read_text())
     observed_buy_sha=sha256(page.read_bytes()).hexdigest()
-    if observed_buy_sha!=values.get("buy_sha256"):
+    if observed_buy_sha==CINEMATIC_BUY_SHA:
+        _approved_cinematic_checkout_verified(page)
+    elif observed_buy_sha!=values.get("buy_sha256"):
         # The current approved /buy HTML differs from the October 13 source.
         # Do not accept a new hash from a mutable live file or rewrite the
         # original manifest. Later approved release lineage must prove it.

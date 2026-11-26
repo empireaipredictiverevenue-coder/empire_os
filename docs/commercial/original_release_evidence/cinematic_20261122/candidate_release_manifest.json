@@ -1,0 +1,867 @@
+{
+  "schema_version": "empire.website.cinematic_release_candidate.v1",
+  "founder_requested_publication": true,
+  "production_deployed": false,
+  "source_owner": "/home/ubuntu/empire_worktrees/stitch_designos_owner_20261120",
+  "source_commit": "91d65af136d7849553adb6b5a8d814e47f5ff76c",
+  "original_live_file_count": 932,
+  "candidate_file_count": 1078,
+  "overlay_files": 210,
+  "overlay_page_paths": {
+    "about.html": "2931f5e5dfd0498f9804cf524e169f9144dcf844dd9830301ec58d527b5fd5ee",
+    "buy.html": "c777c1b614f7abbbc9a4797d8cd9747e086bf923090da0afecd700e699158511",
+    "commercial.html": "ac2d567541d690440342ebb30923a7d294790b2d2aad753e8533fbee06c96081",
+    "index.html": "556d47976d1af56a4de35f8b3c8a0065d285747bc76bb3a20a5d1eb861417c97",
+    "industries.html": "bb71d1238f94e882fe76f610d25cebe4b9edc147a739a41be32aabd457337a7a",
+    "industries/hvac.html": "3d5084b0d0a32ec0d5d22c69dc684ff0913a3e3f01e2dca409e09bcc5b0c1dd5",
+    "industries/legal-mass-tort.html": "8e413199307af2653f75e941cff651338591749dd5b07a371204eaf9fae61e26",
+    "industries/private-equity.html": "bcc8d0176f54e13015133f891d359c3a6c58b153c104ee7ccf4ade0e63484a61",
+    "industries/property.html": "e81cd7bda5da0b93a6ecacd0cb366a635df2f1b436dd3a5f008d50e70cf201e8",
+    "industries/roofing.html": "04c3e7677ac78677edc9ece551822ab83e215d7810c6c337dbf39bcf10bfe5de",
+    "industries/solar.html": "0f1c7c59971d09231a9705ec413ae7ccbb52adc8d4a5b1989a5983e898e54426",
+    "insights/buyer-readiness.html": "79f276fcdb6db10814a0801eebb522b094d2649f5b0d61e48773620f95eaacf4",
+    "lead-exchange.html": "a2fb1da32d01d78b1f2497abb6feefa08353e4082b8c999a37aa181679567de8",
+    "predictive-revenue.html": "3084e5370873729f48c5710e5fa3cfe034ea95f042370a61f951770f7d632063",
+    "solutions.html": "ccea5668b22809212507a23997a906a8e92adf43f36a6ca56328eeb7fb7f381d"
+  },
+  "original_protected_page_paths": {
+    "data-brokerage.html": "e48083e13c939ff68fbe16770a1aae1b8ea5d4b62fc3cf8f9a6f2e9aa491773d",
+    "industries/seo-intelligence.html": "6126333369c243db88cc0ff67c0008f5308b5aac58c8cc37e719ac2051598c6d",
+    "insights/ai-readiness-assessment-uk.html": "cdc342b0c38a7cee6030236e3ae1ae1461eda6d25f9d81e3fe7f0de1a0d9c953",
+    "insights/revenue-opportunity-assessment.html": "49b952b85a46dc01a0eede1b3ae20ddf148bfa4ddf0c94cb7231b8a749136369",
+    "insights/us-roofing-lead-qualification.html": "7343d72cf556c29328646b5f0fa1b18f418aeced60c53523773fac546f4c84cf",
+    "insights/us-solar-lead-appointment-qualification.html": "aaad20cc044f75f5eac923ef600715a541603481ef74a5869b27188fe06647e7",
+    "roofing.html": "39c59b1631feec8f6097e00534e2d4ac98c740523cbbc3717b0ff12305024683",
+    "roofing/installation-checklist.html": "4c48c05f83c5a671ccd2ed45c490bfc4da53db554c3d72ce576c2d8f8d13d4d8",
+    "roofing/naperville.html": "fd27656878cffa2ed083f6af360f26800db31690e02aafa242b2f583bd783c5d",
+    "roofing/replacement-vs-repair.html": "a0aa9b4f55d96b85491233d2c648885b5ea2bd82d170174e193838b5307720a8",
+    "tools/revenue-leak-check.html": "33f35ea43955a3dae9aa175549143b2a546f0025467f2c5be3155be8082574ae",
+    "trust.html": "82289c0fe8043530a8ab127fff2a85c99818fa0300e511b2ef29c2d9869368df",
+    "uk/roofing.html": "dde9e77a751beb99bb0e930391cc9b6f55fdda88b1f18ac77df2c9df0b62cbbd"
+  },
+  "brand_and_art_exact_asset_pins": [
+    {
+      "path": "art/about-original-20261122/about-approach-executive-corridor.webp",
+      "sha256": "d6c06a2b6324b64b6d667598a348e863be1fb6593ef51327c7cd765e30fe1521",
+      "bytes": 69200
+    },
+    {
+      "path": "art/about-original-20261122/about-closing-silver-corridor.webp",
+      "sha256": "4b315576b79a0b7d012c38a750b0964e159ae613ec4dd5a211057f1c271cf6a3",
+      "bytes": 51504
+    },
+    {
+      "path": "art/about-original-20261122/about-evidence-boardroom.webp",
+      "sha256": "2ff75fb0a26cd8f091899c6effbb153f00363d929104747fbaf8f3322daf5255",
+      "bytes": 44096
+    },
+    {
+      "path": "art/about-original-20261122/about-executive-skyline-hero.webp",
+      "sha256": "aed478b94ae77eeeeefae9bc9136aaf3f5fe5089e01a9b8fe462c588507b016d",
+      "bytes": 104178
+    },
+    {
+      "path": "art/buy-original-20261122/buy-executive-intelligence-hero.webp",
+      "sha256": "b30ba84915bb772cccb0c9ce20a25643700eb5555f508cf148eb1f27ebd5c019",
+      "bytes": 107200
+    },
+    {
+      "path": "art/designos/commercial-cinematic-20261122/commercial-silver-midnight-2200.webp",
+      "sha256": "a020021e130cb1447be51088a948ac3057a2d81af9afb68c2f443c1f47bcdc58",
+      "bytes": 518892
+    },
+    {
+      "path": "art/designos/commercial-engagement-20261122/commercial-engage-avatar.webp",
+      "sha256": "9993b4453b6a93f6554b791ad5617caf26efa95a07b105185469103843dfafd7",
+      "bytes": 199110
+    },
+    {
+      "path": "art/designos/commercial-engagement-20261122/commercial-engage-consultancy.webp",
+      "sha256": "60ffe2140d35ac5b87508aea003fb28b6751aff21b68a205bd250b9df7a4d0e6",
+      "bytes": 91034
+    },
+    {
+      "path": "art/designos/commercial-engagement-20261122/commercial-engage-intelligence.webp",
+      "sha256": "66cbd548c0e5b66df913103b8fe006ac6eff70d497262ebc83f4766f398df932",
+      "bytes": 114208
+    },
+    {
+      "path": "art/designos/commercial-engagement-20261122/commercial-evidence-lens.webp",
+      "sha256": "527d94b4b1dc3f310d8da8c6cb286893a9ed436599b1c6002dbc891b2b9a656f",
+      "bytes": 109640
+    },
+    {
+      "path": "art/designos/commercial-lower-blue-atrium-2400.jpg",
+      "sha256": "23b596fa3c37e6b9b4184453d7c1394c1a036c4cae34302ff8552cc81f6369b3",
+      "bytes": 834622
+    },
+    {
+      "path": "art/designos/commercial-lower-glass-office-2400.webp",
+      "sha256": "f641add67170895337761aee9998095f1e7277cb50683c48c709bbffd01e8b53",
+      "bytes": 374242
+    },
+    {
+      "path": "art/designos/commercial-silver-architecture-2200.webp",
+      "sha256": "bc260204746c5ac34703fdef785361bb8ffddd5377a49597b8ac06ea334aedfb",
+      "bytes": 563976
+    },
+    {
+      "path": "art/designos/intelligence-blue-journey-2200.webp",
+      "sha256": "0485f7c504737b28dd12f035b4a48c403082bb70327606eab4d4c37911e1a28b",
+      "bytes": 343360
+    },
+    {
+      "path": "art/founder/ecosystem-glass-building.jpg",
+      "sha256": "c6652d9bee17c37595c01aa07656302f9bccb24a9e20d7803754edda8f6f6788",
+      "bytes": 294826
+    },
+    {
+      "path": "art/founder/ecosystem-glass-building.webp",
+      "sha256": "ff269b6061b431ecab28ae3604e1a5a1f1d3f145bf268fd5d239863efd37ba86",
+      "bytes": 100526
+    },
+    {
+      "path": "art/founder/growth-chess-scene.webp",
+      "sha256": "a40d1149775233c12a98141bcbf5d9c9f3f1ad39654768c15e277dfd85bbaebd",
+      "bytes": 36664
+    },
+    {
+      "path": "art/founder/industry-buildings-scene.webp",
+      "sha256": "0d23acbaa2705423db186f0a5f874e3f3e5e6ec137f0d07f2dfdb59b6f749fcf",
+      "bytes": 43056
+    },
+    {
+      "path": "art/founder/intelligence-chip-scene.webp",
+      "sha256": "15ef418113f9217b30e21e2abe5f54d1510c395146868a3f9485b4f44d22cef9",
+      "bytes": 48144
+    },
+    {
+      "path": "art/founder/intelligence-command-scene.webp",
+      "sha256": "48aef6471f64e45a1e9c8a8e4582e2158918fff6a3a9ef0a42f5715f205e761a",
+      "bytes": 83326
+    },
+    {
+      "path": "art/founder/revenue-executive-scene.webp",
+      "sha256": "a692f0da13b4e23a460319843e7388329f187c42253c08b36c50907cff79d96a",
+      "bytes": 99158
+    },
+    {
+      "path": "art/founder/section-01-reference.png",
+      "sha256": "8f6ebe9da3593adcf98938b15cef51310da398d7b1595bd1dd4aab7c805a6e78",
+      "bytes": 2026739
+    },
+    {
+      "path": "art/founder/section-01-review.webp",
+      "sha256": "5d2808893f0d92fdde8aaf7c88ef21f9d00956178bf18bfd99e5216ccef89877",
+      "bytes": 47274
+    },
+    {
+      "path": "art/founder/section-02-reference.png",
+      "sha256": "cedb25be7774dee1cf03af4d739d294eb45f0c3dc2cc397e1d76bea15018049a",
+      "bytes": 1929886
+    },
+    {
+      "path": "art/founder/section-02-review.webp",
+      "sha256": "aadb5268c1479dd14c05517908dd9424b4adb81481ea56fe9c867c46a3408e85",
+      "bytes": 46760
+    },
+    {
+      "path": "art/founder/section-03-previous-reference.png",
+      "sha256": "d3309ff2028834ffd18d662779c4693d5028a84b4d2593eb6b4019d539d4cb66",
+      "bytes": 2134969
+    },
+    {
+      "path": "art/founder/section-03-previous-review.webp",
+      "sha256": "35d12e75fb63491030ac1c0058b7e0bbb1d2bbbcd908cebfb426a0d7c0bda1c5",
+      "bytes": 60766
+    },
+    {
+      "path": "art/founder/section03-card-commercial-cinema-20261121.jpg",
+      "sha256": "2a2c96396d7527fc7e211fce5857f94593072d1d84e982bc37c7a615833cedbe",
+      "bytes": 568935
+    },
+    {
+      "path": "art/founder/section03-card-industries-cinema-20261121.webp",
+      "sha256": "40266435f08ffef03719b3e2bbf6951bd843c3fa491af8e841ab683d6b26d6c1",
+      "bytes": 295664
+    },
+    {
+      "path": "art/founder/section03-card-intelligence-cinema-20261121.webp",
+      "sha256": "2a6e8e15bdb346a88a5513fc0d422ae54dbaba12e25cd3fe4e28237d5f68672c",
+      "bytes": 213984
+    },
+    {
+      "path": "art/founder/section03-commercial-silver-chess-20261121.webp",
+      "sha256": "380485de689edd1ea65b50871792829b1f487c8d28a6b48a98084280712df1fc",
+      "bytes": 149846
+    },
+    {
+      "path": "art/founder/section03-reflective-floor-candidate-20261121.webp",
+      "sha256": "018d23dabd8dbd9d9ef34f3de780c8bbb40f49a246f461e53a07f130ff9eff49",
+      "bytes": 24316
+    },
+    {
+      "path": "art/founder/section03-upper-right-founder-approved-20261113.webp",
+      "sha256": "12c47c331aaab64c9caec2c692b3b74e157484912bb3d8aee5703732276581d5",
+      "bytes": 151818
+    },
+    {
+      "path": "art/founder/section34-approved-20261121/section03-architectural-top.webp",
+      "sha256": "4f91ccf48e2305e6573ba75341a43f6005fa914389260101edd581bb9eb9b446",
+      "bytes": 97742
+    },
+    {
+      "path": "art/founder/section34-approved-20261121/section03-blue-intelligence.webp",
+      "sha256": "17c4602a25d0c9942ec250b8f6a2919be41696a48de139367cb0c26b184a3b20",
+      "bytes": 104434
+    },
+    {
+      "path": "art/founder/section34-approved-20261121/section03-industrial-architecture.webp",
+      "sha256": "0bda5646f84818a65d5d326cb9bfa71e93dd5b71715af2233adf1f94ecfa2bec",
+      "bytes": 122774
+    },
+    {
+      "path": "art/founder/section34-approved-20261121/section03-silver-strategy.webp",
+      "sha256": "6f9ed01927c1dfd9ab125876f77da184ff45a64b34d285e6a5ed1d67f0362901",
+      "bytes": 73274
+    },
+    {
+      "path": "art/founder/section34-approved-20261121/section04-architectural-environment.webp",
+      "sha256": "c90beeefc52f5f396c716f00df0066eb84bd19f65380fd3cecb0387eab824a0a",
+      "bytes": 83546
+    },
+    {
+      "path": "art/founder/section34-approved-20261121/section04-mounted-glass-board.webp",
+      "sha256": "7dff4819d84d2a4c5ee62eb769645bb9d93dacf0caee239710bb863d6489b43f",
+      "bytes": 162046
+    },
+    {
+      "path": "art/founder/unified-cinema-20261121/unified-architectural-hero.webp",
+      "sha256": "c8e1a5a15efc9ca5c144c46ad2ca6b26ae8d3ecc1b217390c2ee1651e5a26ae3",
+      "bytes": 71646
+    },
+    {
+      "path": "art/founder/unified-cinema-20261121/unified-board-intelligence.webp",
+      "sha256": "b0d633c6e21c08925fa8268f95039621e4b5e6fa26185c8b03b728eb4cb83ed1",
+      "bytes": 89434
+    },
+    {
+      "path": "art/founder/unified-cinema-20261121/unified-intelligence-hall.webp",
+      "sha256": "523588541996ee4f5f28020db7e26cf152726c4451480a18e7541b28a7c64ca3",
+      "bytes": 134430
+    },
+    {
+      "path": "art/founder/verified-master-20261121/section-01-master.webp",
+      "sha256": "7cc3b7a6b47ea668af21f353d5aa3354542e3921a79100bb13231e296691ac18",
+      "bytes": 243450
+    },
+    {
+      "path": "art/founder/verified-master-20261121/section-02-master.webp",
+      "sha256": "a868ab1053738421853a3a5ca4b9bffb7623337010ef346e797dbbeed0c41422",
+      "bytes": 280808
+    },
+    {
+      "path": "art/founder/verified-master-20261121/section-03-panoramic-master.webp",
+      "sha256": "b7585f1039bd056bc0231c4e9f6869ac896db15a0f32b33f46f93afc2460d36a",
+      "bytes": 270478
+    },
+    {
+      "path": "art/founder/verified-master-20261121/section-04-environment-master.webp",
+      "sha256": "c753d005c6d5ef7732fdd20868c7360a962ed8ea87da4994ba664e733f1efc99",
+      "bytes": 283830
+    },
+    {
+      "path": "art/industries-cinematic-20261121/industries-original-hero.webp",
+      "sha256": "00e00b8f7ab615a717424699df2f92bcf242ea8bd03af54de22a6c37cdd37cbe",
+      "bytes": 236824
+    },
+    {
+      "path": "art/industries-guides-distinct-20261122/industries-guides-revenue-original.webp",
+      "sha256": "324a2f5b4e186f5e1bd2b55133626d153e41224a083a76f292e5680244109ccb",
+      "bytes": 212584
+    },
+    {
+      "path": "art/industries-guides-distinct-20261122/industries-guides-roofing-original.webp",
+      "sha256": "9ea44f4613b5a1e3dcc2003c8eb1d50b46b29cf55f0c1714837aa5c8818bed26",
+      "bytes": 212572
+    },
+    {
+      "path": "art/industries-guides-distinct-20261122/industries-guides-solar-original.webp",
+      "sha256": "eb35caa634d7caeea3d965ebb0dac8c52fb514aea1c3dcd01d15eb4e0b6d5334",
+      "bytes": 217204
+    },
+    {
+      "path": "art/industries-original-20261122/industries-hero-original.webp",
+      "sha256": "bb289d28de1d52903c9e5ed6d0f656989299f1d1d7cbccd6bb52534b387fe9e3",
+      "bytes": 264434
+    },
+    {
+      "path": "art/industries-original-20261122/industries-hvac-original.webp",
+      "sha256": "f16ed6e5df90c662e1bacab0c0b58c1e9f6316590d7964ed4e336a9f75230020",
+      "bytes": 280580
+    },
+    {
+      "path": "art/industries-original-20261122/industries-legal-original.webp",
+      "sha256": "9910c7fa268ddeee30d7bde048d797597adeaef9763592b9ad206c6ae0256c39",
+      "bytes": 290066
+    },
+    {
+      "path": "art/industries-original-20261122/industries-private-equity-original.webp",
+      "sha256": "4843c739f6f44360b7632c19882e8eb2c9f675279804354dc6820ed36b5274cf",
+      "bytes": 267094
+    },
+    {
+      "path": "art/industries-original-20261122/industries-property-original.webp",
+      "sha256": "6eae9e2debb3c02fc4343e502e7ee9c60f20db9eca4e47bff7b8adebf22027dd",
+      "bytes": 259614
+    },
+    {
+      "path": "art/industries-original-20261122/industries-roofing-original.webp",
+      "sha256": "25483a907f3483c2e64060129ccd286c6d7bf4a3bd276538aaa3428939bc4dbb",
+      "bytes": 323368
+    },
+    {
+      "path": "art/industries-original-20261122/industries-solar-original.webp",
+      "sha256": "963cbfafe2d5cd8aafb12cd66484c116034e77be70b70fcd213f5df50bbda6b4",
+      "bytes": 259254
+    },
+    {
+      "path": "art/industries-section34-20261122/industries-guides-original-background.webp",
+      "sha256": "cc31a0b9912f78f041af5dc890a728aaba97eb164459483a97428d5721a51643",
+      "bytes": 223502
+    },
+    {
+      "path": "art/industries-section34-20261122/industries-research-original-background.webp",
+      "sha256": "e82d9c53a67f7495402e6e1b27ac6688496f0bcba7458f84e1fdd7447b824ae1",
+      "bytes": 251988
+    },
+    {
+      "path": "art/industries-targeted-20261122/guides-continuous-silver-atrium-20261122.webp",
+      "sha256": "bd8add04804a9460b12f734389596f834ec0a6c4127cb775ed3976972be27be0",
+      "bytes": 152894
+    },
+    {
+      "path": "art/industries-targeted-20261122/legal-library-focus-original-20261122.webp",
+      "sha256": "7f07b75eace88682fab9521d8a1b3e852ae0192d680efe4c801ae198788210c1",
+      "bytes": 180636
+    },
+    {
+      "path": "art/predictive-original-20261122/executive-analytics-conference-room.webp",
+      "sha256": "a68e3314e47fb76f36804c455b94d0893bde3467c5e0793c3e2491078a0b7499",
+      "bytes": 62898
+    },
+    {
+      "path": "art/predictive-original-20261122/methodology-executive-review.webp",
+      "sha256": "18e7a4630fe5e7a18cbaf620968fda2527eb5892a6afabd07a770816505ac355",
+      "bytes": 72800
+    },
+    {
+      "path": "art/predictive-original-20261122/midnight-navy-executive-workspace.webp",
+      "sha256": "5c6e6b8a99a139e7711b30cfec07f978664193134dfe22de8a82d43157bb62c5",
+      "bytes": 92312
+    },
+    {
+      "path": "art/predictive-original-20261122/six-evidence-prism.svg",
+      "sha256": "f2f042f212993ae0bb9b364adc58c07f91ccefeb80573547041237b552464209",
+      "bytes": 12060
+    },
+    {
+      "path": "art/solutions-cinema/assessment-glass-office.webp",
+      "sha256": "42f6d4618357b93353dc3ba0f1de6fef53c0405d4802fd407d7dafdd6b5ad4a0",
+      "bytes": 191982
+    },
+    {
+      "path": "art/solutions-cinema/blue-journey-corridor-review.webp",
+      "sha256": "6e83f0118e2cc758d6f52dfd25ddd80dffafec6cd6cdfc0dd53d7dff0ba80dc5",
+      "bytes": 48398
+    },
+    {
+      "path": "art/solutions-cinema/blue-journey-corridor.jpg",
+      "sha256": "2a2c96396d7527fc7e211fce5857f94593072d1d84e982bc37c7a615833cedbe",
+      "bytes": 568935
+    },
+    {
+      "path": "art/solutions-cinema/commercial-strategy-chess.webp",
+      "sha256": "380485de689edd1ea65b50871792829b1f487c8d28a6b48a98084280712df1fc",
+      "bytes": 149846
+    },
+    {
+      "path": "art/solutions-cinema/glass-spiral-gallery-review.webp",
+      "sha256": "dad3f32ed11901a75da6acbefe4481947f5846d6bb378a2b017f19fbbcb8c952",
+      "bytes": 60952
+    },
+    {
+      "path": "art/solutions-cinema/glass-spiral-gallery.jpg",
+      "sha256": "017a0dc3212f3f6e585b6cb3e499c568057be413ee9924e6611e1fa804d3717a",
+      "bytes": 679240
+    },
+    {
+      "path": "art/solutions-cinema/industry-architecture-night.webp",
+      "sha256": "40266435f08ffef03719b3e2bbf6951bd843c3fa491af8e841ab683d6b26d6c1",
+      "bytes": 295664
+    },
+    {
+      "path": "art/solutions-cinema/intelligence-blue-chip.webp",
+      "sha256": "2a6e8e15bdb346a88a5513fc0d422ae54dbaba12e25cd3fe4e28237d5f68672c",
+      "bytes": 213984
+    },
+    {
+      "path": "art/solutions-cinematic-20261121/solutions-hero-candidate.webp",
+      "sha256": "cc31a0b9912f78f041af5dc890a728aaba97eb164459483a97428d5721a51643",
+      "bytes": 223502
+    },
+    {
+      "path": "art/solutions-locked/commercial-clean.webp",
+      "sha256": "c8c76255844783269a47fd85159fc6e87ad505b01f3af54ccaaae0388c153059",
+      "bytes": 81940
+    },
+    {
+      "path": "art/solutions-locked/commercial.webp",
+      "sha256": "37f5a11e518467bbf63606fd195573060f79e1711ed19b9997fb870d0ff40b12",
+      "bytes": 41870
+    },
+    {
+      "path": "art/solutions-locked/growth-clean.webp",
+      "sha256": "0b24ecfe281839be311dd03062c04e1deaf743e2b2e528f74e76545057ce4c5c",
+      "bytes": 62494
+    },
+    {
+      "path": "art/solutions-locked/growth.webp",
+      "sha256": "42e5d915fd1b5e004dfd69c17d5e7a818a7077b7a165fdade26a863f4c0c49f9",
+      "bytes": 31928
+    },
+    {
+      "path": "art/solutions-locked/hero-clean.webp",
+      "sha256": "db05f0f5b3aa8aa2f7b1bfbe459e8602fdb7223bb19c5f2ab5e44fcf589f3e56",
+      "bytes": 150292
+    },
+    {
+      "path": "art/solutions-locked/hero.webp",
+      "sha256": "0d97cc8603735b3c0794482a26d46cbf63c5c1d2273758941fdbc2735c47bd42",
+      "bytes": 72904
+    },
+    {
+      "path": "art/solutions-locked/industries-clean.webp",
+      "sha256": "340c30cf0a6e3404788e147c023070b5e6190ce8b74f6a1ab13d1e2caa62d76b",
+      "bytes": 85284
+    },
+    {
+      "path": "art/solutions-locked/industries.webp",
+      "sha256": "22d9c1bcf14ca22018cb50c77150b93f94a7adbae7505b03136e1d371da683f4",
+      "bytes": 43402
+    },
+    {
+      "path": "art/solutions-locked/intelligence-clean.webp",
+      "sha256": "4a933e2411028713344818c93a410f0c83e671a46ebf6a414259262acda7e1b0",
+      "bytes": 84922
+    },
+    {
+      "path": "art/solutions-locked/intelligence.webp",
+      "sha256": "8526ed7eb452d66df17d9441eca1c4ee760ab9892213903bc85bf85ceb0daa8e",
+      "bytes": 40704
+    },
+    {
+      "path": "art/solutions-original-20261121/solutions-01-ecosystem.webp",
+      "sha256": "c68b3fc6df6c96c5b9992905cac6debd35888538994d735e9f98240418a473bb",
+      "bytes": 220126
+    },
+    {
+      "path": "art/solutions-original-20261121/solutions-02-commercial.webp",
+      "sha256": "3f15a8dc29bc28b22c5e1ead9d3ab211e60f07960348b22351c5dad3ae817c3c",
+      "bytes": 296610
+    },
+    {
+      "path": "art/solutions-original-20261121/solutions-03-intelligence.webp",
+      "sha256": "818b5d567c28b712423f31f17bef3d581c84492940b8bfaac9f208c43d189dde",
+      "bytes": 294014
+    },
+    {
+      "path": "art/solutions-original-20261121/solutions-04-industries.webp",
+      "sha256": "2fa094fa132a488a700c2b334c1f3db0a0622b92248c90ec7ec4e5149c818cbd",
+      "bytes": 264076
+    },
+    {
+      "path": "art/solutions-original-20261121/solutions-05-opportunity.webp",
+      "sha256": "0fc3425e8cbc69aacfbfcd6128fb95c99f28d4c987fac20a458e8ff5a73e43ef",
+      "bytes": 244956
+    },
+    {
+      "path": "art/empire-command-centre-4k-vector.svg",
+      "sha256": "f8c1357bcf6228239090cd0922fc18fcf6c7e1bafa59e646ea9dc8ab5976a128",
+      "bytes": 40262,
+      "origin": "unchanged_original_live_first_party_asset"
+    },
+    {
+      "path": "art/empire-commercial-city-routes-4k.svg",
+      "sha256": "5b771cab10bbef9e7aac3d31c1c4ded2d7a9f42d579397ace693000ec4c6abeb",
+      "bytes": 308271,
+      "origin": "unchanged_original_live_first_party_asset"
+    },
+    {
+      "path": "art/empire-predictive-lattice-4k.svg",
+      "sha256": "f544878ac1782d116116e6d1b9bd4aa75e6ccc5179b09276a6935c6ac0221502",
+      "bytes": 81664,
+      "origin": "unchanged_original_live_first_party_asset"
+    },
+    {
+      "path": "art/empire-command-centre-cinematic.svg",
+      "sha256": "ad54cb4a15eb9c6da7c7c02f30c5289802023d99ea4931e7593dd5a38a18d323",
+      "bytes": 4314,
+      "origin": "unchanged_original_live_first_party_asset"
+    },
+    {
+      "path": "art/buyer-readiness/reference-detect.webp",
+      "sha256": "f35f3c4d6539006008d1e46fdaa7f5ad2b486c229feed3811019f853b7f0eaca",
+      "bytes": 6592,
+      "origin": "unchanged_original_live_first_party_asset"
+    },
+    {
+      "path": "art/buyer-readiness/reference-engage.webp",
+      "sha256": "b3d7b05ff75d403b734ae6fc1974b3d1d8ac7336cd71d2ea6c07262da66cd824",
+      "bytes": 6772,
+      "origin": "unchanged_original_live_first_party_asset"
+    },
+    {
+      "path": "art/buyer-readiness/reference-prioritise.webp",
+      "sha256": "050f880e574dc699ef3c3612982a2c814d6a93b9fe05f120317891e4c7256e27",
+      "bytes": 6152,
+      "origin": "unchanged_original_live_first_party_asset"
+    }
+  ],
+  "next_rsc_sidecar_exact_pins": [
+    {
+      "path": "__next.__PAGE__.txt",
+      "sha256": "79e33b4563f58cfc401928eb55121cbacbe8bf7e6c954edeefb20e83990480fe",
+      "bytes": 6108
+    },
+    {
+      "path": "__next._full.txt",
+      "sha256": "e747d7ac2f059b39b46e75f67494eb56b25b716fe07854cfaf8e069f3a2665c1",
+      "bytes": 6497
+    },
+    {
+      "path": "__next._tree.txt",
+      "sha256": "abc673342710a28dec6c1a805e63c83d195fb8bb4370f0aa545289dafbac858c",
+      "bytes": 672
+    },
+    {
+      "path": "_not-found/__next._full.txt",
+      "sha256": "39b25e0f08d8ddda5cd4f47a8c8e1d691219e8fe6978cd702bf3604b5fab62ff",
+      "bytes": 6696
+    },
+    {
+      "path": "_not-found/__next._not-found.__PAGE__.txt",
+      "sha256": "ae5635124a40981480cffecf1acc29f06b7d0a34615f6f473fde90657faf4e03",
+      "bytes": 6085
+    },
+    {
+      "path": "_not-found/__next._tree.txt",
+      "sha256": "f0dc62a67ede34687e35d3b474cbc0ca38dbccc47ca99a28966c494b49adc1a8",
+      "bytes": 695
+    },
+    {
+      "path": "_not-found.txt",
+      "sha256": "39b25e0f08d8ddda5cd4f47a8c8e1d691219e8fe6978cd702bf3604b5fab62ff",
+      "bytes": 6696
+    },
+    {
+      "path": "about/__next._full.txt",
+      "sha256": "f8da72a16fc6f9ef15dbad13738c4c564102ceec0b10276637d4fc53e031e969",
+      "bytes": 14395
+    },
+    {
+      "path": "about/__next._tree.txt",
+      "sha256": "1426c652434b8d619a544f8c640862dfa2f8ef724331c4cb9314103b8823c011",
+      "bytes": 744
+    },
+    {
+      "path": "about/__next.about.__PAGE__.txt",
+      "sha256": "3a9438326dff90dca8f1ec8c53eb9bd911343fb0b4694a8e845273800c047292",
+      "bytes": 13785
+    },
+    {
+      "path": "about.txt",
+      "sha256": "f8da72a16fc6f9ef15dbad13738c4c564102ceec0b10276637d4fc53e031e969",
+      "bytes": 14395
+    },
+    {
+      "path": "buy/__next._full.txt",
+      "sha256": "899a5b2a7bcc673096057c33ddcbdd4be7183cb4c5d1963e75d8091a0c547fbc",
+      "bytes": 7577
+    },
+    {
+      "path": "buy/__next._tree.txt",
+      "sha256": "c86314eedef5890efc6994658ea91ad35d1aa83eff2dad0071a528df9a30057d",
+      "bytes": 742
+    },
+    {
+      "path": "buy/__next.buy.__PAGE__.txt",
+      "sha256": "3a2116c6a11fbdaaf9401e25b285d4abc1f1b2160f877b6baf5767055841a400",
+      "bytes": 6940
+    },
+    {
+      "path": "buy.txt",
+      "sha256": "899a5b2a7bcc673096057c33ddcbdd4be7183cb4c5d1963e75d8091a0c547fbc",
+      "bytes": 7577
+    },
+    {
+      "path": "commercial/__next._full.txt",
+      "sha256": "f7b61a7a06641af9fc74c484605402ec524177bbd2ef87e585dce723c2c0d1bf",
+      "bytes": 7575
+    },
+    {
+      "path": "commercial/__next._tree.txt",
+      "sha256": "3fac4486c2fac26ffdc0330f2a19b30c468a00a79fe4e2f6f308b2200c65d688",
+      "bytes": 749
+    },
+    {
+      "path": "commercial/__next.commercial.__PAGE__.txt",
+      "sha256": "e1abd78c8a1b37ec1fbd2723dd6a87522992ac1e4172146a1128f5a04a37a099",
+      "bytes": 6924
+    },
+    {
+      "path": "commercial.txt",
+      "sha256": "f7b61a7a06641af9fc74c484605402ec524177bbd2ef87e585dce723c2c0d1bf",
+      "bytes": 7575
+    },
+    {
+      "path": "index.txt",
+      "sha256": "e747d7ac2f059b39b46e75f67494eb56b25b716fe07854cfaf8e069f3a2665c1",
+      "bytes": 6497
+    },
+    {
+      "path": "industries/__next._full.txt",
+      "sha256": "bf356128a8e07a9be9fad4504d4305a22c873d0b8cee0c289dd225a333537b12",
+      "bytes": 27651
+    },
+    {
+      "path": "industries/__next._tree.txt",
+      "sha256": "51b817ebe70aa76fa0d8fb27b2a590c0bf43163e6e7403d579937b5b6f38f1f9",
+      "bytes": 749
+    },
+    {
+      "path": "industries/__next.industries.__PAGE__.txt",
+      "sha256": "d03dc8c658f2cd72ac2d93794ce0088af3cbf699695e0193e605e633ef7d6e62",
+      "bytes": 26822
+    },
+    {
+      "path": "industries/hvac/__next._full.txt",
+      "sha256": "accc17a30765d0018cc2803d3e00dc7c26e88c15447a08527e032514a5a82e0e",
+      "bytes": 42741
+    },
+    {
+      "path": "industries/hvac/__next._tree.txt",
+      "sha256": "052e0f137969ba58cf30d0a3533f4300c2cecf02419ab5a53f773f105b2c08c1",
+      "bytes": 801
+    },
+    {
+      "path": "industries/hvac/__next.industries.$d$slug.__PAGE__.txt",
+      "sha256": "2236a6c0aa8af067698c1168a8fe3ea26f9e6d0e43488e8155f57d0f2aa83278",
+      "bytes": 41551
+    },
+    {
+      "path": "industries/hvac.txt",
+      "sha256": "accc17a30765d0018cc2803d3e00dc7c26e88c15447a08527e032514a5a82e0e",
+      "bytes": 42741
+    },
+    {
+      "path": "industries/legal-mass-tort/__next._full.txt",
+      "sha256": "78342ea70a001f1085dcc57baeb825b0440ae3200ba3a50e0b6354f4b695c71a",
+      "bytes": 41547
+    },
+    {
+      "path": "industries/legal-mass-tort/__next._tree.txt",
+      "sha256": "6a6c91a72ac93e2f6a83102d84434f68385d1494f59a9970b2224279e2355a4c",
+      "bytes": 812
+    },
+    {
+      "path": "industries/legal-mass-tort/__next.industries.$d$slug.__PAGE__.txt",
+      "sha256": "80612d667bc7490ee071edb741380230e2a42e26c62fbea7ce282c76922878b5",
+      "bytes": 40335
+    },
+    {
+      "path": "industries/legal-mass-tort.txt",
+      "sha256": "78342ea70a001f1085dcc57baeb825b0440ae3200ba3a50e0b6354f4b695c71a",
+      "bytes": 41547
+    },
+    {
+      "path": "industries/private-equity/__next._full.txt",
+      "sha256": "35033f111725a9998bcc9d88501abd027ff59b8ae0b5bdfba615e585f185fdde",
+      "bytes": 44278
+    },
+    {
+      "path": "industries/private-equity/__next._tree.txt",
+      "sha256": "691732768b68bee1b2e0905597902b0cf023d93327099cd3dfa4b26083e0ff66",
+      "bytes": 811
+    },
+    {
+      "path": "industries/private-equity/__next.industries.$d$slug.__PAGE__.txt",
+      "sha256": "2c7c141444c370ac4b60b473001ff79ee3ce1a99bae5cfb9f0c01cf44d2b6a73",
+      "bytes": 43036
+    },
+    {
+      "path": "industries/private-equity.txt",
+      "sha256": "35033f111725a9998bcc9d88501abd027ff59b8ae0b5bdfba615e585f185fdde",
+      "bytes": 44278
+    },
+    {
+      "path": "industries/property/__next._full.txt",
+      "sha256": "03dae67c5b42f7ebd0ea873c8e2aeb54125f8c8bf6685853d3d30045163f3e5d",
+      "bytes": 42940
+    },
+    {
+      "path": "industries/property/__next._tree.txt",
+      "sha256": "50f27ec3abb9d622e870020856fb33161ebffcb3ecc960f294f3f50995274870",
+      "bytes": 805
+    },
+    {
+      "path": "industries/property/__next.industries.$d$slug.__PAGE__.txt",
+      "sha256": "72b124ec41ccf143d60e61ec9fd7ab3180fd3d79423735bc096f2962762c433e",
+      "bytes": 41762
+    },
+    {
+      "path": "industries/property.txt",
+      "sha256": "03dae67c5b42f7ebd0ea873c8e2aeb54125f8c8bf6685853d3d30045163f3e5d",
+      "bytes": 42940
+    },
+    {
+      "path": "industries/roofing/__next._full.txt",
+      "sha256": "82db0c36d7bf199563b6bb469c928c57a72f6b50ff50b91d504cfed6dc3f79e1",
+      "bytes": 50639
+    },
+    {
+      "path": "industries/roofing/__next._tree.txt",
+      "sha256": "82b60cfab60305fba6cf652655456d39d5a7acaabfae544b3acc2bdc21b388e0",
+      "bytes": 899
+    },
+    {
+      "path": "industries/roofing/__next.industries.$d$slug.__PAGE__.txt",
+      "sha256": "31385e48c8b4e61a381ac955dfc10ea99018d3e31dcf119cc960bd5d3b50ad6f",
+      "bytes": 49487
+    },
+    {
+      "path": "industries/roofing.txt",
+      "sha256": "82db0c36d7bf199563b6bb469c928c57a72f6b50ff50b91d504cfed6dc3f79e1",
+      "bytes": 50639
+    },
+    {
+      "path": "industries/solar/__next._full.txt",
+      "sha256": "7b8af8d5a90f3df57f71451264981b5499801a8ac2588dde62204235a03eb62c",
+      "bytes": 50454
+    },
+    {
+      "path": "industries/solar/__next._tree.txt",
+      "sha256": "9b7d6cffed08d626eae5da068dc2f270351b862e457a03c0e959ea5e73dfac11",
+      "bytes": 897
+    },
+    {
+      "path": "industries/solar/__next.industries.$d$slug.__PAGE__.txt",
+      "sha256": "0fb21a59d3df712c91513ac7fb72e5e6eebd7a290707a810de814b6f301b73e5",
+      "bytes": 49306
+    },
+    {
+      "path": "industries/solar.txt",
+      "sha256": "7b8af8d5a90f3df57f71451264981b5499801a8ac2588dde62204235a03eb62c",
+      "bytes": 50454
+    },
+    {
+      "path": "industries.txt",
+      "sha256": "bf356128a8e07a9be9fad4504d4305a22c873d0b8cee0c289dd225a333537b12",
+      "bytes": 27651
+    },
+    {
+      "path": "insights/buyer-readiness/__next._full.txt",
+      "sha256": "0af27c09e9601d172ba8138d7b981fd82597472df5ececef572f5980483e7315",
+      "bytes": 64301
+    },
+    {
+      "path": "insights/buyer-readiness/__next._tree.txt",
+      "sha256": "bdf8ef36f3ae73d94727f1599a64de23fd1fd01452bbf0d2ee3fb007f3b5593f",
+      "bytes": 1236
+    },
+    {
+      "path": "insights/buyer-readiness/__next.insights.buyer-readiness.__PAGE__.txt",
+      "sha256": "e56d36f15657fa943d2fd35c9f32bdb86e76dbe1a60029d830f3862be7f36163",
+      "bytes": 62864
+    },
+    {
+      "path": "insights/buyer-readiness.txt",
+      "sha256": "0af27c09e9601d172ba8138d7b981fd82597472df5ececef572f5980483e7315",
+      "bytes": 64301
+    },
+    {
+      "path": "lead-exchange/__next._full.txt",
+      "sha256": "0654eb193d09243e4302e8f0b8ab5e7a4e264bfa4ee0875ffba98ce048063f3e",
+      "bytes": 7029
+    },
+    {
+      "path": "lead-exchange/__next._tree.txt",
+      "sha256": "d8d1f34d60436058a78bf0f5609364f6f97a9486ba614e5bb7ecdbc35661eac3",
+      "bytes": 752
+    },
+    {
+      "path": "lead-exchange/__next.lead-exchange.__PAGE__.txt",
+      "sha256": "717e2fb0170f9fd711b50dd4e5d6b994b704c5baaf18c9361b7b954c918a1bfd",
+      "bytes": 6388
+    },
+    {
+      "path": "lead-exchange.txt",
+      "sha256": "0654eb193d09243e4302e8f0b8ab5e7a4e264bfa4ee0875ffba98ce048063f3e",
+      "bytes": 7029
+    },
+    {
+      "path": "predictive-revenue/__next._full.txt",
+      "sha256": "6eb270ad58fa1ea77162ab36a9045e474192291fc9e95078cd72b9be20101b96",
+      "bytes": 7565
+    },
+    {
+      "path": "predictive-revenue/__next._tree.txt",
+      "sha256": "80544dfec3edb2575eaf93d9e29568b115b7f16cd304b4535e2c75f31779a5fb",
+      "bytes": 757
+    },
+    {
+      "path": "predictive-revenue/__next.predictive-revenue.__PAGE__.txt",
+      "sha256": "ec1dd701fa2ba34c0aa31d012716f981790fd1357286087e7a712b51bf387982",
+      "bytes": 6898
+    },
+    {
+      "path": "predictive-revenue.txt",
+      "sha256": "6eb270ad58fa1ea77162ab36a9045e474192291fc9e95078cd72b9be20101b96",
+      "bytes": 7565
+    },
+    {
+      "path": "solutions/__next._full.txt",
+      "sha256": "1d5e4060a5f1832f430bbea4be5eaa8c2e45d2e5d729fecc1306b77c735f7f1a",
+      "bytes": 15667
+    },
+    {
+      "path": "solutions/__next._tree.txt",
+      "sha256": "4af131fe3f123192451aed5482a1bafc44e2839f8515fc3bd1664f0af2da6643",
+      "bytes": 849
+    },
+    {
+      "path": "solutions/__next.solutions.__PAGE__.txt",
+      "sha256": "2b72e846d1943f8b2ddd7838f9693381f4e69915d37c20fa863886de79132f8c",
+      "bytes": 14740
+    },
+    {
+      "path": "solutions.txt",
+      "sha256": "1d5e4060a5f1832f430bbea4be5eaa8c2e45d2e5d729fecc1306b77c735f7f1a",
+      "bytes": 15667
+    }
+  ],
+  "route_releases": {
+    "solutions": "solutions.html",
+    "lead-exchange": "lead-exchange.html",
+    "insights/buyer-readiness": "insights/buyer-readiness.html"
+  },
+  "gate_conditions": {
+    "production_gateway_integration_required": true,
+    "approved_roofing_guides_unchanged": true,
+    "uk_roofing_noindex_unchanged": true,
+    "commercial_purchase_execution_unchanged": true,
+    "payment_execution_activated": false,
+    "new_crm_writer_enabled": false,
+    "brand_ssot_company_facts_published": false
+  }
+}
