@@ -89,6 +89,87 @@ def _item(
     return value if isinstance(value, dict) else None
 
 
+# Approved existing product version; no new SKU or payment authority.
+_DIAGNOSTIC_CODE = "predictive_revenue_diagnostic"
+_DIAGNOSTIC_VERSION = "22e59427-33e1-4464-b148-d523cda90e83"
+_DIAGNOSTIC_APPROVAL = "founder_approval:2026-11-26:diagnostic_scoped_cost_ceilings_v1"
+_DIAGNOSTIC_SCOPE = "introductory_focused"
+_DIAGNOSTIC_LIMITS = {
+    "one_legal_entity": True, "maximum_source_systems": 2,
+    "maximum_review_window_days": 90,
+    "implementation_or_ongoing_monitoring_included": False,
+}
+
+
+def _focused_diagnostic_terms(request, catalog, evidence, *, order_id, buyer_id, product_id):
+    """Bind a pending terms proposal to the exact approved scope and real order.
+
+    Generic market evidence and private extended quotes are not interchangeable
+    with this scoped offer. Policy ceilings are not realized expenditure.
+    """
+    c = _item(catalog.get("catalog")) or {}
+    provenance = _item(c.get("provenance")) or {}
+    if (str(c.get("product_id")) != product_id
+            or c.get("product_code") != _DIAGNOSTIC_CODE
+            or str(c.get("version_id")) != _DIAGNOSTIC_VERSION
+            or c.get("version_state") != "VERIFIED"
+            or c.get("catalog_state") != "VERIFIED"
+            or c.get("binding_terms_ready") is not True
+            or provenance.get("scope") != _DIAGNOSTIC_SCOPE
+            or provenance.get("scope_limits") != _DIAGNOSTIC_LIMITS
+            or provenance.get("approval_reference") != _DIAGNOSTIC_APPROVAL):
+        return None
+    for key, amount_key, amount in (
+        ("price_basis", "amount_cents", 250000),
+        ("acquisition_cost_basis", "amount_cents", 17500),
+        ("fulfilment_cost_basis", "amount_cents", 70000),
+        ("margin_policy", "minimum_margin_bps", 6500),
+    ):
+        b = _item(c.get(key)) or {}
+        if (b.get("state") != "VERIFIED" or b.get("approval_reference") != _DIAGNOSTIC_APPROVAL
+                or b.get(amount_key) != amount or type(b.get(amount_key)) is not int):
+            return None
+    if str(evidence.get("fulfilment_order_id")) != order_id or str(evidence.get("buyer_id")) != buyer_id:
+        return None
+    proof = {}
+    for kind, ceiling in (("price",250000),("acquisition_cost",17500),("fulfilment_cost",70000)):
+        item = _item(evidence.get(kind)) or {}
+        eid = str(item.get("evidence_id") or "")
+        amount = item.get("amount_cents")
+        if (not eid or type(amount) is not int or amount < 0 or amount > ceiling
+                or (kind=="price" and amount!=ceiling)):
+            return None
+        rows = _rows(request, "/rest/v1/commercial_evidence_registry", {
+            "select":"id,fulfilment_order_id,buyer_id,evidence_kind,status,amount_cents,currency,unit,source_type,source_reference,evidence",
+            "id":"eq."+eid, "limit":1,
+        })
+        if len(rows)!=1:
+            return None
+        r = rows[0]
+        if (str(r.get("id"))!=eid or str(r.get("fulfilment_order_id"))!=order_id
+                or str(r.get("buyer_id"))!=buyer_id or r.get("evidence_kind")!=kind
+                or r.get("status")!="verified" or r.get("amount_cents")!=amount
+                or r.get("currency")!="USD" or r.get("unit") not in ("per_order","flat")
+                or item.get("unit")!=r.get("unit") or item.get("source_type")!=r.get("source_type")
+                or not r.get("source_reference") or r.get("source_reference")!=item.get("source_reference")):
+            return None
+        if kind=="price":
+            meta=_item(r.get("evidence")) or {}
+            agreement=meta.get("buyer_scope_confirmation_ref")
+            if (r.get("source_type") not in ("buyer_stated","observed_contract")
+                    or meta.get("offer_scope")!=_DIAGNOSTIC_SCOPE
+                    or meta.get("product_version_id")!=_DIAGNOSTIC_VERSION
+                    or meta.get("scope_limits")!=_DIAGNOSTIC_LIMITS
+                    or not isinstance(agreement,str) or not agreement.strip()):
+                return None
+            proof={"offer_scope":_DIAGNOSTIC_SCOPE,"product_version_id":_DIAGNOSTIC_VERSION,
+                   "scope_limits":dict(_DIAGNOSTIC_LIMITS),"buyer_scope_confirmation_ref":agreement,
+                   "pricing_policy_ref":_DIAGNOSTIC_APPROVAL}
+        elif r.get("source_type") not in ("provider_invoice","internal_actual","founder_approved"):
+            return None
+    return proof or None
+
+
 def run_commercial_terms_materializer(
     request: Request = request_json,
     *,
@@ -211,6 +292,17 @@ def run_commercial_terms_materializer(
                 {"p_fulfilment_order_id": order_id},
             )
 
+            diagnostic_scope = None
+            if product_code == _DIAGNOSTIC_CODE:
+                diagnostic_scope = _focused_diagnostic_terms(
+                    request, catalog, evidence, order_id=order_id,
+                    buyer_id=buyer_id, product_id=product_id,
+                )
+                if diagnostic_scope is None:
+                    blocked += 1
+                    blockers["diagnostic_exact_scope_and_order_bound_evidence_required"] += 1
+                    continue
+
             price = _item(evidence.get("price"))
             acquisition = _item(evidence.get("acquisition_cost"))
             fulfilment = _item(evidence.get("fulfilment_cost"))
@@ -276,6 +368,8 @@ def run_commercial_terms_materializer(
 
             ready += 1
             packet = dict(review.terms_packet or {})
+            if diagnostic_scope is not None:
+                packet.update(diagnostic_scope)
             price_cents = int(packet["price_cents"])
             acquisition_cents = int(packet["acquisition_cost_cents"])
             fulfilment_cents = int(packet["fulfilment_cost_cents"])
