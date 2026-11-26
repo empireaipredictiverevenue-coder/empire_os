@@ -6,12 +6,18 @@ original Forge compiler remain authoritative. No worktree import fallback.
 from __future__ import annotations
 
 import json
+import hashlib
+import io
+import zipfile
+import zlib
 import os
 import stat
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from empire_os.data_brokerage_enterprise_packaging import inspect_foundry_view_integrity
+from empire_os.data_brokerage_enterprise_packaging import (
+    VIEWS as ORIGINAL_PRODUCT_VIEWS, inspect_foundry_view_integrity,
+)
 from empire_os.spatial_physical_runtime import build_spatial_physical_runtime
 
 DATASET_ROOT = Path("/home/ubuntu/empire_research/enterprise_data_packs_20261118")
@@ -97,6 +103,114 @@ def _forge_api():
             PredictiveCloudFabricContext, TenantContextSource, ExecutionAuthority)
 
 
+def _commercial_binding(name, dataset_root, bundle_state, cost_catalog, result):
+    """Verify the existing private Brokerage product package; never release it."""
+    spec = ORIGINAL_PRODUCT_VIEWS[name]
+    sku = spec["sku"]
+    held = {"sku": sku, "status": "HELD_PRIVATE_BUNDLE",
+            "catalogue_identity": "NOT_VERIFIED",
+            "customer_delivery_authorized": False, "sales_authorized": False,
+            "revenue_verified": False}
+    try:
+        if (bundle_state.get("schema") != "empire.data_brokerage.private_research_bundles.v1"
+                or bundle_state.get("owner") != "ORIGINAL_DATA_BROKERAGE_SOURCE_MINING"
+                or bundle_state.get("execution_authority") != "internal_research_only"
+                or bundle_state.get("customer_delivery_authorized") is not False
+                or bundle_state.get("automated_sales") is not False):
+            raise ValueError("BUNDLE_OWNER_AUTHORITY_HELD")
+        if result.get("forge_state") != "ORIGINAL_CAPSULE_GROUP_COUNTS_VERIFIED":
+            raise ValueError("FORGE_EVIDENCE_HELD")
+        row = bundle_state["bundles"][name]
+        count = result["verified_view_rows"]
+        path = Path(dataset_root) / "internal_bundles" / (sku + "_private_research.zip")
+        if (row.get("status") != "PRIVATE_RESEARCH_BUNDLE_VERIFIED"
+                or row.get("sku") != sku or row.get("bundle_format_version") != "V2"
+                or row.get("archive_path") != str(path)
+                or row.get("row_count") != count
+                or type(row.get("row_count")) is not int
+                or any(row.get(k) != result[k] for k in ("source_sha256", "view_sha256"))
+                or any(row.get(k) is not False for k in
+                    ("customer_delivery_authorized", "resale_licence_cleared", "revenue_verified"))
+                or path.resolve(strict=True) != path):
+            raise ValueError("BUNDLE_LINEAGE_HELD")
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            st = os.fstat(stream.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_size > 5_000_000:
+                raise ValueError("BUNDLE_FILE_HELD")
+            raw = stream.read(5_000_001)
+        digest = hashlib.sha256(raw).hexdigest()
+        if len(raw) > 5_000_000 or digest != row.get("archive_sha256"):
+            raise ValueError("BUNDLE_DIGEST_HELD")
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            members = z.infolist()
+            if (sorted(m.filename for m in members) !=
+                ["README.md", "data.csv", "field_dictionary.json", "manifest.json", "quality_report.json"]
+                    or sum(m.file_size for m in members) > 20_000_000
+                    or z.getinfo("manifest.json").file_size > 30_000
+                    or any(m.flag_bits & 1 or m.is_dir() for m in members)):
+                raise ValueError("BUNDLE_MEMBERS_HELD")
+            manifest = json.loads(z.read("manifest.json"))
+            if (manifest.get("schema") != "empire.data_brokerage.private_bundle.v1"
+                    or manifest.get("bundle_format_version") != "V2"
+                    or manifest.get("sku") != sku or manifest.get("view_id") != name
+                    or manifest.get("source_id") != spec["source_id"]
+                    or type(manifest.get("rows")) is not int or manifest["rows"] != count
+                    or manifest.get("columns") != list(spec["columns"])
+                    or any(manifest.get(k) != result[k] for k in ("source_sha256", "view_sha256"))
+                    or manifest.get("distribution_prohibited_without_contract") is not True
+                    or any(manifest.get(k) is not False for k in
+                        ("raw_resale_approved", "customer_delivery_authorized",
+                         "paid_order_verified", "founder_release_approved"))
+                    or hashlib.sha256(z.read("data.csv")).hexdigest() != result["view_sha256"]
+                    or z.testzip() is not None):
+                raise ValueError("BUNDLE_CONTENT_HELD")
+        held.update(status="EXISTING_PRIVATE_PRODUCT_EVIDENCE_VERIFIED",
+                    archive_sha256=digest, verified_view_rows=count)
+        if (cost_catalog.get("schema_version") == "empire.commercial-product-catalog.v1"
+                and cost_catalog.get("execution_authority") == "none"
+                and cost_catalog.get("actual_revenue") is False
+                and isinstance(cost_catalog.get("products"), list)):
+            matched = [p for p in cost_catalog["products"]
+                       if isinstance(p, dict) and p.get("product_code") == sku]
+            held["catalogue_identity"] = (
+                "EXACT_CODE_FOUND_INTERNAL_REVIEW_ONLY" if len(matched) == 1
+                else "HELD_NO_EXACT_CANONICAL_PRODUCT_CODE" if not matched
+                else "HELD_AMBIGUOUS_CANONICAL_PRODUCT_CODE")
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError,
+            RecursionError, zipfile.BadZipFile, zlib.error, NotImplementedError, EOFError):
+        pass
+    return held
+
+
+def _predictive_proof(capsule):
+    """Report the six original owner proof states, never promote a forecast."""
+    p = capsule.get("predictive_evidence") or {}
+    if not isinstance(p, dict):
+        return {"status": "HELD_PROOF_CONTRACT"}
+    keys = ("SOURCE_VERIFIED", "MODEL_RUN_VERIFIED", "PREDICTION_PROSPECTIVELY_FROZEN",
+            "OUTCOME_INDEPENDENTLY_OBSERVED", "CALIBRATION_VERIFIED", "CUSTOMER_VALUE_MEASURED")
+    states = p.get("states") or {}
+    allowed = ("HOLD", "VERIFIED")
+    if not isinstance(states, dict) or not isinstance(p.get("hold_reasons"), list):
+        return {"status": "HELD_PROOF_CONTRACT"}
+    if (p.get("schema_version") != "empire.intelligence_forge.predictive_evidence.v1"
+            or p.get("execution_authority") != "none" or p.get("customer_delivery_authorized") is not False
+            or p.get("model_executed_by_adapter") is not False
+            or not all(states.get(k) in allowed for k in keys)):
+        return {"status": "HELD_PROOF_CONTRACT"}
+    # Do not expose arbitrary error strings or underlying research records.
+    known = {"CLOUD_COMPONENT_FRESHNESS_DEGRADED", "CURRENT_SOURCE_DIFFERS_FROM_ORIGINAL_FROZEN_SOURCE",
+             "NO_ORIGINAL_FORECAST_ROUTE_FOR_CAPSULE_SOURCE", "ORIGINAL_MODEL_INVOCATION_NOT_ATTESTED",
+             "INDEPENDENT_PROSPECTIVE_CUSTODY_NOT_ATTESTED", "RESEARCH_SCORES_NOT_VALIDATED_PRODUCTION_FORECASTS",
+             "FRESH_CANONICAL_CLOUD_STATUS_REQUIRED", "ORIGINAL_EVIDENCE_UNAVAILABLE_OR_MALFORMED"}
+    return {"status": "ORIGINAL_PROOF_STATES_REVIEWED",
+            "states": {k: states[k] for k in keys},
+            "hold_reasons": sorted({r if isinstance(r, str) and r in known else "OTHER_ORIGINAL_OWNER_HOLD"
+                                    for r in p.get("hold_reasons", [])}),
+            "forecast_verified": False, "customer_delivery_authorized": False}
+
+
 def build_elcc_fusion(repo_root: Path, *, now=None, dataset_root=DATASET_ROOT):
     """Internal aggregate-only read; explicit independent source/Forge holds."""
     root = Path(repo_root).resolve(strict=True)
@@ -115,6 +229,14 @@ def build_elcc_fusion(repo_root: Path, *, now=None, dataset_root=DATASET_ROOT):
         cloud = _read(root, "runtime/predictive_cloud/status_latest.json")
     except (OSError, ValueError, TypeError, RecursionError):
         cloud = {}
+    try:
+        bundle_state = _read(root, "runtime/data_brokerage/enterprise_private_bundles_latest.json")
+    except (OSError, ValueError, TypeError, RecursionError):
+        bundle_state = {}
+    try:
+        cost_catalog = _read(root, "runtime/commercial_catalog/latest.json")
+    except (OSError, ValueError, TypeError, RecursionError):
+        cost_catalog = {}
     try:
         api = _forge_api()
     except (ImportError, AttributeError):
@@ -162,9 +284,11 @@ def build_elcc_fusion(repo_root: Path, *, now=None, dataset_root=DATASET_ROOT):
                     raise ValueError("FORGE_OUTPUT_HELD")
                 result.update(forge_state="ORIGINAL_CAPSULE_GROUP_COUNTS_VERIFIED",
                     verified_view_rows=n, capsule_sha256=grouped["receipt_sha256"])
+                result["predictive_proof"] = _predictive_proof(capsule)
         except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError, RecursionError):
             if api is not None:
                 result["forge_state"]="HELD_ORIGINAL_COMPILER_OR_SOURCE"
+        result["commercial_product"] = _commercial_binding(name, dataset_root, bundle_state, cost_catalog, result)
         views[name]=result
     return {"schema_version":"empire.elcc.evidence_fusion.v1",
             "generated_at":now.isoformat(),"mode":"OBSERVE",
