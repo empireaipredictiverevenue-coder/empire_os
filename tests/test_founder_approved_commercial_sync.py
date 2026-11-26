@@ -8,9 +8,11 @@ class FakeRequest:
     def __init__(self):
         self.catalog = {}
         self.proposals = []
+        self.identity_writes = []
 
     def __call__(self, method, path, payload=None, **kwargs):
         if path.endswith("/register_commercial_product_identity"):
+            self.identity_writes.append(payload["p_product_code"])
             return {
                 "product_id": "product-" + payload["p_product_code"],
                 "product_code": payload["p_product_code"],
@@ -61,10 +63,47 @@ def test_founder_commercial_sync_is_idempotent_on_matching_price():
 
     assert first["error_count"] == 0
     assert first["result_count"] == 9
-    assert len(request.proposals) == 9
+    assert len(request.proposals) == 4
+    assert first["predictive_revenue_held_count"] == 5
+    assert first["predictive_revenue_price_writes_held"] is True
     assert second["error_count"] == 0
+    assert second["result_count"] == 9
     assert all(
-        row["decision"] == "existing_approved_price"
+        row["decision"] == ("held_revised_scope_policy_read_only"
+            if row["product_code"].startswith("predictive_revenue_")
+            else "existing_approved_price")
         for row in second["results"]
     )
-    assert len(request.proposals) == 9
+    assert len(request.proposals) == 4
+    assert all(code.startswith("exchange_") for code in request.identity_writes)
+    assert all(p["p_product_code"].startswith("exchange_") for p in request.proposals)
+
+
+def test_revised_scope_hold_never_rewrites_existing_or_missing_predictive_versions():
+    request = FakeRequest()
+    rows = [r for r in _identity_rows() if r["product_family"] == "predictive_revenue"]
+    for i, row in enumerate(rows[:4]):
+        code = row["product_code"]
+        request.catalog[code] = {
+            "product_id": "original-" + code,
+            "product_code": code,
+            "version_id": "original-version-" + code,
+            "version_state": "VERIFIED" if i % 2 else "PENDING",
+            "binding_terms_ready": bool(i % 2),
+            "price_basis": {"state": "VERIFIED", "amount_cents": i*100+100},
+        }
+    import copy
+    before = copy.deepcopy(request.catalog)
+    result = sync_founder_approved_commercial_pricing(request=request)
+    assert result["ok"] and result["predictive_revenue_held_count"] == 5
+    for row in result["results"]:
+        if row["product_code"].startswith("predictive_revenue_"):
+            assert row["decision"] == "held_revised_scope_policy_read_only"
+            assert row["binding_terms_ready"] is False
+            assert row["actual_revenue"] is False
+    assert all(request.catalog[k] == v for k,v in before.items())
+    assert rows[-1]["product_code"] not in request.catalog
+    assert all(k.startswith("exchange_") for k in request.identity_writes)
+    assert all(p["p_product_code"].startswith("exchange_") for p in request.proposals)
+    assert result["payment_mutation"] is False
+    assert result["binding_terms_mutated"] is False

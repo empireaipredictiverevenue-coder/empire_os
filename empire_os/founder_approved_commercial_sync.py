@@ -4,6 +4,8 @@ This persists product identity + approved price into the canonical commercial
 catalog. It intentionally leaves acquisition cost, fulfilment cost and margin
 UNKNOWN until separately verified. Therefore it does not auto-verify a catalog
 version, activate a seat, request payment or recognize revenue.
+Predictive Revenue legacy pricing is read-only pending the revised 26 Nov
+scoped commercial owner version admission; Exchange sync is unchanged.
 """
 from __future__ import annotations
 
@@ -15,6 +17,9 @@ from empire_os.sb import request_json
 
 
 Request = Callable[..., Any]
+PREDICTIVE_REVENUE_SCOPE_APPROVAL = (
+    "founder_approval:2026-11-26:commercial_entry_pricing_private_flagship"
+)
 
 
 def _identity_rows() -> list[dict[str, Any]]:
@@ -124,6 +129,24 @@ def sync_founder_approved_commercial_pricing(
     for row in _identity_rows():
         code = row["product_code"]
         try:
+            # The revised founder policy supersedes the public September ladder.
+            # Never register, update or propose the old single-price versions,
+            # even if a row is missing, stale, or already verified. Preserve
+            # existing identities/version history; exact scoped commercial
+            # terms must be admitted by the original catalogue owner.
+            if row["product_family"] == "predictive_revenue":
+                existing = _catalog_row(request, code)
+                results.append({
+                    "product_code": code,
+                    "decision": "held_revised_scope_policy_read_only",
+                    "approval_reference": PREDICTIVE_REVENUE_SCOPE_APPROVAL,
+                    "product_id": existing.get("product_id") if existing else None,
+                    "version_id": existing.get("version_id") if existing else None,
+                    "catalogue_record_observed": existing is not None,
+                    "binding_terms_ready": False,
+                    "actual_revenue": False,
+                })
+                continue
             identity = request(
                 "POST",
                 "/rest/v1/rpc/register_commercial_product_identity",
@@ -219,7 +242,13 @@ def sync_founder_approved_commercial_pricing(
         "error_count": len(errors),
         "results": results,
         "errors": errors,
-        "price_authority": "founder_approved_2026_09_24",
+        "price_authority": "founder_approved_2026_09_24_exchange_only",
+        "predictive_revenue_approval_reference": PREDICTIVE_REVENUE_SCOPE_APPROVAL,
+        "predictive_revenue_price_writes_held": True,
+        "predictive_revenue_held_count": sum(
+            row["decision"] == "held_revised_scope_policy_read_only"
+            for row in results
+        ),
         "costs_verified": False,
         "binding_terms_mutated": False,
         "payment_mutation": False,
