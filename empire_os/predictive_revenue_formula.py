@@ -12,7 +12,7 @@ No function in this module grants execution or accounting authority.
 """
 from __future__ import annotations
 
-from math import prod
+from math import isfinite, prod
 from typing import Any, Mapping, Sequence
 
 
@@ -77,9 +77,12 @@ STATE_EVIDENCE = {
 
 def _number(value: Any, name: str) -> float:
     try:
-        return float(value)
-    except (TypeError, ValueError) as exc:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} must be numeric") from exc
+    if not isfinite(number):
+        raise ValueError(f"{name} must be finite")
+    return number
 
 
 def _probability(value: Any, name: str) -> float:
@@ -219,8 +222,8 @@ def expected_revenue_value(
     gross_expected_value = (
         probability_chain * ltv_cents * modifier_chain
     )
-    total_cost = acquisition_cost + fulfilment_cost + risk_cost
-    erv = gross_expected_value - total_cost
+    total_cost = _number(acquisition_cost + fulfilment_cost + risk_cost, "total_cost_cents")
+    erv = _number(gross_expected_value - total_cost, "expected_revenue_value_cents")
 
     return {
         "schema_version": "empire.predictive_revenue.erv.v1",
@@ -351,7 +354,9 @@ def next_best_action_value(
         "status": "AVAILABLE" if rows else "UNAVAILABLE",
         "available_action_count": len(rows),
         "unavailable_action_count": len(unavailable),
-        "recommended_action": rows[0] if rows else None,
+        "recommended_action": rows[0] if rows and rows[0]["expected_incremental_value_cents"] > 0 else None,
+        "decision": ("RECOMMEND" if rows and rows[0]["expected_incremental_value_cents"] > 0
+                     else "ABSTAIN" if rows else "UNAVAILABLE"),
         "actions": rows,
         "unavailable_actions": unavailable,
         "optimization_target": "expected_incremental_revenue",

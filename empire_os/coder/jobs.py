@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -126,8 +127,154 @@ class LocalJobQueue:
             priority=max(0, min(int(priority), 100)),
         )
         with self._locked():
+            # Legacy callers must not create a second VERIFY after the
+            # targeted recovery lane has admitted the stable child.
+            request_id = job.payload.get("execution_plane_request_id")
+            if job.kind is JobKind.VERIFY and request_id in (
+                "predictive-algorithm-integration-qa-v1",
+                "predictive-algorithm-verification-hardening-v1",
+            ):
+                try:
+                    self.get(self._observe_verify_id(request_id))
+                except JobQueueError:
+                    pass
+                else:
+                    raise JobQueueError("targeted verification already admitted")
             self._write(self.pending / f"{job.id}.json", job)
         return job
+
+    @staticmethod
+    def _observe_verify_id(request_id: str) -> str:
+        return "coder_job_" + hashlib.sha256(
+            ("observe-verify:" + request_id).encode()
+        ).hexdigest()[:32]
+
+    def _verification_history_directories(self):
+        return (self.released, self.completed, self.failed)
+
+    def _verification_active_directories(self):
+        return (self.pending, self.running, self.delegated, self.awaiting_approval)
+
+    def _verification_directory_stamp(self):
+        # Canonical queue writers replace/move files atomically under the lock.
+        # Only historical directories need to remain unchanged during the
+        # unlocked scan; active records are checked under the lock at admission.
+        return tuple((s.st_dev, s.st_ino, s.st_mtime_ns, s.st_ctime_ns)
+                     for s in (p.stat() for p in self._verification_history_directories()))
+
+    def _check_active_legacy_verify_locked(self, request_id: str):
+        start = time.monotonic()
+        count = 0
+        for directory in self._verification_active_directories():
+            for path in directory.glob("coder_job_*.json"):
+                count += 1
+                if count > 128 or time.monotonic() - start > 0.25:
+                    raise JobQueueError("active verification scan budget exceeded")
+                old = self._load_path(path)
+                if (old.kind is JobKind.VERIFY
+                    and old.payload.get("execution_plane_request_id") == request_id):
+                    raise JobQueueError("legacy verification requires reconciliation")
+
+    @staticmethod
+    def _history_file_identity(info):
+        return (info.st_dev, info.st_ino, info.st_size,
+                info.st_mtime_ns, info.st_ctime_ns)
+
+    def _scan_legacy_verify_unlocked(self, request_id: str):
+        # Reuse validated immutable file identities only within this bounded
+        # admission attempt. Concurrent terminal writes trigger a delta pass
+        # rather than re-parsing the entire archive. No persistent index.
+        start = time.monotonic()
+        checked = {}
+        for _ in range(8):
+            stamp = self._verification_directory_stamp()
+            observed = {}
+            unstable = False
+            for directory in self._verification_history_directories():
+                with os.scandir(directory) as entries:
+                    for entry in entries:
+                        if time.monotonic() - start > 30:
+                            raise JobQueueError("legacy verification scan budget exceeded")
+                        if not (entry.name.startswith("coder_job_") and entry.name.endswith(".json")):
+                            continue
+                        try:
+                            if not entry.is_file(follow_symlinks=False):
+                                raise JobQueueError("nonregular historical job")
+                            identity = self._history_file_identity(entry.stat(follow_symlinks=False))
+                            path = Path(entry.path)
+                            if checked.get(path) != identity:
+                                old = self._load_path(path)
+                                if self._history_file_identity(path.stat(follow_symlinks=False)) != identity:
+                                    unstable = True
+                                    continue
+                                if (old.kind is JobKind.VERIFY
+                                    and old.payload.get("execution_plane_request_id") == request_id):
+                                    raise JobQueueError("legacy verification requires reconciliation")
+                            observed[path] = identity
+                        except FileNotFoundError:
+                            unstable = True
+                        except (OSError, ValueError, TypeError) as exc:
+                            raise JobQueueError("queue history unreadable during scan") from exc
+            checked = observed
+            if not unstable and self._verification_directory_stamp() == stamp:
+                return stamp
+        raise JobQueueError("queue history did not converge within scan budget")
+
+    def enqueue_observe_verification_once(
+        self, *, task_id: str, request_id: str, tests: tuple[str, ...],
+        source_digest: str, priority: int = 85,
+    ) -> CoderJob:
+        """One test-only VERIFY child per original request, across all states."""
+        safe_request = self._safe_id(request_id)
+        if not re.fullmatch(r"[a-f0-9]{64}", source_digest):
+            raise JobQueueError("invalid request digest")
+        from .verify_fastpath import _valid_test
+        if not tests or len(tests) > 32 or any(
+            not _valid_test(t)
+            or not (self.workspace / t).resolve().is_relative_to(self.workspace)
+            or not (self.workspace / t).is_file()
+            for t in tests
+        ):
+            raise JobQueueError("invalid verification tests")
+        if safe_request not in ("predictive-algorithm-integration-qa-v1",
+                                "predictive-algorithm-verification-hardening-v1"):
+            raise JobQueueError("unsupported targeted verification request")
+        job_id = self._observe_verify_id(safe_request)
+        payload = {
+            "execution_plane_request_id": safe_request,
+            "request_source_sha256": source_digest,
+            "tests": list(tests),
+            "verification_scope": "TEST_EXECUTION_ONLY",
+            "implementation_authority": "NONE",
+            "execution_authority": "none",
+        }
+        def existing_child():
+            try:
+                existing = self.get(job_id)
+            except JobQueueError:
+                return None
+            if existing.kind is not JobKind.VERIFY or existing.payload != payload:
+                raise JobQueueError("verification request identity conflict")
+            return existing
+
+        # Fast replay does not enumerate historical records.
+        with self._locked():
+            existing = existing_child()
+            if existing is not None:
+                return existing
+        stamp = self._scan_legacy_verify_unlocked(safe_request)
+        with self._locked():
+            existing = existing_child()
+            if existing is not None:
+                return existing
+            if self._verification_directory_stamp() != stamp:
+                raise JobQueueError("queue history changed before verification admission")
+            self._check_active_legacy_verify_locked(safe_request)
+            job = CoderJob(id=job_id, task_id=self._safe_id(task_id),
+                           kind=JobKind.VERIFY, payload=payload,
+                           priority=max(0,min(int(priority),100)))
+            self._write(self.pending / f"{job.id}.json", job)
+            return job
 
     def list_pending(
         self,

@@ -345,8 +345,8 @@ def test_held_sql_restricts_authority_and_atomic_dedupe():
 
 def test_locked_formulas_and_migration():
     for path, expected in {
-        'empire_os/predictive_revenue_formula.py': 'ed258882dd71a4292fea670807f5e5a451cdc4482f2da2204d5f6a2293e5bc2e',
-        'empire_os/predictive_cloud_formula.py': 'ccbb9b49c31bd4aca57e9d5312de034d20624f3db0344ab0cffed8ed1b99c406',
+        'empire_os/predictive_revenue_formula.py': 'ccaa43b6d8c43e77848315ba25045461435e4444cd57933d32e1608141874ced',
+        'empire_os/predictive_cloud_formula.py': '011d1a5d657fa18ef6e9d2a8c6d8469fb9a8c5b9ce61da2646c76e9ca9b85d8a',
         'migrations/empiredb/018_tenant_context_foundation.sql': 'e7edcfe1d0f94c3898437e68db0714557370b7b86f9b21ee76cc04be60bc3c21',
     }.items(): assert hashlib.sha256((REPO_ROOT / path).read_bytes()).hexdigest() == expected
 

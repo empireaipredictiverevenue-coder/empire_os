@@ -5,9 +5,8 @@ Predictive Cloud evaluates whether the wider intelligence/decision system is
 trustworthy enough for those values to matter at portfolio level.
 
 Cloud-adjusted portfolio value =
-    sum(available ERV)
-    * geometric_mean(cloud trust factors)
-    * (1 - residual_uncertainty)
+    sum(positive ERV) * geometric_mean(cloud trust factors)
+    * (1 - residual_uncertainty) + sum(negative ERV)
 
 Missing evidence remains UNKNOWN, never zero. A genuinely observed zero factor
 can collapse the trust multiplier; an unknown factor makes the formula
@@ -16,7 +15,7 @@ commercial, payment, accounting or model-mutation authority.
 """
 from __future__ import annotations
 
-from math import prod
+from math import isfinite, prod
 from typing import Any, Mapping, Sequence
 
 
@@ -45,9 +44,12 @@ CONSTRAINT_KEYS = (
 
 def _number(value: Any, name: str) -> float:
     try:
-        return float(value)
-    except (TypeError, ValueError) as exc:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} must be numeric") from exc
+    if not isfinite(number):
+        raise ValueError(f"{name} must be finite")
+    return number
 
 
 def _probability(value: Any, name: str) -> float:
@@ -63,6 +65,7 @@ def _portfolio_erv(
     available: list[dict[str, Any]] = []
     unavailable: list[dict[str, Any]] = []
 
+    seen: set[str] = set()
     for raw in opportunities:
         row = dict(raw or {})
         key = str(
@@ -71,6 +74,11 @@ def _portfolio_erv(
             or row.get("id")
             or ""
         ).strip()
+        if not key:
+            raise ValueError("portfolio opportunity identity required")
+        if key in seen:
+            raise ValueError(f"duplicate portfolio opportunity: {key}")
+        seen.add(key)
         value = row.get("expected_revenue_value_cents")
         status = str(row.get("status") or "").upper()
 
@@ -96,16 +104,15 @@ def _portfolio_erv(
             "expected_revenue_value_cents": numeric,
         })
 
+    values = [row["expected_revenue_value_cents"] for row in available]
+    known = _number(sum(values), "portfolio subtotal") if values else None
+    complete = bool(available) and not unavailable
     return {
         "available": available,
         "unavailable": unavailable,
-        "portfolio_expected_revenue_value_cents": round(
-            sum(
-                row["expected_revenue_value_cents"]
-                for row in available
-            ),
-            4,
-        ),
+        "value_status": "COMPLETE" if complete else ("PARTIAL" if available else "UNAVAILABLE"),
+        "portfolio_value_scope": "known_opportunities_only",
+        "portfolio_expected_revenue_value_cents": round(known, 4) if known is not None else None,
     }
 
 
@@ -156,9 +163,9 @@ def predictive_cloud_formula(
     """Evaluate the enhanced Predictive Cloud formula.
 
     PCV =
-      PortfolioERV
+      PositivePortfolioERV
       * GM(IQ, EC, SF, CC, CAUSAL, RR, GR, LR, PF, SR)
-      * (1-U)
+      * (1-U) + NegativePortfolioERV
 
     The geometric mean is deliberate: it rewards balanced system quality and
     prevents one strong subsystem from hiding a genuinely weak one.
@@ -226,14 +233,17 @@ def predictive_cloud_formula(
     trust_multiplier = trust_product ** (1.0 / len(bounded))
     uncertainty_retention = 1.0 - uncertainty
 
-    portfolio_erv = float(
-        portfolio["portfolio_expected_revenue_value_cents"]
-    )
-    cloud_adjusted_value = (
-        portfolio_erv
-        * trust_multiplier
-        * uncertainty_retention
-    )
+    # Preserve the original positive-value discount, but never discount losses.
+    # Partial/absent portfolios do not establish an adjusted aggregate value.
+    cloud_adjusted_value = None
+    if portfolio["value_status"] == "COMPLETE":
+        values = [row["expected_revenue_value_cents"] for row in portfolio["available"]]
+        positive = _number(sum(max(0.0, v) for v in values), "positive portfolio subtotal")
+        negative = _number(sum(min(0.0, v) for v in values), "negative portfolio subtotal")
+        cloud_adjusted_value = _number(
+            positive * trust_multiplier * uncertainty_retention + negative,
+            "cloud adjusted portfolio value",
+        )
     cloud_operating_score = (
         100.0 * trust_multiplier * uncertainty_retention
     )
@@ -283,12 +293,12 @@ def predictive_cloud_formula(
         "schema_version": "empire.predictive_cloud.formula.v1",
         "status": "AVAILABLE",
         "formula": (
-            "SUM(ERV)*GEOMETRIC_MEAN("
+            "SUM(POSITIVE_ERV)*GEOMETRIC_MEAN("
             "INTELLIGENCE_QUALITY,EVIDENCE_COVERAGE,SIGNAL_FRESHNESS,"
             "CALIBRATION_CONFIDENCE,CAUSAL_CONFIDENCE,"
             "RUNTIME_RELIABILITY,GOVERNANCE_READINESS,"
             "LEARNING_READINESS,PORTFOLIO_FIT,SCALABILITY_READINESS"
-            ")*(1-RESIDUAL_UNCERTAINTY)"
+            ")*(1-RESIDUAL_UNCERTAINTY)+SUM(NEGATIVE_ERV)"
         ),
         "factors": bounded,
         "residual_uncertainty": uncertainty,
@@ -299,10 +309,10 @@ def predictive_cloud_formula(
         "trust_multiplier": round(trust_multiplier, 12),
         "cloud_operating_score": round(cloud_operating_score, 4),
         "portfolio": portfolio,
-        "cloud_adjusted_portfolio_value_cents": round(
-            cloud_adjusted_value,
-            4,
+        "cloud_adjusted_portfolio_value_cents": (
+            round(cloud_adjusted_value, 4) if cloud_adjusted_value is not None else None
         ),
+        "portfolio_adjustment_policy": "discount_positive_value_preserve_losses",
         "weakest_cloud_factor": {
             "name": weakest[0],
             "value": weakest[1],
@@ -352,8 +362,11 @@ def compare_cloud_snapshots(
 
     deltas = {
         field: round(
-            _number(curr[field], f"current:{field}")
-            - _number(prev[field], f"previous:{field}"),
+            _number(
+                _number(curr[field], f"current:{field}")
+                - _number(prev[field], f"previous:{field}"),
+                f"delta:{field}",
+            ),
             6,
         )
         for field in fields

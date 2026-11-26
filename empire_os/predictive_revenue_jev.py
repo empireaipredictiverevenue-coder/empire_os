@@ -325,6 +325,8 @@ def compile_predictive_revenue_jev(
         output_type = "RESEARCH_REQUIRED"
     elif float(economics["expected_gross_profit_cents"]) <= 0:
         output_type = "HOLD"
+    elif nba.get("decision") == "ABSTAIN":
+        output_type = "HOLD"
     elif explicit_output is not None:
         output_type = explicit_output
     elif _clean(normalized_signals.get("distribution_path")) == "approved_buyer_network":

@@ -10,11 +10,14 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import json
+import hashlib
+import fcntl
+import os
 from pathlib import Path
 from typing import Any
 
 from empire_os.coder import EmpireCoder
-from empire_os.coder.jobs import JobKind, LocalJobQueue
+from empire_os.coder.jobs import JobKind, JobStatus, JobQueueError, LocalJobQueue
 from empire_os.coder.verify_fastpath import drain_verify_jobs
 
 
@@ -150,6 +153,98 @@ def _count_jobs(queue: LocalJobQueue) -> dict[str, int]:
     }
 
 
+# Deliberately bounded to the existing predictive assignments. Other owners'
+# requests remain untouched until their contracts are independently reconciled.
+_PREDICTIVE_QA_ID = "predictive-algorithm-integration-qa-v1"
+_PREDICTIVE_VERIFY_ID = "predictive-algorithm-verification-hardening-v1"
+_PREDICTIVE_FAILED_JOB = "coder_job_d27cb4d541d44709a2a18c61530f0d83"
+
+
+def _recover_predictive_requests(root, coder, queue):
+    qa_path = root / "runtime/execution_plane/requests/swarm_v6" / (_PREDICTIVE_QA_ID + ".json")
+    failed_path = queue.failed / (_PREDICTIVE_FAILED_JOB + ".json")
+    if not qa_path.is_file() and not failed_path.is_file():
+        return []
+    from empire_os.predictive_coding_team import predictive_cloud_coding_team_requests
+    requests = {r.request_id: r for r in predictive_cloud_coding_team_requests()}
+    rows = []
+    for request_id in (_PREDICTIVE_QA_ID, _PREDICTIVE_VERIFY_ID):
+        spec = requests[request_id]
+        if spec.authority != "observe" or spec.allowed_paths or spec.lease_resources:
+            rows.append({"request_id": request_id, "status": "HELD_AUTHORITY"})
+            continue
+        try:
+            if request_id == _PREDICTIVE_QA_ID:
+                path = root / "runtime/execution_plane/requests/swarm_v6" / (request_id + ".json")
+            else:
+                path = queue.failed / (_PREDICTIVE_FAILED_JOB + ".json")
+            if not path.is_file():
+                continue
+            # Lock the existing immutable request, not a new queue or scheduler.
+            with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as handle:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+                raw = handle.read(65537)
+                if len(raw) > 65536:
+                    raise ValueError("oversize request")
+                packet = json.loads(raw)
+                digest = hashlib.sha256(raw).hexdigest()
+                tests = tuple(spec.required_tests)
+                if request_id == _PREDICTIVE_QA_ID:
+                    req = packet["request"]
+                    if (packet.get("schema_version") != "empire.execution-plane-request.v1"
+                        or packet.get("lane") != "swarm_v6"
+                        or packet.get("execution_authority") != "none"
+                        or req.get("request_id") != request_id
+                        or req.get("authority") != "observe"
+                        or req.get("capability") != "integration_qa"
+                        or req.get("objective") != spec.objective
+                        or req.get("source_ref") != spec.source_ref
+                        or req.get("allowed_paths") != []
+                        or req.get("lease_resources") != []
+                        or tuple(req.get("required_tests", ())) != tests):
+                        raise ValueError("request contract mismatch")
+                    task_id = None
+                else:
+                    payload = packet["payload"]
+                    if (packet.get("id") != _PREDICTIVE_FAILED_JOB
+                        or packet.get("status") != "FAILED"
+                        or packet.get("kind") != "PLAN"
+                        or "no healthy eligible zero-cost Hermes model candidates" not in str(packet.get("error"))
+                        or payload.get("execution_plane_request_id") != request_id
+                        or payload.get("execution_authority") != "none"
+                        or payload.get("source_ref") != spec.source_ref
+                        or payload.get("allowed_paths") != []
+                        or payload.get("lease_resources") != []
+                        or tuple(payload.get("required_tests", ())) != tests):
+                        raise ValueError("failed plan contract mismatch")
+                    task_id = packet["task_id"]
+                    coder.load_task(task_id)
+                # Stable identity is computed in the existing queue API. A
+                # terminal result is preserved, not automatically retried.
+                job_id = "coder_job_" + hashlib.sha256(
+                    ("observe-verify:" + request_id).encode()
+                ).hexdigest()[:32]
+                if task_id is None:
+                    try:
+                        task_id = queue.get(job_id).task_id
+                    except JobQueueError:
+                        task_id = coder.create_task(
+                            "Test-only evidence for existing request " + request_id
+                            + ". No implementation or independent review claim."
+                        ).id
+                job = queue.enqueue_observe_verification_once(
+                    task_id=task_id, request_id=request_id, tests=tests,
+                    source_digest=digest, priority=spec.priority,
+                )
+                rows.append({"request_id": request_id, "job_id": job.id,
+                             "task_id": job.task_id, "status": job.status.value,
+                             "scope": "TEST_EXECUTION_ONLY",
+                             "independent_review_completed": False})
+        except (OSError, ValueError, KeyError, TypeError, JobQueueError):
+            rows.append({"request_id": request_id, "status": "HELD_INVALID_OR_UNAVAILABLE"})
+    return rows
+
+
 def run_swarm_cycle(
     workspace: str | Path = "/srv/empire_os",
     *,
@@ -167,8 +262,10 @@ def run_swarm_cycle(
     queue = LocalJobQueue(root, runtime_root=runtime)
     before = _count_jobs(queue)
 
+    targeted = _recover_predictive_requests(root, coder, queue)
     queued: list[dict[str, Any]] = []
-    if before["pending"] == 0 and before["running"] == 0:
+    if (not any(row["status"] in ("PENDING", "RUNNING") for row in targeted)
+        and before["pending"] == 0 and before["running"] == 0):
         for lane in LANES:
             task = coder.create_task(
                 (
@@ -223,6 +320,7 @@ def run_swarm_cycle(
         "commander": "astra",
         "lanes": [asdict(lane) for lane in LANES],
         "queued": queued,
+        "targeted_verification": targeted,
         "executions": executions,
         "implementation_assignments": [],
         "implementation_authority_source": "EXPLICIT_EXECUTION_PLANE_ONLY",
