@@ -458,21 +458,28 @@ def load_commercial_history(
 
     with writer._connect(writer.dsn) as connection:
         with connection.cursor() as cursor:
+            cursor.execute("SET TRANSACTION READ ONLY")
             cursor.execute(f"SET LOCAL ROLE {ROLE}")
-            cursor.execute(
+            rows = []
+            for start in range(0, len(entity_ids), 100):
+                cursor.execute(
                 """
                 SELECT entity_id, history
                 FROM public.empire_account_twin_history(%s::uuid[])
                 ORDER BY entity_id
                 """,
-                (entity_ids,),
-            )
-            rows = cursor.fetchall()
+                (entity_ids[start:start + 100],),
+                )
+                rows.extend(cursor.fetchall())
 
     result: dict[str, dict[str, Any]] = {}
     for entity_id, history in rows:
         key = _clean(entity_id)
-        result[key] = dict(history) if isinstance(history, Mapping) else {}
+        if key in result or not isinstance(history, Mapping):
+            raise ValueError("invalid commercial history row")
+        result[key] = dict(history)
+    if set(result) != set(entity_ids) or len(entity_ids) != len(set(entity_ids)):
+        raise ValueError("incomplete commercial history rows")
     return result
 
 
@@ -485,8 +492,11 @@ def load_account_revenue_truth(
 
     with writer._connect(writer.dsn) as connection:
         with connection.cursor() as cursor:
+            cursor.execute("SET TRANSACTION READ ONLY")
             cursor.execute(f"SET LOCAL ROLE {ROLE}")
-            cursor.execute(
+            rows = []
+            for start in range(0, len(entity_ids), 100):
+                cursor.execute(
                 """
                 SELECT
                   entity_id,
@@ -498,19 +508,52 @@ def load_account_revenue_truth(
                 FROM public.empire_account_revenue_truth(%s::uuid[])
                 ORDER BY entity_id
                 """,
-                (entity_ids,),
-            )
-            names = [item.name for item in cursor.description]
-            rows = [
-                dict(zip(names, row, strict=True))
-                for row in cursor.fetchall()
-            ]
+                (entity_ids[start:start + 100],),
+                )
+                names = [item.name for item in cursor.description]
+                rows.extend(dict(zip(names, row, strict=True)) for row in cursor.fetchall())
 
-    return {
-        _clean(row.get("entity_id")): row
-        for row in rows
-        if _clean(row.get("entity_id"))
-    }
+    result = {_clean(row.get("entity_id")): row for row in rows}
+    if (len(result) != len(rows) or len(entity_ids) != len(set(entity_ids))
+            or set(result) != set(entity_ids)):
+        raise ValueError("incomplete revenue truth rows")
+    return result
+
+
+def assert_refresh_input_current(
+    snapshot: Mapping[str, Any],
+    *,
+    schema: str,
+    source_name: str,
+    now: datetime | None = None,
+    max_age_seconds: int = 86400,
+) -> datetime:
+    """Fail closed before any owned snapshot refresh can mask stale inputs."""
+    if (
+        not isinstance(snapshot, Mapping)
+        or snapshot.get("schema_version") != schema
+        or snapshot.get("mode") != "OBSERVE"
+        or snapshot.get("execution_authority") != "none"
+    ):
+        raise ValueError(f"{source_name}: untrusted source owner snapshot")
+    timestamp = snapshot.get("generated_at")
+    if not isinstance(timestamp, str) or not timestamp:
+        raise ValueError(f"{source_name}: missing source generation time")
+    try:
+        generated = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError(f"{source_name}: invalid generation time") from None
+    if generated.tzinfo is None or generated.utcoffset() is None:
+        raise ValueError(f"{source_name}: timezone-aware generation time required")
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("timezone-aware refresh clock required")
+    if not 1 <= max_age_seconds <= 7 * 86400:
+        raise ValueError("invalid source age policy")
+    age_seconds = (current - generated).total_seconds()
+    if not 0 <= age_seconds <= max_age_seconds:
+        raise ValueError(f"{source_name}: stale or future-dated refresh input")
+    return generated.astimezone(timezone.utc)
 
 
 def refresh_account_twin_snapshot(repo_root: Path) -> dict[str, Any]:
@@ -518,6 +561,17 @@ def refresh_account_twin_snapshot(repo_root: Path) -> dict[str, Any]:
     buyer_state = _load_json(
         runtime / "buyer_state/buyer_state_latest.json"
     )
+    assert_refresh_input_current(
+        buyer_state,
+        schema="empire.buyer_state_evidence_snapshot.v1",
+        source_name="buyer_state",
+    )
+    if (
+        type(buyer_state.get("entity_count")) is not int
+        or not isinstance(buyer_state.get("entities"), list)
+        or buyer_state["entity_count"] != len(buyer_state["entities"])
+    ):
+        raise ValueError("buyer_state: entity count or shape invalid")
     entity_ids = [
         _clean(row.get("entity_id"))
         for row in buyer_state.get("entities", []) or []
@@ -529,11 +583,10 @@ def refresh_account_twin_snapshot(repo_root: Path) -> dict[str, Any]:
     ] = {}
     commercial_history: dict[str, dict[str, Any]] = {}
     revenue_truth: dict[str, dict[str, Any]] = {}
-    try:
+    if entity_ids:
+        # The original protected owner must be authenticated. A missing DSN
+        # cannot silently erase commercial histories from a fresh snapshot.
         writer = PostgresIntelligenceMaterializer.from_env()
-    except Exception:
-        writer = None
-    if writer is not None:
         qualification_history = load_qualification_history(
             writer,
             entity_ids,
