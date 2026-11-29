@@ -7,6 +7,7 @@ all workstreams require separate live/runtime reconciliation before CHECKLIST DO
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -73,6 +74,88 @@ def _modules(root: Path, patterns: Iterable[str]) -> list[str]:
     return sorted(found)
 
 
+# Existing commercial owner snapshot: stage observations are not proof of
+# end-to-end connectivity, a sale, or permission to execute.
+_COMMERCIAL_STAGES = {
+    "buyer_acquisition": ("real_acquisition", "qualification_v2", "omega_projection",
+                          "buyer_candidate_approved", "outbound_authorized", "outbound_sent"),
+    "conversation_closer": ("buyer_conversation", "commercial_terms"),
+    "payments_settlement": ("bsc_payment_request", "bsc_usdt_payment"),
+    "fulfilment_outcomes": ("inventory_allocation", "fulfilment", "commercial_outcome"),
+    "revenue_truth": ("recognized_revenue", "realized_gross_profit"),
+}
+_COMMERCIAL_REFS = {
+    "real_acquisition": "canonical:prospect_acquisitions",
+    "qualification_v2": "canonical:prospect_qualifications",
+    "omega_projection": "canonical:intelligence_scores",
+    "buyer_candidate_approved": "canonical:buyer_candidate_reviews:approved",
+    "outbound_authorized": "canonical:outbound_intents:approved",
+    "outbound_sent": "canonical:outbound_intents:current_sent_state",
+    "buyer_conversation": "canonical:outbound_replies:commercial",
+    "commercial_terms": "canonical:buyers:commercial_terms",
+    "bsc_payment_request": "canonical:bsc_payment_requests",
+    "bsc_usdt_payment": "canonical:bsc_payment_evidence",
+    "inventory_allocation": "canonical:fulfilment_orders",
+    "fulfilment": "canonical:fulfilment_orders:delivery",
+    "commercial_outcome": "canonical:commercial_outcomes",
+    "recognized_revenue": "canonical:commercial_events:revenue_recognized",
+    "realized_gross_profit": "canonical:commercial_events:margin_cents",
+}
+
+
+def _commercial_runtime_evidence(root: Path) -> tuple[dict, dict]:
+    from empire_os.commercial_loop_reader import CommercialLoopReadError, read_commercial_loop
+
+    ref = "runtime/commercial_loop/latest.json"
+    try:
+        data = read_commercial_loop(root / ref)
+        stamp = datetime.fromisoformat(data["generated_at"])
+        if stamp.tzinfo is None:
+            raise ValueError("missing timezone")
+        age = datetime.now(timezone.utc) - stamp
+        if not timedelta(0) <= age <= timedelta(minutes=15):
+            return {}, {"status": "STALE_OR_FUTURE", "source_ref": ref}
+        if any(data.get(k) is not False for k in (
+            "outbound_execution", "payment_execution", "revenue_mutation",
+            "allocation_execution", "model_weight_mutation",
+        )):
+            raise ValueError("unexpected authority")
+        observed = {}
+        for row in data["stages"]:
+            if not isinstance(row, dict) or not isinstance(row.get("stage"), str):
+                raise ValueError("malformed stage")
+            key = row["stage"]
+            if key in observed:
+                raise ValueError("duplicate stage")
+            if key not in _COMMERCIAL_REFS:
+                continue
+            value = row.get("observed")
+            if type(value) is not bool and value is not None:
+                raise ValueError("malformed observation")
+            expected_ref = _COMMERCIAL_REFS[key]
+            if row.get("evidence_ref") != expected_ref:
+                # Unknown and alternative producer references are not evidence
+                # for this precise contract.
+                continue
+            observed[key] = {"stage": key, "observed": value, "evidence_ref": expected_ref}
+        evidence = {}
+        stages_by_workstream = {}
+        for key, names in _COMMERCIAL_STAGES.items():
+            rows = [observed[name] for name in names if name in observed]
+            if rows:
+                stages_by_workstream[key] = rows
+                # Deliberately do not assert architecture disposition, boundary
+                # completeness, canonical backend, or runtime_connected.
+                evidence[key] = {"runtime": {"ref": ref + "#" + data["generated_at"],
+                                             "current": True}}
+        return evidence, {"status": "CURRENT_OWNER_OBSERVATIONS", "source_ref": ref,
+                          "generated_at": data["generated_at"],
+                          "stages_by_workstream": stages_by_workstream,
+                          "full_connectivity_verified": False}
+    except (CommercialLoopReadError, OSError, KeyError, TypeError, ValueError):
+        return {}, {"status": "UNAVAILABLE_OR_INVALID", "source_ref": ref}
+
+
 def build_completion_capability_registry(
     repo_root: str | Path,
     checklist_path: str | Path | None = None,
@@ -80,6 +163,13 @@ def build_completion_capability_registry(
     root = Path(repo_root).resolve()
     checklist = Path(checklist_path or root / "docs/MASTER_REMAINING_CHECKLIST.md")
     items = parse_checklist(checklist)
+    # Keep the original inventory contract for existing consumers. Code and
+    # checked boxes do not establish runtime connectivity. The recovered
+    # Engineering owner classifier supplies the distinct evidence status.
+    from empire_os.subsystem_convergence import build_subsystem_convergence_report
+    runtime_evidence, commercial_observations = _commercial_runtime_evidence(root)
+    convergence = build_subsystem_convergence_report(runtime_evidence)
+    runtime_by_key = {row["subsystem"]: row for row in convergence["subsystems"]}
     rows: list[dict[str, Any]] = []
 
     for spec in WORKSTREAMS:
@@ -100,6 +190,8 @@ def build_completion_capability_registry(
         rows.append({
             **asdict(spec),
             "state": state,
+            "state_semantics": "CHECKLIST_AND_CODE_INVENTORY_ONLY",
+            "runtime_convergence": runtime_by_key[spec.key],
             "checklist_total": len(scoped),
             "checklist_done": len(done),
             "checklist_pending": len(pending),
@@ -113,6 +205,9 @@ def build_completion_capability_registry(
     return {
         "schema_version": "empire.completion-capability-registry.v1",
         "workstream_count": len(rows),
+        "runtime_convergence_counts": convergence["counts"],
+        "runtime_connectivity_independently_verified": False,
+        "commercial_runtime_observations": commercial_observations,
         "checklist": {
             "source": str(checklist),
             "total": len(items),

@@ -49,3 +49,84 @@ def test_registry_never_grants_consequential_authority():
     assert authority["binding_terms"] == "founder_gate"
     assert authority["funds_mainnet"] == "founder_gate"
     assert len(WORKSTREAMS) == 31
+
+
+
+def test_existing_registry_separates_inventory_from_runtime_connectivity():
+    payload = build_completion_capability_registry(ROOT)
+    assert payload["runtime_connectivity_independently_verified"] is False
+    assert payload["runtime_convergence_counts"]["NEEDS_WIRING"] == len(WORKSTREAMS)
+    for row in payload["workstreams"]:
+        assert row["state_semantics"] == "CHECKLIST_AND_CODE_INVENTORY_ONLY"
+        assessment = row["runtime_convergence"]
+        assert assessment["subsystem"] == row["key"]
+        assert assessment["state"] == "NEEDS_WIRING"
+        assert assessment["evidence"]["runtime_connected"] is None
+        assert assessment["execution_authority"] == "none"
+        assert assessment["blockers"]
+
+
+
+def test_current_commercial_observations_are_consumed_without_inventing_connectivity(tmp_path):
+    import json
+    from datetime import datetime, timezone
+
+    path = tmp_path / "runtime/commercial_loop/latest.json"
+    path.parent.mkdir(parents=True)
+    data = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "mode": "OBSERVE", "execution_authority": "none",
+        "outbound_execution": False, "payment_execution": False,
+        "revenue_mutation": False, "allocation_execution": False,
+        "model_weight_mutation": False,
+        "stages": [
+            {"stage": "real_acquisition", "observed": True,
+             "evidence_ref": "canonical:prospect_acquisitions"},
+            {"stage": "buyer_conversation", "observed": False,
+             "evidence_ref": "canonical:outbound_replies:commercial"},
+        ],
+    }
+    path.write_text(json.dumps(data))
+    result = build_completion_capability_registry(tmp_path, ROOT / "docs/MASTER_REMAINING_CHECKLIST.md")
+    observations = result["commercial_runtime_observations"]
+    assert observations["status"] == "CURRENT_OWNER_OBSERVATIONS"
+    assert observations["stages_by_workstream"]["buyer_acquisition"][0]["observed"] is True
+    assert observations["stages_by_workstream"]["conversation_closer"][0]["observed"] is False
+    rows = {row["key"]: row for row in result["workstreams"]}
+    assessment = rows["buyer_acquisition"]["runtime_convergence"]
+    assert assessment["evidence"]["runtime_ref"].startswith("runtime/commercial_loop/latest.json#")
+    assert assessment["evidence"]["runtime_connected"] is None
+    assert assessment["state"] == "NEEDS_WIRING"
+    assert result["runtime_connectivity_independently_verified"] is False
+
+
+def test_commercial_observations_reject_stale_future_malformed_and_authorized_snapshots(tmp_path):
+    import json
+    from datetime import datetime, timedelta, timezone
+    from empire_os.completion_capability_registry import _commercial_runtime_evidence
+
+    path = tmp_path / "runtime/commercial_loop/latest.json"
+    path.parent.mkdir(parents=True)
+    now = datetime.now(timezone.utc)
+    base = {
+        "generated_at": now.isoformat(), "mode": "OBSERVE", "execution_authority": "none",
+        "outbound_execution": False, "payment_execution": False,
+        "revenue_mutation": False, "allocation_execution": False, "model_weight_mutation": False,
+        "stages": [{"stage": "real_acquisition", "observed": True,
+                    "evidence_ref": "canonical:prospect_acquisitions"}],
+    }
+    for changes in [
+        {"generated_at": (now - timedelta(minutes=16)).isoformat()},
+        {"generated_at": (now + timedelta(minutes=1)).isoformat()},
+        {"payment_execution": True},
+        {"stages": base["stages"] * 2},
+        {"stages": [dict(base["stages"][0], observed="true")]},
+    ]:
+        path.write_text(json.dumps(dict(base, **changes)))
+        evidence, summary = _commercial_runtime_evidence(tmp_path)
+        assert evidence == {}
+        assert summary["status"] != "CURRENT_OWNER_OBSERVATIONS"
+    path.write_text(json.dumps(dict(base, stages=[dict(base["stages"][0], evidence_ref="unverified")])))
+    assert _commercial_runtime_evidence(tmp_path)[0] == {}
+    path.unlink()
+    assert _commercial_runtime_evidence(tmp_path)[0] == {}
