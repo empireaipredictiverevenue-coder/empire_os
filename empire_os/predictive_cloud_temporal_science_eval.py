@@ -176,3 +176,33 @@ def research_walkforward(frames: list[list[dict]]) -> dict:
         "customer_revenue_outcomes_included":0,
         "model_deployment_authorized":False,
     }
+
+
+def synthetic_association_smoke() -> dict:
+    """Run the association engine on a fixed, internally generated cohort only.
+
+    This is an invocation check, not evidence about any tenant, publisher, or
+    real-world intervention. No caller-provided data or durable state is used.
+    """
+    from datetime import datetime, timezone
+    from empire_os.causal_regression import Prior
+    from empire_os.quant_association_adapter import FrozenSpec, SyntheticEvidence, synthetic_preview
+
+    tenant = "internal-synthetic-smoke"
+    schema, prior_version = "synthetic-design.v1", "synthetic-prior.v1"
+    spec = FrozenSpec(schema, prior_version, ("intercept", "treatment", "control"), 1,
+                      Prior([0, 0, 0], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 2, 1))
+    rows = []
+    for i in range(24):
+        treatment, control = i % 4, (i // 4) % 3
+        rows.append({"tenant_id": tenant, "observation_id": str(i),
+                     "synthetic_provenance_ref": "internal:fixed-generated-fixture.v1",
+                     "schema_version": schema, "prior_version": prior_version,
+                     "features": {"intercept": 1, "treatment": treatment, "control": control},
+                     "outcome": 1 + 2 * treatment + control + (i % 2) * 0.1,
+                     "observed_at": datetime(2026, 1, 1, tzinfo=timezone.utc)})
+    result = synthetic_preview(tenant_id=tenant, spec=spec,
+                               evidence=SyntheticEvidence(tenant, spec, rows))
+    return {"status": "SYNTHETIC_INTERNAL_INVOCATION_ONLY", "engine_result": result,
+            "real_forecast_or_outcome": False, "production_acceptance": False,
+            "tenant_exposure_authorized": False, "production_training_authorized": False}

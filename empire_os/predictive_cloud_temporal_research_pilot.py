@@ -399,7 +399,7 @@ def research_pilot(root: str | Path, *,now: datetime|None=None) -> dict[str,Any]
     windows = [_window(timeline[i][0], timeline[i + 1][0],
                        timeline[i][1], timeline[i + 1][1])
                for i in range(len(timeline) - 1)]
-    from empire_os.predictive_cloud_temporal_science_eval import research_walkforward
+    from empire_os.predictive_cloud_temporal_science_eval import research_walkforward, synthetic_association_smoke
     research_folds = [_label_rows(timeline[i][0], timeline[i + 1][0],
                                   timeline[i][1], timeline[i + 1][1])
                       for i in range(len(timeline) - 1)]
@@ -424,6 +424,7 @@ def research_pilot(root: str | Path, *,now: datetime|None=None) -> dict[str,Any]
                  "quality":quality}],
             "windows":windows,
             "research_only_chronological_backtest":research_backtest,
+            "synthetic_association_engine_smoke":synthetic_association_smoke(),
             "separate_observation_windows":len(windows),
             "equal_horizon_windows":len({x["days_between_publications"] for x in windows})==1,
             "out_of_time_2026_october_holdout_windows":1,

@@ -132,3 +132,38 @@ def test_predefined_historical_window_requirement_failclosed():
 def test_canonical_owner_research_unavailable_in_test_container(tmp_path):
     assert pilot.research_pilot(tmp_path)["status"]=="NONCANONICAL_RESEARCH_PILOT_HELD"
     assert pilot.refresh_research_pilot(tmp_path)["status"]=="NONCANONICAL_RESEARCH_PILOT_HELD"
+
+
+def test_synthetic_association_smoke_is_internal_and_not_a_causal_claim():
+    from empire_os.predictive_cloud_temporal_science_eval import synthetic_association_smoke
+    receipt = synthetic_association_smoke()
+    assert receipt['status'] == 'SYNTHETIC_INTERNAL_INVOCATION_ONLY'
+    assert receipt['engine_result']['sample_count'] == 24
+    assert receipt['engine_result']['synthetic_only'] is True
+    assert receipt['engine_result']['claim'] == 'conditional association; identification not established'
+    assert receipt['real_forecast_or_outcome'] is False
+    assert receipt['production_acceptance'] is False
+    assert receipt['tenant_exposure_authorized'] is False
+    assert receipt['production_training_authorized'] is False
+    assert receipt == synthetic_association_smoke()
+
+
+def test_association_production_gate_rejects_unverified_claims_and_causal_sensitivity_is_assumed():
+    import pytest
+    from datetime import datetime, timezone
+    from empire_os.causal_regression import Prior, Regression
+    from empire_os.quant_association_adapter import production_preview
+
+    for evidence in ({'tenant_id': 'other', 'provenance': 'fabricated'},
+                     {'tenant_id': 'tenant', 'observed_at': '2000-01-01', 'verified': True}):
+        with pytest.raises(RuntimeError):
+            production_preview(tenant_id='tenant', evidence=evidence)
+    model = Regression(Prior([0, 0], [[1, 0], [0, 1]], 2, 1), 1)
+    model.update('fixture', [[1, 0], [1, 1], [1, 2], [1, 3]], [0, 1, 2, 3],
+                 [datetime(2026, 1, 1, tzinfo=timezone.utc)] * 4)
+    sensitivity = model.sensitivity(2, 0.5)
+    assert sensitivity['assumed_bias'] == 1
+    assert 'assumption-based' in sensitivity['interpretation']
+    assert 'no identification' in sensitivity['interpretation']
+    with pytest.raises(ValueError):
+        model.update('fixture', [[1, 4]], [4], [datetime(2026, 1, 1, tzinfo=timezone.utc)])
