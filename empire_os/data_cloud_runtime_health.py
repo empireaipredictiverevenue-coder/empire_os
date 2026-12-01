@@ -15,6 +15,9 @@ from pathlib import Path
 import subprocess
 from typing import Any, Callable, Mapping
 
+from empire_os.data_cloud_backup_restore import BackupPolicy
+from empire_os.rev051_pgbackrest_readiness import review_pgbackrest_info
+
 
 EMPIREDB_ENV = Path("/etc/empiredb.env")
 EMPIRE_OS_ENV = Path("/etc/empire_os.env")
@@ -162,6 +165,17 @@ def _pgbackrest_config() -> dict[str, Any]:
     return result
 
 
+def _backup_freshness(info: Any) -> dict[str, Any]:
+    readiness = review_pgbackrest_info(
+        info, max_age_seconds=BackupPolicy().max_backup_age_seconds
+    )
+    return {key: readiness[key] for key in (
+        "status", "reason", "recent_completed_backup_count",
+        "newest_backup_age_hours", "max_backup_age_hours",
+        "backup_info_is_independent_restore_drill",
+    )}
+
+
 def _pgbackrest_probe(*, runner: Runner = subprocess.run) -> dict[str, Any]:
     """Refresh and read pgBackRest status from a postgres-owned oneshot.
 
@@ -182,6 +196,8 @@ def _pgbackrest_probe(*, runner: Runner = subprocess.run) -> dict[str, Any]:
         return {
             **config,
             "healthy": False,
+            "freshness": _backup_freshness(None),
+            "recent_completed_backup_verified": False,
             "backup_count": 0,
             "latest_label": None,
             "error_class": "PgBackRestObserverServiceFailed",
@@ -197,6 +213,8 @@ def _pgbackrest_probe(*, runner: Runner = subprocess.run) -> dict[str, Any]:
         return {
             **config,
             "healthy": False,
+            "freshness": _backup_freshness(None),
+            "recent_completed_backup_verified": False,
             "backup_count": 0,
             "latest_label": None,
             "error_class": "PgBackRestObserverSnapshotMissing",
@@ -206,17 +224,22 @@ def _pgbackrest_probe(*, runner: Runner = subprocess.run) -> dict[str, Any]:
         return {
             **config,
             "healthy": False,
+            "freshness": _backup_freshness(None),
+            "recent_completed_backup_verified": False,
             "backup_count": 0,
             "latest_label": None,
             "error_class": "PgBackRestObserverSnapshotInvalid",
             "off_node_repository_verified": False,
         }
 
+    freshness = _backup_freshness(raw)
     stanza = raw[0] if isinstance(raw, list) and raw else {}
     if not isinstance(stanza, Mapping):
         return {
             **config,
             "healthy": False,
+            "freshness": _backup_freshness(None),
+            "recent_completed_backup_verified": False,
             "backup_count": 0,
             "latest_label": None,
             "error_class": "PgBackRestObserverSnapshotInvalid",
@@ -234,6 +257,10 @@ def _pgbackrest_probe(*, runner: Runner = subprocess.run) -> dict[str, Any]:
         **config,
         "healthy": status_code == 0 and bool(backups),
         "status_code": status_code,
+        "freshness": freshness,
+        "recent_completed_backup_verified": (
+            freshness["status"] == "PG_BACKREST_RECENT_BACKUP_METADATA_VALIDATED"
+        ),
         "backup_count": len(backups),
         "latest_label": (
             latest.get("label") if isinstance(latest, Mapping) else None
@@ -294,15 +321,14 @@ def collect_data_cloud_health(
 
     archive_mode_on = direct.get("archive_mode") == "on"
     off_node_verified = backup.get("off_node_repository_verified") is True
-    pitr_verified = bool(
-        archive_mode_on
-        and backup.get("healthy") is True
-        and off_node_verified
-    )
+    # Repository metadata and archive mode do not establish a successful restore.
+    pitr_verified = False
 
     open_gates: list[str] = []
     if backup.get("healthy") is not True:
         open_gates.append("local_backup_health")
+    if backup.get("recent_completed_backup_verified") is not True:
+        open_gates.append("local_backup_freshness")
     if not off_node_verified:
         open_gates.append("off_node_backup")
     if not pitr_verified:
@@ -338,6 +364,7 @@ def collect_data_cloud_health(
         "operational_cutover_ready": (
             candidate_runtime_healthy
             and backup.get("healthy") is True
+            and backup.get("recent_completed_backup_verified") is True
             and off_node_verified
             and pitr_verified
             and not open_gates

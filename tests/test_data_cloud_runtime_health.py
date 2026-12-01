@@ -1,3 +1,6 @@
+from datetime import datetime, timedelta, timezone
+import json
+import pytest
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -137,3 +140,57 @@ def test_pgbackrest_probe_fails_closed_if_observer_service_fails():
 
     assert result["healthy"] is False
     assert result["error_class"] == "PgBackRestObserverServiceFailed"
+
+
+@pytest.mark.parametrize("age, malformed, expected", [
+    (timedelta(days=8), False, False),
+    (timedelta(hours=1), True, False),
+    (timedelta(hours=1), False, True),
+])
+def test_backup_freshness_uses_completed_backup_metadata(monkeypatch, tmp_path, age, malformed, expected):
+    stop = int((datetime.now(timezone.utc) - age).timestamp())
+    snapshot = tmp_path / "snapshot.json"
+    snapshot.write_text(json.dumps([{
+        "name": "empiredb", "status": {"code": 0},
+        "backup": [{"label": "backup", "type": "full", "timestamp": {
+            "start": stop - 60, "stop": "bad" if malformed else stop,
+        }}],
+    }]))
+    monkeypatch.setattr(health, "PGBACKREST_OBSERVER_SNAPSHOT", snapshot)
+    monkeypatch.setattr(health, "_pgbackrest_config", lambda: {"cipher_type": "aes-256-cbc"})
+    runner = lambda *_args, **_kwargs: SimpleNamespace(returncode=0)
+    backup = health._pgbackrest_probe(runner=runner)
+    assert backup["healthy"] is True
+    assert backup["recent_completed_backup_verified"] is expected
+    assert backup["freshness"]["backup_info_is_independent_restore_drill"] is False
+    assert backup["off_node_repository_verified"] is False
+
+    monkeypatch.setattr(health, "_pgbackrest_probe", lambda **_kwargs: backup)
+    monkeypatch.setattr(health, "_postgres_probe", lambda *args, **kwargs: {
+        "healthy": True, "database": "empiredb", "in_recovery": False,
+        "archive_mode": "on",
+    })
+    result = health.collect_data_cloud_health(
+        runner=_runner, empiredb_env=tmp_path / "missing-db", empire_os_env=tmp_path / "missing-os"
+    )
+    assert ("local_backup_freshness" in result["open_gates"]) is not expected
+    assert result["pitr_verified"] is False
+    assert result["backup"]["off_node_repository_verified"] is False
+
+
+@pytest.mark.parametrize("age_seconds, expected", [
+    (23 * 3600, True), (24 * 3600, True), (24 * 3600 + 1, False),
+    (25 * 3600, False), (-1, False),
+])
+def test_operational_freshness_exact_policy_boundary(monkeypatch, age_seconds, expected):
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    stop = int(now.timestamp()) - age_seconds
+    info = [{"name": "empiredb", "status": {"code": 0}, "backup": [{
+        "type": "full", "timestamp": {"start": stop - 60, "stop": stop},
+    }]}]
+    original = health.review_pgbackrest_info
+    monkeypatch.setattr(health, "review_pgbackrest_info", lambda info, **kwargs:
+                        original(info, now_utc=now, **kwargs))
+    result = health._backup_freshness(info)
+    assert (result["status"] == "PG_BACKREST_RECENT_BACKUP_METADATA_VALIDATED") is expected
+    assert result["max_backup_age_hours"] == 24

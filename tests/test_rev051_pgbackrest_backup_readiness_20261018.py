@@ -98,7 +98,7 @@ def test_sanitized_root_diagnostic_never_outputs_raw_backup_metadata(monkeypatch
         assert kwargs["capture_output"] is True
         return SimpleNamespace(
             returncode=0,
-            stdout=json.dumps([stanza()]).encode(),
+            stdout=json.dumps([stanza(stop=int(datetime.now(timezone.utc).timestamp()) - 60)]).encode(),
             stderr=b"private_backup_repository_path",
         )
     info=cli.diagnostic(run=fake_run)
@@ -142,3 +142,20 @@ def test_wrong_or_multiple_backup_stanzas_never_authorize_empiredb():
     mismatched=stanza(repo_present=True)
     mismatched["repo"][0]["key"]=2
     assert review_pgbackrest_info([mismatched],now_utc=NOW)["reason"] == "NO_HEALTHY_REPOSITORY"
+
+
+def test_validator_keeps_rev051_default_and_accepts_explicit_operational_limit():
+    from datetime import datetime, timezone
+    from empire_os.rev051_pgbackrest_readiness import review_pgbackrest_info
+
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    stop = int(now.timestamp()) - 25 * 3600
+    info = [{"name": "empiredb", "status": {"code": 0}, "backup": [{
+        "type": "full", "timestamp": {"start": stop - 60, "stop": stop},
+    }]}]
+    default = review_pgbackrest_info(info, now_utc=now)
+    operational = review_pgbackrest_info(info, now_utc=now, max_age_seconds=86400)
+    assert default["status"] == "PG_BACKREST_RECENT_BACKUP_METADATA_VALIDATED"
+    assert default["max_backup_age_hours"] == 168
+    assert operational["status"] == "HOLD_RECENT_COMPLETED_BACKUP_NOT_PROVEN"
+    assert operational["max_backup_age_hours"] == 24

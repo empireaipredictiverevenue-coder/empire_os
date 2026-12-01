@@ -24,11 +24,14 @@ def _timestamp(value: Any) -> int | None:
 
 
 def review_pgbackrest_info(
-    info: Any, *, now_utc: datetime | None = None
+    info: Any, *, now_utc: datetime | None = None,
+    max_age_seconds: int = MAX_AGE_HOURS * 3600,
 ) -> dict[str, Any]:
     now = now_utc or datetime.now(timezone.utc)
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("timezone aware review time required")
+    if type(max_age_seconds) is not int or max_age_seconds < 0:
+        raise ValueError("non-negative integer max backup age required")
     epoch = now.timestamp()
     summary = {
         "schema_version": SCHEMA,
@@ -37,7 +40,7 @@ def review_pgbackrest_info(
         "recent_completed_backup_count": 0,
         "newest_backup_age_hours": None,
         "stanza_count": 0,
-        "max_backup_age_hours": MAX_AGE_HOURS,
+        "max_backup_age_hours": max_age_seconds / 3600,
         "explicit_repo_status_array_required": False,
         "single_repo_stanza_status_sufficient_when_repo_array_absent": True,
         "backup_info_is_independent_restore_drill": False,
@@ -104,9 +107,9 @@ def review_pgbackrest_info(
             stop = _timestamp(stamp_info.get("stop"))
             if start is None or stop is None or start > stop:
                 continue
-            age = (epoch - stop) / 3600
-            if 0 <= age <= MAX_AGE_HOURS:
-                verified_ages.append(age)
+            age_seconds = epoch - stop
+            if 0 <= age_seconds <= max_age_seconds:
+                verified_ages.append(age_seconds / 3600)
     if verified_ages:
         summary.update(
             {
