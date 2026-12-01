@@ -30,6 +30,9 @@ IDENTITY_KEYS=frozenset({
     "verified_public_page_urls","origin_url",
 })
 MAX_NODES=100000
+# Full Economic Memory input currently measures 120,936 nodes; retain a
+# single bounded scan with approximately twice that capacity for growth.
+ECONOMIC_MEMORY_MAX_NODES=250000
 MAX_DEPTH=22
 MAX_IDENTITIES=10000
 
@@ -60,7 +63,7 @@ def _domain_for_reference(value: str) -> str | None:
     return None
 
 
-def _partner_origins(payload: object)->tuple[str,...]:
+def _partner_origins(payload: object, *, max_nodes: int = MAX_NODES)->tuple[str,...]:
     """Bounded traversal of typed origin-bearing fields, never free text.
 
     Unknown input shape, recursion or malformed provenance causes a HOLD,
@@ -73,14 +76,14 @@ def _partner_origins(payload: object)->tuple[str,...]:
     while stack:
         value,depth,is_identity=stack.pop()
         nodes+=1
-        if nodes>MAX_NODES or depth>MAX_DEPTH:
+        if nodes>max_nodes or depth>MAX_DEPTH:
             raise PartnerSinkRightsError("BOUNDED_RIGHTS_PROVENANCE_SCAN_REQUIRED")
         if isinstance(value,Mapping):
             marker=(id(value),is_identity)
             if marker in seen:
                 continue  # bounded cycle/share; subtree already checked in this context
             seen.add(marker)
-            if len(value)>MAX_NODES:
+            if len(value)>max_nodes:
                 raise PartnerSinkRightsError("BOUNDED_RIGHTS_PROVENANCE_SCAN_REQUIRED")
             for key,part in value.items():
                 if not isinstance(key,str):
@@ -91,7 +94,7 @@ def _partner_origins(payload: object)->tuple[str,...]:
             if marker in seen:
                 continue  # bounded cycle/share; subtree already checked in this context
             seen.add(marker)
-            if len(value)>MAX_NODES:
+            if len(value)>max_nodes:
                 raise PartnerSinkRightsError("BOUNDED_RIGHTS_PROVENANCE_SCAN_REQUIRED")
             for part in value:
                 stack.append((part,depth+1,is_identity))
@@ -116,7 +119,10 @@ def assert_partner_rights_at_sink(
     """Raise BEFORE dataset serialization or memory candidate creation."""
     if purpose not in PURPOSES:
         raise PartnerSinkRightsError("SUPPORTED_PURPOSE_REQUIRED")
-    origins=_partner_origins(payload)
+    origins=_partner_origins(
+        payload, max_nodes=(ECONOMIC_MEMORY_MAX_NODES
+                            if purpose=="ECONOMIC_MEMORY_PARTNER_DATA" else MAX_NODES),
+    )
     if origins:
         # Restriction cannot be disabled by a caller's self-declared consent
         # boolean or unofficial partner contract. Future grant handling must

@@ -168,3 +168,41 @@ def test_untyped_nested_ref_is_rejected_not_ignored():
                        match="SOURCE_REFERENCE_MUST_BE_TYPED"):
         assert_partner_rights_at_sink(
             {"result_evidence_refs":[19]},purpose="ECONOMIC_MEMORY_PARTNER_DATA")
+
+
+# Large inputs are synthetic test fixtures; traversal order visits index 0 last.
+@pytest.mark.parametrize("reference,error", [
+    ("https://rvnu.com/late", "KNOWN_PARTNER_DATA_USE_RIGHTS_NOT_GRANTED"),
+    (19, "SOURCE_REFERENCE_MUST_BE_TYPED"),
+    ("x" * 1201, "BOUNDED_SOURCE_REFERENCE_REQUIRED"),
+])
+def test_economic_memory_scans_late_references_after_old_limit(reference, error):
+    payload = [{"source_ref": reference}] + [0] * 120936
+    with pytest.raises(PartnerSinkRightsError, match=error):
+        assert_partner_rights_at_sink(payload, purpose="ECONOMIC_MEMORY_PARTNER_DATA")
+
+
+def test_economic_memory_live_shape_and_bounded_growth():
+    payload = {"cortex_learning": {"packets": [
+        {"fields": list(range(56))} for _ in range(2111)
+    ]}, "department_work": [], "verified_feedback": [], "calibration_reviews": []}
+    assert_partner_rights_at_sink(payload, purpose="ECONOMIC_MEMORY_PARTNER_DATA")
+    assert_partner_rights_at_sink([0] * 249999, purpose="ECONOMIC_MEMORY_PARTNER_DATA")
+    with pytest.raises(PartnerSinkRightsError, match="BOUNDED_RIGHTS_PROVENANCE_SCAN_REQUIRED"):
+        assert_partner_rights_at_sink([0] * 250000, purpose="ECONOMIC_MEMORY_PARTNER_DATA")
+
+
+def test_economic_memory_retains_depth_and_identity_caps():
+    value = 0
+    for _ in range(23):
+        value = [value]
+    with pytest.raises(PartnerSinkRightsError, match="BOUNDED_RIGHTS_PROVENANCE_SCAN_REQUIRED"):
+        assert_partner_rights_at_sink(value, purpose="ECONOMIC_MEMORY_PARTNER_DATA")
+    with pytest.raises(PartnerSinkRightsError, match="BOUNDED_RIGHTS_PROVENANCE_SCAN_REQUIRED"):
+        assert_partner_rights_at_sink({"source_refs": ["own:1"] * 10001}, purpose="ECONOMIC_MEMORY_PARTNER_DATA")
+
+
+def test_training_budget_is_unchanged():
+    assert_partner_rights_at_sink([0] * 99999, purpose="MODEL_TRAINING_OR_BENCHMARK")
+    with pytest.raises(PartnerSinkRightsError, match="BOUNDED_RIGHTS_PROVENANCE_SCAN_REQUIRED"):
+        assert_partner_rights_at_sink([0] * 100000, purpose="MODEL_TRAINING_OR_BENCHMARK")
