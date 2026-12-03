@@ -31,6 +31,7 @@ from empire_os.revenue_crm_signed_auth import (
 )
 
 ACTIVATION_MODE = "APPROVED_READ_ONLY_PILOT"
+NATIVE_WRITE_MODE = "APPROVED_NATIVE_APPOINTMENT_WRITE_PILOT"
 CONFIG_SCHEMA = "empire.crm.pilot_runtime.v1"
 _ALLOWED_CONFIG_KEYS = {
     "schema_version", "founder_approval_ref", "key_id",
@@ -77,19 +78,21 @@ def _dsn_role(dsn: object, *, expected: str | None = None) -> str:
     return role
 
 
-def build_pilot_routers(config_path: Path) -> tuple[APIRouter, APIRouter]:
+def build_pilot_routers(config_path: Path, *, mode: str = ACTIVATION_MODE) -> tuple[APIRouter, APIRouter]:
     """Validate private configuration and construct opted-in routers.
 
     This function does not connect to the DB or mint accounts/tokens.
     Any invalid metadata raises rather than activating unsafe access.
     """
+    if mode not in (ACTIVATION_MODE, NATIVE_WRITE_MODE):
+        raise ValueError("unrecognised CRM activation mode; refusing to start")
     raw = _private_bytes(config_path, limit=65536)
     try:
         configuration = json.loads(raw)
     except Exception:
         raise ValueError("invalid private CRM configuration") from None
     if (not isinstance(configuration, dict)
-        or not (_ALLOWED_CONFIG_KEYS <= set(configuration) <= _ALLOWED_CONFIG_KEYS | {"native_appointment_writers"})
+        or not (_ALLOWED_CONFIG_KEYS <= set(configuration) <= _ALLOWED_CONFIG_KEYS | {"native_appointment_writers", "native_write_approval_ref"})
         or configuration.get("schema_version") != CONFIG_SCHEMA
         or not isinstance(configuration.get("founder_approval_ref"), str)
         or not _APPROVAL.fullmatch(configuration["founder_approval_ref"])):
@@ -115,6 +118,13 @@ def build_pilot_routers(config_path: Path) -> tuple[APIRouter, APIRouter]:
         seen_roles.add(role)
 
     writers = configuration.get("native_appointment_writers")
+    write_ref = configuration.get("native_write_approval_ref")
+    if mode == ACTIVATION_MODE:
+        if "native_appointment_writers" in configuration or "native_write_approval_ref" in configuration:
+            raise ValueError("native appointment writes require distinct authorization")
+    elif (not isinstance(write_ref, str) or not _APPROVAL.fullmatch(write_ref)
+          or write_ref == configuration["founder_approval_ref"] or writers is None):
+        raise ValueError("distinct native write approval and writer inventory required")
     if writers is not None:
         if not isinstance(writers, dict) or not 1 <= len(writers) <= 100:
             raise ValueError("bounded per-subject writer inventory required")
@@ -194,9 +204,9 @@ def create_crm_routers_for_hub() -> tuple[APIRouter, ...]:
     mode = os.environ.get("EMPIRE_CRM_PILOT_MODE", "")
     if not mode:
         return (create_revenue_crm_router(),)
-    if mode != ACTIVATION_MODE:
+    if mode not in (ACTIVATION_MODE, NATIVE_WRITE_MODE):
         raise ValueError("unrecognised CRM activation mode; refusing to start")
     file_path = os.environ.get("EMPIRE_CRM_PILOT_CONFIG_FILE", "")
     if not file_path:
         raise ValueError("CRM pilot configuration missing; refusing activation")
-    return build_pilot_routers(Path(file_path))
+    return build_pilot_routers(Path(file_path), mode=mode)

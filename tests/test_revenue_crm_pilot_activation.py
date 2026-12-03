@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from empire_os.revenue_crm_pilot_activation import (
-    ACTIVATION_MODE, CONFIG_SCHEMA, build_pilot_routers,
+    ACTIVATION_MODE, NATIVE_WRITE_MODE, CONFIG_SCHEMA, build_pilot_routers,
     create_crm_routers_for_hub,
 )
 
@@ -162,3 +162,42 @@ def test_unexpected_runtime_config_field_fails_closed(tmp_path):
     path.write_text(json.dumps(cfg))
     with pytest.raises(ValueError, match="approved complete"):
         build_pilot_routers(path)
+
+
+def test_read_only_rejects_writers(tmp_path):
+    path, _, cfg = private_config(tmp_path)
+    cfg.update(native_appointment_writers={A: {"fixture-subject": dsn("empire_crm_writer_0123456789ab")}}, native_write_approval_ref="fixture:native-write-approval")
+    path.write_text(json.dumps(cfg))
+    with pytest.raises(ValueError, match="distinct authorization"):
+        build_pilot_routers(path)
+
+
+@pytest.mark.parametrize("reference", [None, "", "founder:crm-pilot-v1"])
+def test_write_requires_distinct_reference(tmp_path, reference):
+    path, _, cfg = private_config(tmp_path)
+    cfg["native_appointment_writers"] = {A: {"fixture-subject": dsn("empire_crm_writer_0123456789ab")}}
+    if reference is not None:
+        cfg["native_write_approval_ref"] = reference
+    path.write_text(json.dumps(cfg))
+    with pytest.raises(ValueError, match="distinct native write approval"):
+        build_pilot_routers(path, mode=NATIVE_WRITE_MODE)
+
+
+def test_write_mode_mounts_native_route(tmp_path, monkeypatch):
+    path, _, cfg = private_config(tmp_path)
+    cfg.update(native_appointment_writers={A: {"fixture-subject": dsn("empire_crm_writer_0123456789ab")}}, native_write_approval_ref="fixture:native-write-approval")
+    path.write_text(json.dumps(cfg))
+    monkeypatch.setenv("EMPIRE_CRM_PILOT_MODE", NATIVE_WRITE_MODE)
+    monkeypatch.setenv("EMPIRE_CRM_PILOT_CONFIG_FILE", str(path))
+    api = FastAPI()
+    for router in create_crm_routers_for_hub():
+        api.include_router(router)
+    assert TestClient(api).post("/v1/revenue-crm/appointments/native", json={}).status_code == 422
+
+
+def test_write_requires_inventory(tmp_path):
+    path, _, cfg = private_config(tmp_path)
+    cfg["native_write_approval_ref"] = "fixture:native-write-approval"
+    path.write_text(json.dumps(cfg))
+    with pytest.raises(ValueError, match="writer inventory"):
+        build_pilot_routers(path, mode=NATIVE_WRITE_MODE)
