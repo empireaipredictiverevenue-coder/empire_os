@@ -82,7 +82,7 @@ from empire_os.demand_api import create_demand_router
 from empire_os.experiment_api import create_experiment_router
 from empire_os.predictive_api import create_predictive_router
 from empire_os.advertising_api import create_advertising_router
-from empire_os.revenue_crm_api import create_revenue_crm_router
+from empire_os.revenue_crm_pilot_activation import create_crm_routers_for_hub
 from empire_os.conversation_api import create_conversation_router
 from empire_os.voice_gateway_api import router as voice_gateway_router
 from empire_os.a2a_identity_api import create_a2a_identity_router
@@ -475,7 +475,8 @@ app.include_router(create_demand_router())
 app.include_router(create_experiment_router())
 app.include_router(create_predictive_router())
 app.include_router(create_advertising_router())
-app.include_router(create_revenue_crm_router())
+for _crm_router in create_crm_routers_for_hub():
+    app.include_router(_crm_router)
 app.include_router(create_conversation_router())
 app.include_router(voice_gateway_router)
 app.include_router(create_a2a_identity_router())

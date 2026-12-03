@@ -11,6 +11,29 @@ class RevenueCrmTransportError(RuntimeError):
 
 ROLE = "empire_revenue_crm_reader"
 
+# Executed before SET LOCAL ROLE. Runtime must prove its session_user is
+# dedicated to the CRM reader contract rather than reusing empiredb_app.
+# Catalog-only; no tenant, customer row, role name, or credentials returned.
+CRM_LOGIN_AUTHORITY_SQL = (
+    "SELECT "
+    "pg_catalog.pg_has_role(session_user, "
+    "'empire_revenue_crm_reader'::pg_catalog.regrole,'MEMBER'), "
+    "EXISTS ("
+    " SELECT 1 FROM pg_catalog.pg_roles r "
+    " WHERE r.rolname <> 'empire_revenue_crm_reader' "
+    " AND r.rolname <> session_user "
+    " AND pg_catalog.pg_has_role(session_user,r.oid,'MEMBER')"
+    "), "
+    "EXISTS ("
+    " SELECT 1 FROM pg_catalog.pg_roles r WHERE r.rolname=session_user "
+    " AND (NOT r.rolcanlogin OR r.rolinherit OR "
+    " r.rolsuper OR r.rolcreatedb OR r.rolcreaterole "
+    " OR r.rolbypassrls OR r.rolreplication)"
+    "), "
+    "pg_catalog.pg_has_role(session_user, "
+    "'empire_revenue_crm_reader'::pg_catalog.regrole,'USAGE')"
+)
+
 PROSPECT_COLUMNS = (
     "tenant_id,prospect_id,business_name,niche,metro,prospect_status,"
     "conversation_id,conversation_channel,conversation_state,"
@@ -101,7 +124,6 @@ class PostgresRevenueCrmRepository:
             with self._connect(self.dsn) as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("SET TRANSACTION READ ONLY")
-                    cursor.execute("SET LOCAL ROLE " + ROLE)
                     # Prospect view is an expensive read-only scan/sort on live EmpireDB.
                     # Keep buyers at 4s; allow prospects one bounded 8s budget.
                     cursor.execute(
@@ -109,6 +131,20 @@ class PostgresRevenueCrmRepository:
                         if sql in (PROSPECT_LIST_SQL, PROSPECT_ONE_SQL)
                         else "SET LOCAL statement_timeout = '4000ms'"
                     )
+                    cursor.execute(CRM_LOGIN_AUTHORITY_SQL)
+                    login_authority = cursor.fetchone()
+                    if (
+                        not isinstance(login_authority, (tuple, list))
+                        or len(login_authority) != 4
+                        or login_authority[0] is not True
+                        or login_authority[1] is not False
+                        or login_authority[2] is not False
+                        or login_authority[3] is not False
+                    ):
+                        raise RevenueCrmTransportError(
+                            "dedicated CRM login membership or privilege invalid"
+                        )
+                    cursor.execute("SET LOCAL ROLE " + ROLE)
                     # Trusted tenant foundation resolves session_user, never
                     # a caller-supplied GUC or email/domain relationship.
                     cursor.execute("SELECT public.empire_current_tenant_id()")

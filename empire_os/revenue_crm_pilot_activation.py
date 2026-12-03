@@ -27,7 +27,7 @@ from empire_os.revenue_crm_first_party_login import (
     create_crm_login_router,
 )
 from empire_os.revenue_crm_signed_auth import (
-    EmpireDbCrmMembershipReader, build_signed_crm_tenant_authenticator,
+    EmpireDbCrmMembershipReader, SignedCrmTenantVerifier, build_signed_crm_tenant_authenticator,
 )
 
 ACTIVATION_MODE = "APPROVED_READ_ONLY_PILOT"
@@ -37,6 +37,7 @@ _ALLOWED_CONFIG_KEYS = {
     "signing_private_key_file", "auth_dsn", "membership_dsn",
     "tenant_dsns",
 }
+_WRITER_LOGIN = re.compile(r"^empire_crm_writer_[0-9a-f]{12,32}$")
 _READER_LOGIN = re.compile(r"^empire_crm_tenant_[0-9a-f]{12,32}$")
 _KEY_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _APPROVAL = re.compile(r"^[A-Za-z0-9:@._/-]{12,160}$")
@@ -88,7 +89,7 @@ def build_pilot_routers(config_path: Path) -> tuple[APIRouter, APIRouter]:
     except Exception:
         raise ValueError("invalid private CRM configuration") from None
     if (not isinstance(configuration, dict)
-        or set(configuration) != _ALLOWED_CONFIG_KEYS
+        or not (_ALLOWED_CONFIG_KEYS <= set(configuration) <= _ALLOWED_CONFIG_KEYS | {"native_appointment_writers"})
         or configuration.get("schema_version") != CONFIG_SCHEMA
         or not isinstance(configuration.get("founder_approval_ref"), str)
         or not _APPROVAL.fullmatch(configuration["founder_approval_ref"])):
@@ -112,6 +113,21 @@ def build_pilot_routers(config_path: Path) -> tuple[APIRouter, APIRouter]:
         if not _READER_LOGIN.fullmatch(role) or role in seen_roles:
             raise ValueError("unique dedicated CRM tenant reader login required")
         seen_roles.add(role)
+
+    writers = configuration.get("native_appointment_writers")
+    if writers is not None:
+        if not isinstance(writers, dict) or not 1 <= len(writers) <= 100:
+            raise ValueError("bounded per-subject writer inventory required")
+        for tenant, subjects in writers.items():
+            if tenant not in readers or not isinstance(subjects, dict) or not subjects:
+                raise ValueError("approved tenant writer inventory required")
+            for subject, dsn in subjects.items():
+                if not isinstance(subject, str) or not subject or len(subject) > 255:
+                    raise ValueError("verified writer subject required")
+                role = _dsn_role(dsn)
+                if not _WRITER_LOGIN.fullmatch(role) or role in seen_roles:
+                    raise ValueError("unique dedicated CRM writer login required")
+                seen_roles.add(role)
 
     signing_key_path = configuration["signing_private_key_file"]
     if not isinstance(signing_key_path, str):
@@ -141,8 +157,34 @@ def build_pilot_routers(config_path: Path) -> tuple[APIRouter, APIRouter]:
         signing_key=private_key,
         key_id=key_id,
     )
+    native_resolver = None
+    if writers is not None:
+        from empire_os.native_appointment_integration import NativeAppointmentGrant
+        import psycopg
+        principal_verifier = SignedCrmTenantVerifier(
+            {key_id: private_key.public_key()}, load_membership=verified_membership)
+
+        def native_resolver(request, command):
+            headers = request.headers.getlist("authorization")
+            if len(headers) != 1 or not headers[0].startswith("Bearer "):
+                raise ValueError("verified bearer required")
+            token = headers[0][7:]
+            if not token or token != token.strip() or " " in token:
+                raise ValueError("verified bearer required")
+            principal = principal_verifier.authenticate_principal(token)
+            if principal.membership.role not in ("owner", "admin", "operator"):
+                raise ValueError("writer membership required")
+            dsn = writers.get(principal.tenant_id, {}).get(principal.subject)
+            if not dsn:
+                raise ValueError("subject writer unavailable")
+            return NativeAppointmentGrant(
+                principal.tenant_id, str(command.appointment_id), str(command.prospect_id),
+                command.host, command.event_type, None,
+                lambda: psycopg.connect(dsn), principal.subject)
+
     read_router = create_revenue_crm_router(
         resolve_authenticated_read=resolver,
+        resolve_native_appointment_authority=native_resolver,
     )
     return read_router, login_router
 

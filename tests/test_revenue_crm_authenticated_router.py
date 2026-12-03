@@ -6,7 +6,9 @@ from fastapi.testclient import TestClient
 from empire_os.revenue_crm_api import (
     AuthenticatedRevenueCrmRead, create_revenue_crm_router,
 )
-from empire_os.revenue_crm_transport import PostgresRevenueCrmRepository
+from empire_os.revenue_crm_transport import (
+    CRM_LOGIN_AUTHORITY_SQL, PostgresRevenueCrmRepository,
+)
 
 A = "00000000-0000-0000-0000-000000000101"
 B = "00000000-0000-0000-0000-000000000102"
@@ -19,7 +21,8 @@ class Column:
 
 
 class Cursor:
-    def __init__(self, bound_tenant, *, returned_tenant=None):
+    def __init__(self, bound_tenant, *, returned_tenant=None, login_authority=(True, False, False, False)):
+        self.login_authority = login_authority
         self.bound_tenant = bound_tenant
         self.returned_tenant = returned_tenant or bound_tenant
         self.calls = []
@@ -35,6 +38,8 @@ class Cursor:
         self.calls.append((sql, params))
 
     def fetchone(self):
+        if self.calls and self.calls[-1][0] == CRM_LOGIN_AUTHORITY_SQL:
+            return self.login_authority
         return (self.bound_tenant,)
 
     def fetchall(self):
@@ -237,3 +242,14 @@ def test_authenticated_resolver_does_not_promote_failed_database_tenant_binding(
     assert result.status_code == 503
     assert not any("FROM public.revenue_crm_prospects" in sql
                    for sql, _ in cursor.calls)
+
+
+@pytest.mark.parametrize("authority", [(False,False,False,False), (True,True,False,False), (True,False,True,False), (True,False,False,True)])
+def test_invalid_reader_login_authority_denied_before_role_switch(authority):
+    reader, cursor = repo()
+    cursor.login_authority = authority
+    response = client_with_server_resolver(reader, authenticated_tenant=A).get("/v1/revenue-crm/prospects")
+    assert response.status_code == 503
+    assert any(sql == CRM_LOGIN_AUTHORITY_SQL for sql, _ in cursor.calls)
+    assert not any(sql.startswith("SET LOCAL ROLE ") for sql, _ in cursor.calls)
+    assert not any(sql == "SELECT public.empire_current_tenant_id()" for sql, _ in cursor.calls)

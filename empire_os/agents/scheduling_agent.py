@@ -23,6 +23,16 @@ TICK_INTERVAL = 300  # 5 min
 class SchedulingAgent(SyntheticAgent):
     """Scheduling layer — proposes slots for claimed leads."""
 
+    def submit_native_appointment(self, submit_authorized, command):
+        """Explicit owner handoff; proposals never become booking authority.
+
+        The caller supplies an authenticated, tenant-bound submission boundary.
+        This method is not invoked by observe/reason/act or the agent loop.
+        """
+        if not callable(submit_authorized):
+            raise ValueError("owner appointment authority required")
+        return submit_authorized(command)
+
     def observe(self) -> dict:
         state = {"claimed_leads": [], "scheduled": 0}
 

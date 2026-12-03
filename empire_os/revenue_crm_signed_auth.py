@@ -14,6 +14,7 @@ import binascii
 import json
 import re
 import time
+from dataclasses import dataclass
 from collections.abc import Callable, Mapping
 from typing import Any
 from uuid import UUID
@@ -80,6 +81,13 @@ def _object(segment: str, maximum: int) -> dict[str, Any]:
     return value
 
 
+@dataclass(frozen=True)
+class VerifiedCrmPrincipal:
+    subject: str
+    tenant_id: str
+    membership: TenantMembership
+
+
 class SignedCrmTenantVerifier:
     """Pinned-key JWT EdDSA verifier: never accepts caller-supplied keys."""
 
@@ -109,6 +117,10 @@ class SignedCrmTenantVerifier:
         self._now = now or (lambda: int(time.time()))
 
     def authenticate(self, token: str) -> str:
+        """Preserve the existing tenant-only reader interface."""
+        return self.authenticate_principal(token).tenant_id
+
+    def authenticate_principal(self, token: str) -> VerifiedCrmPrincipal:
         if not isinstance(token, str) or len(token) > MAX_TOKEN_BYTES:
             raise ValueError("invalid CRM bearer")
         parts = token.split(".")
@@ -182,7 +194,7 @@ class SignedCrmTenantVerifier:
             permitted = False
         if not permitted:
             raise ValueError("active canonical CRM membership required")
-        return tenant
+        return VerifiedCrmPrincipal(claims["sub"], tenant, membership)
 
 
 class EmpireDbCrmMembershipReader:

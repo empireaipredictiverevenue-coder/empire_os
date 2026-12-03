@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from empire_os.revenue_crm_api import (
     build_authenticated_revenue_crm_resolver, create_revenue_crm_router,
 )
+from empire_os.revenue_crm_transport import CRM_LOGIN_AUTHORITY_SQL
 from empire_os.saas_scale import TenantMembership
 from empire_os.revenue_crm_signed_auth import (
     SignedCrmTenantVerifier, build_signed_crm_tenant_authenticator,
@@ -131,7 +132,10 @@ class Cursor:
     def __enter__(self): return self
     def __exit__(self, *_): return False
     def execute(self, sql, params=None): self.calls.append(sql)
-    def fetchone(self): return (UUID(A),)
+    def fetchone(self):
+        if self.calls and self.calls[-1] == CRM_LOGIN_AUTHORITY_SQL:
+            return (True, False, False, False)
+        return (UUID(A),)
     def fetchall(self): return [(UUID(A),)]
 
 class Connection:
@@ -194,7 +198,13 @@ def test_signed_identity_unprovisioned_tenant_fails_closed(signed):
 def test_default_unconfigured_hub_does_not_load_issuer():
     from pathlib import Path
     source = Path("empire_os/hub.py").read_text()
-    assert "app.include_router(create_revenue_crm_router())" in source
+    assert "create_crm_routers_for_hub()" in source
+    from empire_os.revenue_crm_pilot_activation import create_crm_routers_for_hub
+    import os
+    assert not os.environ.get("EMPIRE_CRM_PILOT_MODE")
+    routers = create_crm_routers_for_hub()
+    assert len(routers) == 1
+    assert not any(route.path.endswith("/auth/login") for route in routers[0].routes)
 
 
 def test_signed_token_cannot_authenticate_without_membership_provider(signed):
@@ -282,3 +292,22 @@ def test_no_membership_lookup_on_invalid_signature(signed):
     with pytest.raises(ValueError):
         verifier.authenticate(token(Ed25519PrivateKey.generate()))
     assert calls == []
+
+
+def test_verified_principal_carries_fresh_membership(signed):
+    private, keys = signed
+    roles = ["operator", "viewer", "disabled"]
+
+    def membership(subject, tenant):
+        role = roles.pop(0)
+        return TenantMembership(tenant, subject, "viewer" if role == "disabled" else role,
+                                "disabled" if role == "disabled" else "active")
+
+    verifier = SignedCrmTenantVerifier(keys, load_membership=membership, now=lambda: NOW)
+    bearer = token(private)
+    principal = verifier.authenticate_principal(bearer)
+    assert (principal.subject, principal.tenant_id, principal.membership.role) == (
+        "founder:verified", A, "operator")
+    assert verifier.authenticate_principal(bearer).membership.role == "viewer"
+    with pytest.raises(ValueError):
+        verifier.authenticate_principal(bearer)

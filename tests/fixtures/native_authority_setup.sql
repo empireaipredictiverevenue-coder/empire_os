@@ -1,0 +1,21 @@
+-- Disposable cluster only. Minimal dependencies required by unmodified 018.
+CREATE ROLE empiredb_migrator; CREATE ROLE empire_revenue_crm_reader;
+CREATE ROLE empiredb_app; CREATE ROLE empiredb_readonly; CREATE ROLE empiredb_tenant_reader;
+CREATE ROLE native_writer_a LOGIN; CREATE ROLE native_writer_other LOGIN; CREATE ROLE native_writer_b LOGIN;
+CREATE ROLE native_fixture_issuer LOGIN;
+GRANT empiredb_migrator TO CURRENT_USER;
+GRANT CREATE ON SCHEMA public TO empiredb_migrator;
+CREATE TABLE public.buyers(id uuid PRIMARY KEY, org_id uuid);
+CREATE TABLE public.buyer_subscriptions(buyer_id uuid);
+CREATE TABLE public.fulfilment_orders(buyer_id uuid);
+CREATE TABLE public.commercial_events(buyer_id uuid);
+CREATE TABLE public.commercial_evidence_registry(buyer_id uuid);
+ALTER TABLE public.buyers OWNER TO empiredb_migrator;
+ALTER TABLE public.buyer_subscriptions OWNER TO empiredb_migrator;
+ALTER TABLE public.fulfilment_orders OWNER TO empiredb_migrator;
+ALTER TABLE public.commercial_events OWNER TO empiredb_migrator;
+ALTER TABLE public.commercial_evidence_registry OWNER TO empiredb_migrator;
+CREATE TABLE public.prospects(id uuid PRIMARY KEY);
+CREATE TABLE public.business_entities(id uuid PRIMARY KEY);
+CREATE TABLE public.prospect_entity_links(prospect_id uuid UNIQUE NOT NULL REFERENCES public.prospects(id), entity_id uuid NOT NULL REFERENCES public.business_entities(id), active boolean NOT NULL DEFAULT true);
+CREATE TABLE public.tenant_business_entity_bindings(tenant_id uuid NOT NULL, entity_id uuid NOT NULL REFERENCES public.business_entities(id), active boolean NOT NULL DEFAULT true, valid_from timestamptz NOT NULL DEFAULT now(), valid_until timestamptz, PRIMARY KEY(tenant_id,entity_id));

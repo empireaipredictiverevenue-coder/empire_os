@@ -3,6 +3,7 @@ import pytest
 
 from empire_os.revenue_crm_transport import (
     BUYER_LIST_SQL, PROSPECT_LIST_SQL, PROSPECT_ONE_SQL, ROLE,
+    CRM_LOGIN_AUTHORITY_SQL,
     PostgresRevenueCrmRepository, RevenueCrmTransportError,
 )
 
@@ -18,7 +19,11 @@ class Description:
 
 
 class FakeCursor:
-    def __init__(self, rows, columns, *, bound_tenant=TENANT, failure=False):
+    def __init__(
+        self, rows, columns, *, bound_tenant=TENANT, failure=False,
+        login_authority=(True, False, False, False),
+    ):
+        self.login_authority = login_authority
         self.rows = rows
         self.description = [Description(name) for name in columns]
         self.bound_tenant = bound_tenant
@@ -34,6 +39,8 @@ class FakeCursor:
             raise RuntimeError("postgresql://private:password@host")
 
     def fetchone(self):
+        if self.calls and self.calls[-1][0] == CRM_LOGIN_AUTHORITY_SQL:
+            return self.login_authority  # simulated dedicated CRM-only LOGIN
         return (self.bound_tenant,)
 
     def fetchall(self):
@@ -47,8 +54,14 @@ class FakeConnection:
     def cursor(self): return self._cursor
 
 
-def repository(rows, columns, *, bound_tenant=TENANT, scope=TENANT, failure=False):
-    cursor = FakeCursor(rows, columns, bound_tenant=bound_tenant, failure=failure)
+def repository(
+    rows, columns, *, bound_tenant=TENANT, scope=TENANT,
+    failure=False, login_authority=(True, False, False, False),
+):
+    cursor = FakeCursor(
+        rows, columns, bound_tenant=bound_tenant, failure=failure,
+        login_authority=login_authority,
+    )
     repo = PostgresRevenueCrmRepository(
         "postgresql://test-only", tenant_id=scope,
         connect_factory=lambda dsn: FakeConnection(cursor),
@@ -65,8 +78,9 @@ def test_prospect_list_requires_trusted_tenant_and_static_filtered_view():
     assert records[0]["tenant_id"] == TENANT
     assert cursor.calls == [
         ("SET TRANSACTION READ ONLY", None),
-        ("SET LOCAL ROLE " + ROLE, None),
         ("SET LOCAL statement_timeout = '8000ms'", None),
+        (CRM_LOGIN_AUTHORITY_SQL, None),
+        ("SET LOCAL ROLE " + ROLE, None),
         ("SELECT public.empire_current_tenant_id()", None),
         (PROSPECT_LIST_SQL, (TENANT, 10)),
     ]
@@ -182,3 +196,49 @@ def test_empty_valid_tenant_scope_may_return_no_rows_without_leaking():
     repo, cursor = repository([], ["tenant_id", "prospect_id"])
     assert repo.prospects(limit=10) == []
     assert cursor.calls[-1] == (PROSPECT_LIST_SQL, (TENANT, 10))
+
+
+
+@pytest.mark.parametrize("authority", [
+    (False, False, False, False),   # CRM reader role missing
+    (True, True, False, False),    # has unrelated role membership
+    (True, False, True, False),    # elevated LOGIN / unsafe INHERIT
+    (True, False, False, True),    # CRM reader privilege inherited automatically
+    (True, True, True, True),
+    (None, False, False, False),
+    (True, None, False, False),
+    (True, False, None, False),
+    (True, False, False, None),
+    (1, 0, 0, 0),             # reject truthy untyped mock values
+    None,
+    (),
+    (True, False),
+    (True, False, False),
+])
+def test_shared_or_unverified_crm_login_is_blocked_before_set_role(authority):
+    repo, cursor = repository(
+        [(TENANT, PROSPECT)], ["tenant_id", "prospect_id"],
+        login_authority=authority,
+    )
+    with pytest.raises(RevenueCrmTransportError, match="scope unverified"):
+        repo.prospects(limit=5)
+    calls = [statement for statement, _ in cursor.calls]
+    assert calls == [
+        "SET TRANSACTION READ ONLY",
+        "SET LOCAL statement_timeout = '8000ms'",
+        CRM_LOGIN_AUTHORITY_SQL,
+    ]
+    assert PROSPECT_LIST_SQL not in calls
+    assert "SET LOCAL ROLE " + ROLE not in calls
+
+
+def test_login_preflight_reads_only_system_role_metadata():
+    assert "pg_catalog.pg_has_role" in CRM_LOGIN_AUTHORITY_SQL
+    assert "empire_revenue_crm_reader" in CRM_LOGIN_AUTHORITY_SQL
+    assert "rolinherit" in CRM_LOGIN_AUTHORITY_SQL
+    assert "r.rolname <> 'empire_revenue_crm_reader'" in CRM_LOGIN_AUTHORITY_SQL
+    assert "'USAGE'" in CRM_LOGIN_AUTHORITY_SQL
+    assert "pg_catalog.pg_roles" in CRM_LOGIN_AUTHORITY_SQL
+    assert "FROM public." not in CRM_LOGIN_AUTHORITY_SQL
+    assert "SELECT *" not in CRM_LOGIN_AUTHORITY_SQL
+    assert "current_setting(" not in CRM_LOGIN_AUTHORITY_SQL

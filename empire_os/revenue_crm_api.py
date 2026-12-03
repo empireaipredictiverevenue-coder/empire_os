@@ -11,6 +11,8 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field, ConfigDict
 
+from empire_os.native_appointment_integration import NativeAppointmentGrant, execute_grant
+
 from empire_os.revenue_crm_transport import (
     PostgresRevenueCrmRepository, RevenueCrmTransportError,
 )
@@ -344,6 +346,18 @@ class JourneyDesignDraftRequest(BaseModel):
     expected_prior_revision: int | None = Field(default=None, ge=1, le=999999)
 
 
+class NativeAppointmentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: str
+    key: str = Field(min_length=1, max_length=255)
+    appointment_id: UUID
+    prospect_id: UUID
+    host: str = Field(min_length=1, max_length=255)
+    event_type: str = Field(min_length=1, max_length=255)
+    start: datetime | None = None
+    end: datetime | None = None
+
+
 def create_revenue_crm_router(
     repository: RevenueCrmRepository | None = None,
     *,
@@ -352,6 +366,7 @@ def create_revenue_crm_router(
     resolve_authenticated_read: Callable[[Request], AuthenticatedRevenueCrmRead | None] | None = None,
     resolve_authenticated_design_writer: Callable[[Request], PostgresCrmJourneyDesignStore | None] | None = None,
     resolve_authenticated_channel_evidence: Callable[[Request, str, str], TrustedChannelEvidence | None] | None = None,
+    resolve_native_appointment_authority: Callable | None = None,
 ) -> APIRouter:
     # A single global Postgres repository is not a multi-tenant HTTP auth
     # boundary. Keep test-only in-memory repositories compatible.
@@ -365,6 +380,8 @@ def create_revenue_crm_router(
     if (resolve_authenticated_channel_evidence is not None
             and (resolve_authenticated_read is None or repository is not None)):
         raise ValueError("channel evidence requires authenticated CRM tenant resolver")
+    if resolve_native_appointment_authority is not None and (resolve_authenticated_read is None or repository is not None):
+        raise ValueError("native appointments require authenticated CRM tenant resolver")
     router = APIRouter(prefix="/v1/revenue-crm")
 
     @router.get("/health")
@@ -692,6 +709,34 @@ def create_revenue_crm_router(
             "offer_mutation": False,
             "customer_success": route.as_dict(),
         }
+
+    if resolve_native_appointment_authority is not None:
+        @router.post("/appointments/native")
+        def native_appointment(request: Request, command: NativeAppointmentRequest):
+            repo = require_repository(request)
+            if command.action not in ("book", "reschedule", "cancel"):
+                raise HTTPException(status_code=422, detail="invalid_appointment_action")
+            if command.action == "cancel":
+                if command.start is not None or command.end is not None:
+                    raise HTTPException(status_code=422, detail="invalid_appointment_interval")
+            elif (command.start is None or command.end is None or
+                  command.start.utcoffset() is None or command.end.utcoffset() is None or
+                  command.end <= command.start):
+                raise HTTPException(status_code=422, detail="invalid_appointment_interval")
+            try:
+                grant = resolve_native_appointment_authority(request, command)
+                if (not isinstance(grant, NativeAppointmentGrant) or
+                    grant.tenant_id != repo.tenant_id or
+                    grant.appointment_id != str(command.appointment_id) or
+                    grant.prospect_id != str(command.prospect_id) or
+                    grant.host != command.host or grant.event_type != command.event_type or
+                    not callable(grant.connect) or
+                    not grant.verified_subject):
+                    raise ValueError("authority unavailable")
+                result = execute_grant(grant, command.action, command.key, command.start, command.end)
+            except Exception:
+                raise HTTPException(status_code=503, detail="appointment_authority_unavailable") from None
+            return {"status": result, "appointment_id": grant.appointment_id}
 
     @router.get("/journeys/designer", response_class=HTMLResponse)
     def journey_designer(request: Request):
