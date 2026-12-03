@@ -37,6 +37,7 @@ _HEX128 = re.compile(r"^[a-f0-9]{128}$")
 _NONCE = re.compile(r"^[a-f0-9]{32}$")
 _POLICY = re.compile(r"^[a-z][a-z0-9._-]{3,47}$")
 _PAGE = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
+_KEY_ID = re.compile(r"^[a-z][a-z0-9._-]{7,63}$")
 
 # Exact SQL from the ORIGINAL 054 ledger, never data concatenation.
 SESSION_SQL = """INSERT INTO public.empire_analytics_sessions
@@ -56,12 +57,12 @@ EVENT_SQL = """INSERT INTO public.empire_analytics_event_receipts
 SOURCE_FIELDS = frozenset({
     "schema", "tenant_id", "property_key", "session_digest",
     "policy_revision", "channel", "evidence_kind", "issued_at",
-    "signature",
+    "key_id", "signature",
 })
 CONSENT_FIELDS = frozenset({
     "schema", "tenant_id", "property_key", "session_digest",
     "policy_revision", "purpose", "decision", "revision",
-    "evidence_digest", "issued_at", "signature",
+    "evidence_digest", "issued_at", "key_id", "signature",
 })
 
 
@@ -109,7 +110,8 @@ def _now(value: Any) -> datetime:
 
 def _verify(
     record: Any, *, fields: frozenset[str], purpose: bytes,
-    public_key: Ed25519PublicKey, now: datetime, max_age: int,
+    public_key: Ed25519PublicKey, expected_key_id: str,
+    now: datetime, max_age: int,
 ) -> dict[str, Any]:
     if not isinstance(record, Mapping) or set(record) != fields:
         raise AdmissionHeld("EXACT_SIGNED_RECEIPT_REQUIRED")
@@ -117,6 +119,10 @@ def _verify(
             or record.get("property_key") != PROPERTY
             or type(record.get("signature")) is not str):
         raise AdmissionHeld("WRONG_RECEIPT_SCHEMA_OR_PROPERTY")
+    if (type(record.get("key_id")) is not str
+            or not _KEY_ID.fullmatch(record["key_id"])
+            or record["key_id"] != expected_key_id):
+        raise AdmissionHeld("ORIGINAL_OWNER_SIGNING_KEY_VERSION_MISMATCH")
     sig = record["signature"]
     if not _HEX128.fullmatch(sig):
         raise AdmissionHeld("SIGNATURE_INVALID")
@@ -150,9 +156,11 @@ class TrustedCollectionAdmission:
 
     def __init__(
         self, *, tenant_id: str, acquisition_verify_public_key: bytes,
-        consent_verify_public_key: bytes, event_digest_key: bytes,
+        consent_verify_public_key: bytes, acquisition_signing_key_id: str,
+        consent_signing_key_id: str, event_digest_key: bytes,
         session_digest_key: bytes, approved_page_keys: frozenset[str],
         policy_revision: str, verified_owner_config: bool = False,
+        allow_native_branded_link_redirect: bool = False,
     ) -> None:
         if verified_owner_config is not True:
             raise AdmissionHeld("ORIGINAL_OWNER_CONFIG_AUTHORITY_UNVERIFIED")
@@ -162,6 +170,14 @@ class TrustedCollectionAdmission:
         if (type(source_bytes) is not bytes or len(source_bytes) != 32
                 or type(consent_bytes) is not bytes or len(consent_bytes) != 32):
             raise AdmissionHeld("ORIGINAL_OWNER_PUBLIC_KEYS_UNVERIFIED")
+        if (type(acquisition_signing_key_id) is not str
+                or not _KEY_ID.fullmatch(acquisition_signing_key_id)
+                or type(consent_signing_key_id) is not str
+                or not _KEY_ID.fullmatch(consent_signing_key_id)
+                or acquisition_signing_key_id == consent_signing_key_id):
+            raise AdmissionHeld("ORIGINAL_OWNER_SIGNING_KEY_IDS_INVALID")
+        self._source_key_id = acquisition_signing_key_id
+        self._consent_key_id = consent_signing_key_id
         self._source_key = Ed25519PublicKey.from_public_bytes(source_bytes)
         self._consent_key = Ed25519PublicKey.from_public_bytes(consent_bytes)
         self._event_key = _key(event_digest_key, "EVENT")
@@ -174,6 +190,11 @@ class TrustedCollectionAdmission:
                 or any(type(page) is not str or not _PAGE.fullmatch(page)
                        for page in approved_page_keys)):
             raise AdmissionHeld("ORIGINAL_OWNER_PAGE_REGISTRY_UNVERIFIED")
+        if type(allow_native_branded_link_redirect) is not bool:
+            raise AdmissionHeld("NATIVE_EVENT_OPT_IN_INVALID")
+        if allow_native_branded_link_redirect and "branded_link_redirect" not in approved_page_keys:
+            raise AdmissionHeld("NATIVE_EVENT_PAGE_NOT_APPROVED")
+        self._allow_native = allow_native_branded_link_redirect
         self._pages = approved_page_keys
         if type(policy_revision) is not str or not _POLICY.fullmatch(policy_revision):
             raise AdmissionHeld("POLICY_REVISION_INVALID")
@@ -197,7 +218,7 @@ class TrustedCollectionAdmission:
                         session_token: bytes, now: datetime) -> tuple[Any, ...]:
         data = _verify(
             receipt, fields=SOURCE_FIELDS, purpose=b"empire-source-054",
-            public_key=self._source_key, now=_now(now),
+            public_key=self._source_key, expected_key_id=self._source_key_id, now=_now(now),
             max_age=MAX_SOURCE_AGE_SECONDS,
         )
         self._scope(data)
@@ -218,7 +239,7 @@ class TrustedCollectionAdmission:
                         now: datetime) -> tuple[Any, ...]:
         data = _verify(
             receipt, fields=CONSENT_FIELDS, purpose=b"empire-cmp-054",
-            public_key=self._consent_key, now=_now(now),
+            public_key=self._consent_key, expected_key_id=self._consent_key_id, now=_now(now),
             max_age=MAX_CONSENT_AGE_SECONDS,
         )
         self._scope(data)
@@ -243,7 +264,9 @@ class TrustedCollectionAdmission:
         session = _digest(session_digest, "SESSION_DIGEST")
         if type(event_nonce) is not str or not _NONCE.fullmatch(event_nonce):
             raise AdmissionHeld("EVENT_NONCE_INVALID")
-        if type(event_kind) is not str or event_kind not in ALLOWED_EVENTS:
+        if (type(event_kind) is not str or (event_kind not in ALLOWED_EVENTS
+                and not (self._allow_native and event_kind == "branded_link_redirect"
+                         and page_key == "branded_link_redirect"))):
             raise AdmissionHeld("UNAPPROVED_EVENT_KIND")
         if (type(page_key) is not str or not _PAGE.fullmatch(page_key)
                 or page_key not in self._pages):

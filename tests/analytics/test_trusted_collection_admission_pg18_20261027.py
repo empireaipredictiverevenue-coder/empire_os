@@ -27,6 +27,8 @@ from tests.analytics.test_analytics_ledger_pg18_20261019 import (
 )
 
 POLICY = "analytics-test-policy-v1"
+SOURCE_KEY_ID = "source-test-v1"
+CMP_KEY_ID = "consent-test-v1"
 SOURCE_SIGNER = Ed25519PrivateKey.from_private_bytes(b"s" * 32)
 CMP_SIGNER = Ed25519PrivateKey.from_private_bytes(b"c" * 32)
 SOURCE_KEY = SOURCE_SIGNER.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
@@ -40,10 +42,11 @@ NOW = datetime.now(timezone.utc)
 
 def gate(*, tenant=TENANT_A, approved=True, source_key=SOURCE_KEY,
          cmp_key=CMP_KEY, event_key=EVENT_KEY, session_key=SESSION_KEY,
-         pages=PAGES) -> TrustedCollectionAdmission:
+         pages=PAGES, source_key_id=SOURCE_KEY_ID, cmp_key_id=CMP_KEY_ID) -> TrustedCollectionAdmission:
     return TrustedCollectionAdmission(
         tenant_id=tenant, acquisition_verify_public_key=source_key,
-        consent_verify_public_key=cmp_key, event_digest_key=event_key,
+        consent_verify_public_key=cmp_key, acquisition_signing_key_id=source_key_id,
+        consent_signing_key_id=cmp_key_id, event_digest_key=event_key,
         session_digest_key=session_key, approved_page_keys=pages,
         policy_revision=POLICY, verified_owner_config=approved,
     )
@@ -63,24 +66,24 @@ def _sign(fields: dict, *, key: Ed25519PrivateKey, purpose: bytes) -> dict:
 
 def source(*, tenant=TENANT_A, session=None, channel="organic_search",
            evidence="server_verified_referral", when=None,
-           source_key=SOURCE_SIGNER):
+           source_key=SOURCE_SIGNER, key_id=SOURCE_KEY_ID):
     return _sign({
         "tenant_id": tenant, "property_key": PROPERTY,
         "session_digest": session or gate(tenant=tenant).derive_session_digest(SESSION_TOKEN),
         "policy_revision": POLICY, "channel": channel,
-        "evidence_kind": evidence,
+        "evidence_kind": evidence, "key_id": key_id,
         "issued_at": int((when or NOW).timestamp()),
     }, key=source_key, purpose=b"empire-source-054")
 
 
 def consent(*, session, tenant=TENANT_A, decision="granted",
-            revision=1, when=None, cmp_key=CMP_SIGNER):
+            revision=1, when=None, cmp_key=CMP_SIGNER, key_id=CMP_KEY_ID):
     return _sign({
         "tenant_id": tenant, "property_key": PROPERTY,
         "session_digest": session,
         "policy_revision": POLICY, "purpose": PURPOSE,
         "decision": decision, "revision": revision,
-        "evidence_digest": uuid4().hex * 2,
+        "evidence_digest": uuid4().hex * 2, "key_id": key_id,
         "issued_at": int((when or NOW).timestamp()),
     }, key=cmp_key, purpose=b"empire-cmp-054")
 
@@ -99,6 +102,39 @@ def test_candidate_has_no_db_keys_or_automatic_collector():
             gate(source_key=bad)
     with pytest.raises(AdmissionHeld, match="SEPARATE_OWNER_KEY"):
         gate(source_key=CMP_KEY)
+
+
+
+def test_signing_key_ids_are_explicit_distinct_and_signed():
+    for bad in (None, "", "short", "UPPERCASE-ID", "a" * 65, 123):
+        with pytest.raises(AdmissionHeld, match="SIGNING_KEY_IDS_INVALID"):
+            gate(source_key_id=bad)
+        with pytest.raises(AdmissionHeld, match="SIGNING_KEY_IDS_INVALID"):
+            gate(cmp_key_id=bad)
+    with pytest.raises(AdmissionHeld, match="SIGNING_KEY_IDS_INVALID"):
+        gate(cmp_key_id=SOURCE_KEY_ID)
+    a = gate()
+    session = source()["session_digest"]
+    for receipt, verify, other_id, signer, purpose in (
+        (source(), lambda r: a.prepare_session(r, session_token=SESSION_TOKEN, now=NOW), CMP_KEY_ID, SOURCE_SIGNER, b"empire-source-054"),
+        (consent(session=session), lambda r: a.prepare_consent(r, now=NOW), SOURCE_KEY_ID, CMP_SIGNER, b"empire-cmp-054"),
+    ):
+        missing = dict(receipt)
+        del missing["key_id"]
+        with pytest.raises(AdmissionHeld, match="EXACT_SIGNED_RECEIPT_REQUIRED"):
+            verify(missing)
+        for key_id in ("wrong-key-v1", other_id):
+            with pytest.raises(AdmissionHeld, match="SIGNING_KEY_VERSION_MISMATCH"):
+                verify({**receipt, "key_id": key_id})
+        unsigned_id = {k: v for k, v in receipt.items() if k not in ("signature", "key_id")}
+        signed_without_id = _sign(unsigned_id, key=signer, purpose=purpose)
+        signed_without_id["key_id"] = receipt["key_id"]
+        with pytest.raises(AdmissionHeld, match="OWNER_SIGNATURE_INVALID"):
+            verify(signed_without_id)
+    with pytest.raises(AdmissionHeld, match="SIGNING_KEY_VERSION_MISMATCH"):
+        a.prepare_session(source(key_id=CMP_KEY_ID), session_token=SESSION_TOKEN, now=NOW)
+    with pytest.raises(AdmissionHeld, match="SIGNING_KEY_VERSION_MISMATCH"):
+        a.prepare_consent(consent(session=session, key_id=SOURCE_KEY_ID), now=NOW)
 
 
 def test_signed_owner_envelopes_are_tenant_and_policy_bound():
