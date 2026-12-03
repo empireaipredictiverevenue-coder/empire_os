@@ -1,3 +1,4 @@
+from empire_os.affiliate_ingress import create_affiliate_ingress_router
 """Synthetic HTTP-to-PostgreSQL acceptance; only run via isolated fixture runner."""
 import asyncio
 import os
@@ -14,13 +15,13 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from empire_os.analytics.native_branded_links import ApprovedLink, BrandedLinkRegistry
-from empire_os.analytics.native_redirect_gateway import build_native_redirect_router
+from empire_os.analytics.native_redirect_gateway import build_native_redirect_handler
 from empire_os.analytics.trusted_collection_admission import TrustedCollectionAdmission
 
 TENANT = '123e4567-e89b-42d3-a456-426614174000'
 SESSION = 'a' * 64
 DB = 'empire_analytics_fixture'
-LINK = ApprovedLink(TENANT, 'empire-ai.co.uk', 'go.empire-ai.co.uk', 'summer',
+LINK = ApprovedLink(TENANT, 'empire-ai.co.uk', 'empire-ai.co.uk', 'summer',
                     'https://example.com/', 'campaign1', 'proof1')
 
 
@@ -52,7 +53,7 @@ def test_gateway_database_lifecycle():
         c.execute("INSERT INTO public.empire_tenant_role_bindings(role_name,tenant_id) VALUES ('native_fixture_login',%s)", (TENANT,))
         c.execute("INSERT INTO public.empire_analytics_sessions(tenant_id,session_digest,acquisition_channel,source_evidence_kind,policy_revision,opened_at,expires_at) VALUES (%s,%s,'organic_video','server_verified_referral','policy1',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '20 minutes')", (TENANT, SESSION))
         c.execute("INSERT INTO public.empire_analytics_consent_decisions(tenant_id,session_digest,revision,decision,policy_revision,evidence_sha256,evidence_class) VALUES (%s,%s,1,'granted','policy1',%s,'SERVER_VERIFIED_CMP_DECISION')", (TENANT, SESSION, 'b'*64))
-        c.execute("INSERT INTO public.empire_analytics_native_bindings(tenant_id,property_key,host,link_slug,campaign_id,session_digest,evidence_ref) VALUES (%s,'empire-ai.co.uk','go.empire-ai.co.uk','summer','campaign1',%s,'proof1')", (TENANT, SESSION))
+        c.execute("INSERT INTO public.empire_analytics_native_bindings(tenant_id,property_key,host,link_slug,campaign_id,session_digest,evidence_ref) VALUES (%s,'empire-ai.co.uk','empire-ai.co.uk','summer','campaign1',%s,'proof1')", (TENANT, SESSION))
         c.execute('CREATE ROLE empire_analytics_maintenance_login LOGIN NOSUPERUSER NOBYPASSRLS')
         c.execute('GRANT EXECUTE ON FUNCTION public.empire_analytics_erase_session(uuid,text,text,text,text) TO empire_analytics_maintenance_login')
     with fixture_connect('native_fixture_login') as restricted:
@@ -70,14 +71,14 @@ def test_gateway_database_lifecycle():
         policy_revision='policy1', verified_owner_config=True, allow_native_branded_link_redirect=True)
     state = {'consent': False, 'scope': (TENANT, LINK.property_key, LINK.host)}
     app = FastAPI()
-    app.include_router(build_native_redirect_router(registry=BrandedLinkRegistry([LINK]),
+    app.include_router(create_affiliate_ingress_router(native_handler=build_native_redirect_handler(registry=BrandedLinkRegistry([LINK]),
         host_authority=lambda request: state['scope'], session_authority=lambda request: SESSION,
         consent_authority=lambda *args: state['consent'], signing_key=Ed25519PrivateKey.generate(),
         admission=admission, connect=lambda: fixture_connect('native_fixture_login'),
-        clock=lambda: datetime.now(timezone.utc)))
+        clock=lambda: datetime.now(timezone.utc))))
 
     async def get():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='https://fixture.invalid') as client:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='https://empire-ai.co.uk') as client:
             return await client.get('/r/summer?consent=true', headers={'x-consent': 'true'})
     def request(): return asyncio.run(get())
     def receipts():

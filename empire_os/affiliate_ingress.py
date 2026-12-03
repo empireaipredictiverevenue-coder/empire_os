@@ -148,8 +148,10 @@ def review_affiliate_ingress(
     }
 
 
-def create_affiliate_ingress_router() -> APIRouter:
+def create_affiliate_ingress_router(*, native_handler=None) -> APIRouter:
     """For an existing app; no new public endpoint process or timer."""
+    if native_handler is not None and not callable(native_handler):
+        raise ValueError("native handler must be callable")
     router = APIRouter(tags=["affiliate-tracking"])
 
     @router.api_route("/v1/affiliate/status", methods=["GET", "HEAD"])
@@ -173,7 +175,11 @@ def create_affiliate_ingress_router() -> APIRouter:
         )
 
     @router.api_route("/r/{tracking_token}", methods=["GET", "HEAD"])
-    def tracked_referral(request: Request, tracking_token: str):
+    async def tracked_referral(request: Request, tracking_token: str):
+        if (native_handler is not None and request.method == "GET"
+                and raw_request_host(request) in {"empire-ai.co.uk", "www.empire-ai.co.uk"}
+                and not reserved_affiliate_host(request)):
+            return await native_handler(request, tracking_token)
         # Do not consume, log, decode or echo the presented token. Until an
         # approved per-tenant EmpireDB resolver and durable event writer
         # exist, *all* referral attempts return the identical 404.

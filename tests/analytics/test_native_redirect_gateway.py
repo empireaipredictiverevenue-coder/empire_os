@@ -1,3 +1,4 @@
+from empire_os.affiliate_ingress import create_affiliate_ingress_router
 import asyncio
 import json
 from datetime import datetime, timezone
@@ -15,7 +16,7 @@ from empire_os.analytics import native_redirect_gateway as gateway
 TENANT = '123e4567-e89b-42d3-a456-426614174000'
 NOW = datetime(2026, 12, 3, tzinfo=timezone.utc)
 SESSION = 'a' * 64
-LINK = ApprovedLink(TENANT, 'empire-ai.co.uk', 'go.empire-ai.co.uk', 'summer',
+LINK = ApprovedLink(TENANT, 'empire-ai.co.uk', 'empire-ai.co.uk', 'summer',
                     'https://example.com/', 'campaign1', 'proof1')
 
 
@@ -54,7 +55,7 @@ def setup(consent=True, scope=(TENANT, LINK.property_key, LINK.host)):
 
 def get(app):
     async def run():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='https://test') as client:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='https://empire-ai.co.uk') as client:
             return await client.get('/r/summer?consent=true', headers={'x-consent': 'true'})
     return asyncio.run(run())
 
@@ -62,7 +63,7 @@ def get(app):
 def app_for(config=None):
     app = FastAPI()
     if config is not None:
-        app.include_router(gateway.build_native_redirect_router(**config))
+        app.include_router(create_affiliate_ingress_router(native_handler=gateway.build_native_redirect_handler(**config)))
     return app
 
 
@@ -111,3 +112,47 @@ def test_wrong_scope_never_collects(scope):
     config, calls = setup(scope=scope)
     assert get(app_for(config)).status_code == 404
     assert calls == []
+
+
+def _shared_redirect_routes(routes):
+    # FastAPI 0.141 uses nested included routers rather than flattened routes.
+    result = []
+    for route in routes:
+        nested = getattr(route, 'original_router', None)
+        if nested is not None:
+            result.extend(_shared_redirect_routes(nested.routes))
+        elif getattr(route, 'path', '').startswith('/r/'):
+            result.append(route)
+    return result
+
+
+def test_shared_dispatch_host_method_and_unknown_boundaries():
+    from empire_os.affiliate_ingress import AFFILIATE_HOST
+    from fastapi.testclient import TestClient
+    config, calls = setup(consent=False)
+    app = app_for(config)
+    routes = _shared_redirect_routes(app.routes)
+    assert len(routes) == 1 and routes[0].methods == {'GET', 'HEAD'}
+    client = TestClient(app, base_url='https://empire-ai.co.uk')
+    assert client.get('/r/summer', follow_redirects=False).status_code == 303
+    for method, path, headers in (
+        ('GET', '/r/missing', {}),
+        ('HEAD', '/r/summer', {}),
+        ('GET', '/r/summer', {'host': AFFILIATE_HOST}),
+        ('GET', '/r/summer', {'host': 'wrong.example'}),
+        ('GET', '/r/summer', [('host', 'empire-ai.co.uk'), ('host', AFFILIATE_HOST)]),
+        ('GET', '/r/summer', [('host', 'empire-ai.co.uk'), ('host', 'empire-ai.co.uk')]),
+    ):
+        response = client.request(method, path, headers=headers, follow_redirects=False)
+        assert response.status_code == 404
+        assert 'location' not in response.headers
+    assert calls == []
+
+
+def test_public_gateway_default_has_one_held_route():
+    from empire_os.public_gateway import app
+    from fastapi.testclient import TestClient
+    routes = _shared_redirect_routes(app.routes)
+    assert len(routes) == 1 and routes[0].methods == {'GET', 'HEAD'}
+    response = TestClient(app, base_url='https://empire-ai.co.uk').get('/r/summer', follow_redirects=False)
+    assert response.status_code == 404 and 'location' not in response.headers

@@ -87,7 +87,10 @@ CHECKOUT_INTERNAL_URL = os.getenv(
 app = FastAPI(title="Empire AI Public Gateway", docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(roofing_coverage_router)
 app.include_router(roofing_pilot_handoff_router)
-app.include_router(create_affiliate_ingress_router())
+# Owner may explicitly supply build_native_redirect_handler(...) here only after
+# provisioning its independent host/session/CMP authorities, signer and writer.
+# No environment or request header enables native dispatch by default.
+app.include_router(create_affiliate_ingress_router(native_handler=None))
 app.mount("/_next", StaticFiles(directory=str(SITE_OUT / "_next"), check_dir=False), name="next-static")
 # First-party, byte-pinned flagship release routes precede legacy asset handlers.
 app.include_router(create_flagship_static_release_router(SITE_OUT))

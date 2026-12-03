@@ -9,19 +9,19 @@ from datetime import datetime, timezone
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from fastapi import APIRouter, Request
+from fastapi import Request
+from empire_os.affiliate_ingress import raw_request_host
 from fastapi.responses import Response, RedirectResponse
 
 from empire_os.analytics.native_branded_links import BrandedLinkRegistry
 from empire_os.analytics.native_campaign_acceptance import decide_redirect, atomic_acceptor
 from empire_os.analytics.trusted_collection_admission import TrustedCollectionAdmission
 
-PATH = '/r/{slug}'
 HEADERS = {'Cache-Control': 'no-store, max-age=0', 'Referrer-Policy': 'no-referrer',
            'X-Content-Type-Options': 'nosniff'}
 
 
-def build_native_redirect_router(*, registry, host_authority, session_authority,
+def build_native_redirect_handler(*, registry, host_authority, session_authority,
                                  consent_authority, signing_key, admission, connect,
                                  clock=lambda: datetime.now(timezone.utc)):
     """Build only after owner provisioning; no environment-based activation.
@@ -41,14 +41,13 @@ def build_native_redirect_router(*, registry, host_authority, session_authority,
         raise ValueError('complete owner authority required')
     public_key = signing_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
     accept = atomic_acceptor(connect)
-    router = APIRouter(tags=['native-branded-redirect'])
-
-    @router.get(PATH, include_in_schema=False)
     async def redirect(request: Request, slug: str):
         try:
             scope = host_authority(request)
             if not isinstance(scope, tuple) or len(scope) != 3:
                 raise ValueError('invalid host authority')
+            if scope[2] != raw_request_host(request):
+                return Response(status_code=404, headers=HEADERS)
             link = registry.resolve(verified_tenant_id=scope[0], verified_property_key=scope[1],
                                     verified_host=scope[2], slug=slug)
             if link is None:
@@ -80,4 +79,4 @@ def build_native_redirect_router(*, registry, host_authority, session_authority,
         except Exception:
             return Response(status_code=503, headers=HEADERS)
 
-    return router
+    return redirect
