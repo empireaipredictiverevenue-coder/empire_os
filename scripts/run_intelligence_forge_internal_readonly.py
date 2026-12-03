@@ -19,7 +19,8 @@ if __package__ in (None, ""):
 
 from empire_os.data_brokerage_enterprise_packaging import VIEWS
 from empire_os.intelligence_forge_capsule import (
-    compile_foundry_capsule, compile_verified_group_counts, verify_capsule_receipt,
+    compile_fabric_research_readback, compile_foundry_capsule,
+    compile_verified_group_counts, verify_capsule_receipt,
 )
 from empire_os.intelligence_forge_predictive_adapter import _safe_path, VIEW
 from empire_os.predictive_cloud_fabric import (
@@ -47,26 +48,32 @@ def main(argv=None) -> int:
     parser.add_argument("--view", required=True, choices=sorted(VIEWS))
     parser.add_argument("--question", required=True)
     parser.add_argument("--group-counts", action="store_true")
+    parser.add_argument("--fabric-readback", action="store_true")
     try:
         args = parser.parse_args(argv)
         question = args.question.strip()
         if not 10 <= len(question) <= 500 or not all(c.isprintable() for c in question):
             raise ValueError("INVALID_QUESTION")
+        context = PredictiveCloudFabricContext(
+            trace_id="intelligence-forge-internal-cli", tenant_id="empire_internal",
+            tenant_source=TenantContextSource.SYSTEM, authority=ExecutionAuthority.OBSERVE,
+        )
+        now = datetime.now(timezone.utc)
         capsule = compile_foundry_capsule(
-            context=PredictiveCloudFabricContext(
-                trace_id="intelligence-forge-internal-cli", tenant_id="empire_internal",
-                tenant_source=TenantContextSource.SYSTEM, authority=ExecutionAuthority.OBSERVE,
-            ),
+            context=context,
             question=question, view_name=args.view,
             views_state=_read("runtime/data_brokerage/enterprise_product_views_latest.json"),
             dataset_root=ORIGINAL_DATA_ROOT,
             predictive_cloud_status=_read("runtime/predictive_cloud/status_latest.json"),
-            now=datetime.now(timezone.utc), predictive_root=ORIGINAL_ROOT,
+            now=now, predictive_root=ORIGINAL_ROOT,
         )
         if not verify_capsule_receipt(capsule):
             raise ValueError("INVALID_CAPSULE")
-        if args.group_counts:
+        if args.group_counts or args.fabric_readback:
             capsule = compile_verified_group_counts(capsule, dataset_root=ORIGINAL_DATA_ROOT)
+        if args.fabric_readback:
+            capsule = compile_fabric_research_readback(
+                capsule, context=context, dataset_root=ORIGINAL_DATA_ROOT, now=now)
         expected_proof_holds = {
             "NO_ORIGINAL_FORECAST_ROUTE_FOR_CAPSULE_SOURCE", "NO_ORIGINAL_OUTCOME_RECEIPT",
             "ORIGINAL_MODEL_INVOCATION_NOT_ATTESTED",

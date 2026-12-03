@@ -255,3 +255,92 @@ def test_group_top_ten_and_stale_hold(runtime, capsys):
         {'group': label, 'row_count': 1} for label in labels[:10]]
     assert capsule['verified_research_insight']['total_verified_view_rows'] == len(labels)
     assert capsule['predictive_cloud']['forecast_execution'] == 'NOT_RUN'
+
+
+def test_fabric_join_replay_and_reject_tampering(runtime, monkeypatch, capsys):
+    from copy import deepcopy
+    from empire_os import intelligence_forge_capsule as compiler
+    from empire_os.intelligence_forge_capsule import (
+        compile_fabric_research_readback, _canonical,
+    )
+    from empire_os.predictive_cloud_fabric import (
+        PredictiveCloudFabricContext, TenantContextSource,
+    )
+    from empire_os.predictive_fabric_production_bridge import PredictiveFabricProductionBridge
+    view = adapter.VIEW
+    grouped_source(runtime, view, ['Battery', 'Battery', 'Wind Onshore'])
+    assert run_grouped(view) == 0
+    capsule = json.loads(capsys.readouterr().out)
+    ref = capsule['ground_truth']['source_refs'][0]
+    context = PredictiveCloudFabricContext(trace_id='join-test', tenant_id='empire_internal',
+                                           tenant_source=TenantContextSource.SYSTEM)
+    summary = dict(dataset_id=view, kind='derived_research_view', source_id=ref['source_id'],
+                   verified_data_sha256=ref['sha256'], source_snapshot_sha256=ref['source_sha256'],
+                   observed_rows=3, observation_only=True, commercial_licensing_cleared=False,
+                   verified_customer_demand=None)
+    def segment(label, count):
+        return dict(dataset_id=view, source_id=ref['source_id'], dimension='technology',
+                    segment_value=label, observed_count=count, metric='published_development_project_rows',
+                    derived_view_sha256=ref['sha256'], source_snapshot_sha256=ref['source_sha256'],
+                    observation_only=True, independent_buyer_demand_verified=False,
+                    commercial_forecast_input_admitted=False)
+    bridge = dict(status='VERIFIED_BROKERAGE_INTERNAL_RESEARCH_OBSERVATIONS', dataset_id=view,
+                  execution_authority='none', model_training_authorized=False,
+                  production_forecast_authorized=False, tenant_exposure_authorized=False,
+                  buyer_outreach_authorized=False, commercial_conversion_probability=None,
+                  customer_revenue=None, source_version_fingerprint='b' * 64,
+                  dataset_summaries=[summary], feature_segments=[segment('Battery', 2),
+                  segment('Wind Onshore', 1)], feature_segment_count=2)
+    def read(self, **kw):
+        assert kw['context'].tenant_id is None and not kw['context'].approved_gates
+        assert kw['dataset_id'] == view
+        return deepcopy(bridge)
+    monkeypatch.setattr(PredictiveFabricProductionBridge, 'read_brokerage_research', read)
+    monkeypatch.setattr(compiler, '_FABRIC_JOIN_ROOT', runtime[0])
+    def join(c=capsule, ctx=context):
+        return compile_fabric_research_readback(c, context=ctx, dataset_root=runtime[0], now=NOW)
+    result = join()
+    assert join() == result and verify_capsule_receipt(result)
+    assert result['predictive_evidence'] == capsule['predictive_evidence']
+    assert result['fabric_research_readback']['signed_delivery_receipt'] is False
+    assert result['fabric_research_readback']['forecast_receipt'] is False
+    for field, value in [('verified_data_sha256', 'f' * 64),
+                         ('source_snapshot_sha256', 'f' * 64), ('observed_rows', 4),
+                         ('commercial_licensing_cleared', True)]:
+        old = summary[field]
+        summary[field] = value
+        with pytest.raises(ValueError):
+            join()
+        summary[field] = old
+    bridge['feature_segments'][0]['observed_count'] = 1
+    with pytest.raises(ValueError):
+        join()
+    bridge['feature_segments'][0]['observed_count'] = 2
+    bridge['dataset_id'] = 'foreign'
+    with pytest.raises(ValueError):
+        join()
+    bridge['dataset_id'] = view
+    bad = deepcopy(capsule)
+    bad['verified_research_insight']['top_groups'][0]['row_count'] = 9
+    bad['receipt_sha256'] = sha256(_canonical({k: v for k, v in bad.items()
+                                               if k != 'receipt_sha256'})).hexdigest()
+    with pytest.raises(ValueError):
+        join(bad)
+    with pytest.raises(ValueError):
+        join(ctx=PredictiveCloudFabricContext(trace_id='foreign', tenant_id='foreign',
+                                             tenant_source=TenantContextSource.AUTHENTICATED))
+    bad = deepcopy(capsule)
+    bad['predictive_evidence']['states']['MODEL_RUN_VERIFIED'] = 'VERIFIED'
+    bad['predictive_evidence']['states']['CALIBRATION_VERIFIED'] = 'VERIFIED'
+    bad['guards']['sales_authorized'] = True
+    bad['decision']['verified_buyer_intent'] = True
+    bad['predictive_cloud']['prediction'] = 'fabricated'
+    bad['extra_authority'] = True
+    bad['receipt_sha256'] = sha256(_canonical({k: v for k, v in bad.items()
+                                               if k != 'receipt_sha256'})).hexdigest()
+    clean = join(bad)
+    assert clean['predictive_evidence'] == result['predictive_evidence']
+    assert clean['guards'] == result['guards']
+    assert clean['decision'] == result['decision']
+    assert clean['predictive_cloud'] == result['predictive_cloud']
+    assert 'extra_authority' not in clean

@@ -306,3 +306,138 @@ def compile_verified_group_counts(
     }
     body.pop("receipt_sha256")
     return {**body, "receipt_sha256": sha256(_canonical(body)).hexdigest()}
+
+
+_FABRIC_JOIN_ROOT = Path("/srv/empire_os")
+
+
+def _fabric_join_receipt(relative: str) -> dict:
+    from empire_os.intelligence_forge_predictive_adapter import _safe_path
+
+    path = _safe_path(_FABRIC_JOIN_ROOT, Path(relative))
+    if not path.is_file() or path.stat().st_size > 5_000_000:
+        raise ValueError("FABRIC_JOIN_OWNER_RECEIPT_HELD")
+    value = json.loads(path.read_text())
+    if not isinstance(value, dict):
+        raise ValueError("FABRIC_JOIN_OWNER_RECEIPT_HELD")
+    return value
+
+
+def compile_fabric_research_readback(
+    capsule: Mapping[str, Any], *, context: PredictiveCloudFabricContext,
+    dataset_root: Path, now: datetime,
+) -> dict[str, Any]:
+    """Join a renewable capsule to the original Fabric's revalidated shared source.
+
+    This is a local research comparison, not a signed delivery receipt. The
+    bridge's unbound system context is distinct from Forge's internal scope.
+    """
+    if (not isinstance(context, PredictiveCloudFabricContext)
+            or context.tenant_id != "empire_internal"
+            or context.tenant_source is not TenantContextSource.SYSTEM
+            or context.authority is not ExecutionAuthority.OBSERVE
+            or context.approved_gates
+            or any(getattr(context, key) is not None for key in (
+                "account_id", "opportunity_id", "buyer_id", "product_id",
+                "campaign_id", "lead_id", "conversation_id"))):
+        raise ValueError("FABRIC_JOIN_SCOPE_HELD")
+    if not isinstance(now, datetime) or now.utcoffset() is None:
+        raise ValueError("FABRIC_JOIN_CLOCK_HELD")
+    if (not verify_capsule_receipt(capsule)
+            or capsule.get("view_name") != "uk_renewable_projects_active_stage_research"):
+        raise ValueError("FABRIC_JOIN_CAPSULE_HELD")
+    question = capsule.get("question")
+    if (not isinstance(question, str) or not 10 <= len(question.strip()) <= 500
+            or not all(c.isprintable() for c in question)):
+        raise ValueError("FABRIC_JOIN_QUESTION_HELD")
+    # The receipt is an unkeyed checksum, not authentication. Rebuild every
+    # authority and proof field from current canonical owner receipts instead
+    # of copying any such fields from the caller's capsule.
+    rebuilt = compile_foundry_capsule(
+        context=context, question=question, view_name=capsule["view_name"],
+        views_state=_fabric_join_receipt("runtime/data_brokerage/enterprise_product_views_latest.json"),
+        dataset_root=dataset_root,
+        predictive_cloud_status=_fabric_join_receipt("runtime/predictive_cloud/status_latest.json"),
+        now=now, predictive_root=_FABRIC_JOIN_ROOT,
+    )
+    if rebuilt.get("predictive_evidence", {}).get("states", {}).get("SOURCE_VERIFIED") != "VERIFIED":
+        raise ValueError("FABRIC_JOIN_SOURCE_HELD")
+    rebuilt = compile_verified_group_counts(rebuilt, dataset_root=dataset_root)
+    if (capsule.get("ground_truth", {}).get("source_refs") != rebuilt["ground_truth"]["source_refs"]
+            or capsule.get("verified_research_insight") != rebuilt["verified_research_insight"]):
+        raise ValueError("FABRIC_JOIN_AGGREGATE_OR_LINEAGE_HELD")
+    insight = rebuilt["verified_research_insight"]
+    from empire_os.predictive_fabric_production_bridge import PredictiveFabricProductionBridge
+
+    view = capsule["view_name"]
+    result = PredictiveFabricProductionBridge().read_brokerage_research(
+        context=PredictiveCloudFabricContext(trace_id="forge-fabric-research-readback"),
+        repo_root=Path("/srv/empire_os"), dataset_id=view, now=now,
+    )
+    refs = rebuilt["ground_truth"]["source_refs"]
+    summaries = result.get("dataset_summaries")
+    segments = result.get("feature_segments")
+    fingerprint = result.get("source_version_fingerprint")
+    if (result.get("status") != "VERIFIED_BROKERAGE_INTERNAL_RESEARCH_OBSERVATIONS"
+            or result.get("dataset_id") != view or result.get("execution_authority") != "none"
+            or any(result.get(key) is not False for key in (
+                "model_training_authorized", "production_forecast_authorized",
+                "tenant_exposure_authorized", "buyer_outreach_authorized"))
+            or result.get("commercial_conversion_probability") is not None
+            or result.get("customer_revenue") is not None
+            or not isinstance(fingerprint, str) or len(fingerprint) != 64
+            or any(c not in "0123456789abcdef" for c in fingerprint)
+            or not isinstance(summaries, list) or len(summaries) != 1
+            or not isinstance(segments, list) or not 1 <= len(segments) <= 200
+            or result.get("feature_segment_count") != len(segments)):
+        raise ValueError("FABRIC_JOIN_BRIDGE_HELD")
+    summary = summaries[0]
+    ref = refs[0]
+    if (summary.get("dataset_id") != view or summary.get("kind") != "derived_research_view"
+            or summary.get("source_id") != ref["source_id"]
+            or summary.get("verified_data_sha256") != ref["sha256"]
+            or summary.get("source_snapshot_sha256") != ref["source_sha256"]
+            or type(summary.get("observed_rows")) is not int
+            or summary["observed_rows"] != insight["total_verified_view_rows"]
+            or summary.get("observation_only") is not True
+            or summary.get("commercial_licensing_cleared") is not False
+            or summary.get("verified_customer_demand") is not None):
+        raise ValueError("FABRIC_JOIN_PROVENANCE_HELD")
+    counts = Counter()
+    seen = set()
+    for segment in segments:
+        label = segment.get("segment_value")
+        count = segment.get("observed_count")
+        if (segment.get("dataset_id") != view or segment.get("source_id") != ref["source_id"]
+                or segment.get("dimension") != insight["group_dimension"]
+                or segment.get("metric") != "published_development_project_rows"
+                or segment.get("derived_view_sha256") != ref["sha256"]
+                or segment.get("source_snapshot_sha256") != ref["source_sha256"]
+                or segment.get("observation_only") is not True
+                or segment.get("independent_buyer_demand_verified") is not False
+                or segment.get("commercial_forecast_input_admitted") is not False
+                or not isinstance(label, str) or label in seen
+                or type(count) is not int or not 0 <= count <= 100_000):
+            raise ValueError("FABRIC_JOIN_SEGMENT_HELD")
+        seen.add(label)
+        safe = label if label in _GROUP_LABELS["technology"] else (
+            "UNSPECIFIED" if label == "UNSPECIFIED" else "REDACTED_UNRECOGNIZED_GROUP")
+        counts[safe] += count
+    top = [{"group": label, "row_count": count}
+           for label, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:10]]
+    if sum(counts.values()) != summary["observed_rows"] or top != insight["top_groups"]:
+        raise ValueError("FABRIC_JOIN_COUNTS_HELD")
+    body = deepcopy(rebuilt)
+    body.pop("receipt_sha256")
+    body["fabric_research_readback"] = {
+        "status": "VERIFIED_SHARED_SOURCE_RESEARCH_JOIN",
+        "dataset_id": view, "source_id": ref["source_id"],
+        "view_sha256": ref["sha256"], "source_sha256": ref["source_sha256"],
+        "fabric_source_version_fingerprint": fingerprint,
+        "verified_view_rows": summary["observed_rows"],
+        "group_dimension": insight["group_dimension"], "top_groups": top,
+        "internal_only": True, "source_rights_verified": False,
+        "signed_delivery_receipt": False, "forecast_receipt": False,
+        "customer_delivery_authorized": False, "execution_authority": "none",
+    }
+    return {**body, "receipt_sha256": sha256(_canonical(body)).hexdigest()}
