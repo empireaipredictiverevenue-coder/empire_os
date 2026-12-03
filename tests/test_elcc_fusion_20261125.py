@@ -55,3 +55,23 @@ def test_original_view_digest_result_never_promotes_rights(tmp_path):
     with patch.object(module,"_forge_api",side_effect=ImportError), patch.object(module,"inspect_foundry_view_integrity",return_value={**integrity,"customer_delivery_authorized":True}):
         y=module.build_elcc_fusion(tmp_path,now=NOW,dataset_root=tmp_path)
     assert y["views"][name]["source_state"]=="HELD"
+
+
+def test_renewable_join_validates_and_holds_independently(tmp_path):
+    from empire_os import intelligence_forge_capsule as forge
+    name="uk_renewable_projects_active_stage_research"
+    integrity={"source_sha256":"a"*64,"view_sha256":"b"*64}
+    readback={"status":"VERIFIED_SHARED_SOURCE_RESEARCH_JOIN", "dataset_id":name,
+        "source_id":module.ORIGINAL_PRODUCT_VIEWS[name]["source_id"],
+        "source_sha256":"a"*64,"view_sha256":"b"*64,
+        "fabric_source_version_fingerprint":"c"*64,"verified_view_rows":4,
+        "internal_only":True,"execution_authority":"none", "source_rights_verified":False,
+        "signed_delivery_receipt":False,"forecast_receipt":False,"customer_delivery_authorized":False}
+    with patch.object(forge,"compile_fabric_research_readback",return_value={"fabric_research_readback":readback,"receipt_sha256":"d"*64}), patch.object(forge,"verify_capsule_receipt",return_value=True):
+        assert module._renewable_readback({},None,tmp_path,NOW,integrity,4)["status"]==readback["status"]
+        for key, value in [("verified_view_rows",True),("source_id","wrong"), ("fabric_source_version_fingerprint","bad"),("customer_delivery_authorized",True)]:
+            bad={**readback,key:value}
+            with patch.object(forge,"compile_fabric_research_readback",return_value={"fabric_research_readback":bad,"receipt_sha256":"d"*64}):
+                assert module._renewable_readback({},None,tmp_path,NOW,integrity,4)["status"].startswith("HELD")
+    with patch.object(forge,"compile_fabric_research_readback",side_effect=RuntimeError("private")):
+        assert module._renewable_readback({},None,tmp_path,NOW,integrity,4)=={"status":"HELD_FABRIC_RESEARCH_READBACK"}

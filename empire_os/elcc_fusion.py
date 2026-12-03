@@ -211,6 +211,38 @@ def _predictive_proof(capsule):
             "forecast_verified": False, "customer_delivery_authorized": False}
 
 
+def _renewable_readback(capsule, context, dataset_root, now, integrity, count):
+    """Consume Forge's original research join without granting new authority."""
+    try:
+        from empire_os.intelligence_forge_capsule import (
+            compile_fabric_research_readback, verify_capsule_receipt,
+        )
+        joined = compile_fabric_research_readback(
+            capsule, context=context, dataset_root=dataset_root, now=now)
+        r = joined["fabric_research_readback"]
+        version = r.get("fabric_source_version_fingerprint")
+        if (not verify_capsule_receipt(joined)
+                or r.get("status") != "VERIFIED_SHARED_SOURCE_RESEARCH_JOIN"
+                or r.get("dataset_id") != "uk_renewable_projects_active_stage_research"
+                or r.get("source_id") != ORIGINAL_PRODUCT_VIEWS[r["dataset_id"]]["source_id"]
+                or r.get("source_sha256") != integrity["source_sha256"]
+                or r.get("view_sha256") != integrity["view_sha256"]
+                or type(r.get("verified_view_rows")) is not int
+                or r["verified_view_rows"] != count
+                or not isinstance(version, str) or len(version) != 64
+                or any(c not in "0123456789abcdef" for c in version)
+                or r.get("internal_only") is not True
+                or r.get("execution_authority") != "none"
+                or any(r.get(k) is not False for k in (
+                    "source_rights_verified", "signed_delivery_receipt",
+                    "forecast_receipt", "customer_delivery_authorized"))):
+            raise ValueError("FABRIC_READBACK_HELD")
+        return {**r, "receipt_sha256": joined["receipt_sha256"]}
+    except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError,
+            RuntimeError, RecursionError):
+        return {"status": "HELD_FABRIC_RESEARCH_READBACK"}
+
+
 def build_elcc_fusion(repo_root: Path, *, now=None, dataset_root=DATASET_ROOT):
     """Internal aggregate-only read; explicit independent source/Forge holds."""
     root = Path(repo_root).resolve(strict=True)
@@ -263,9 +295,10 @@ def build_elcc_fusion(repo_root: Path, *, now=None, dataset_root=DATASET_ROOT):
                           view_sha256=integrity["view_sha256"])
             if api is not None:
                 compile_capsule, group, verify, Context, Tenant, Authority = api
-                capsule = compile_capsule(context=Context(trace_id="elcc-fusion",
+                context = Context(trace_id="elcc-fusion",
                     tenant_id="empire_internal", tenant_source=Tenant.SYSTEM,
-                    authority=Authority.OBSERVE),
+                    authority=Authority.OBSERVE)
+                capsule = compile_capsule(context=context,
                     question="What factual aggregate evidence is supported by this original research view?",
                     view_name=name, views_state=manifest,dataset_root=dataset_root,
                     predictive_cloud_status=cloud,now=now,predictive_root=root)
@@ -285,9 +318,14 @@ def build_elcc_fusion(repo_root: Path, *, now=None, dataset_root=DATASET_ROOT):
                 result.update(forge_state="ORIGINAL_CAPSULE_GROUP_COUNTS_VERIFIED",
                     verified_view_rows=n, capsule_sha256=grouped["receipt_sha256"])
                 result["predictive_proof"] = _predictive_proof(capsule)
+                if name == "uk_renewable_projects_active_stage_research":
+                    result["fabric_research_readback"] = _renewable_readback(
+                        grouped, context, dataset_root, now, integrity, n)
         except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError, RecursionError):
             if api is not None:
                 result["forge_state"]="HELD_ORIGINAL_COMPILER_OR_SOURCE"
+        if name == "uk_renewable_projects_active_stage_research":
+            result.setdefault("fabric_research_readback", {"status": "HELD_FABRIC_RESEARCH_READBACK"})
         result["commercial_product"] = _commercial_binding(name, dataset_root, bundle_state, cost_catalog, result)
         views[name]=result
     return {"schema_version":"empire.elcc.evidence_fusion.v1",

@@ -130,7 +130,9 @@ def review_elcc_for_department_cycle(repo_root: Path) -> dict:
         # audit but do not turn every unchanged analytical result into new work.
         stable = {k: v for k, v in fusion.items() if k not in ("generated_at", "views")}
         stable["views"] = {
-            k: {a: b for a, b in v.items() if a != "capsule_sha256"}
+            k: {a: ({x: y for x, y in b.items() if x != "receipt_sha256"}
+                     if a == "fabric_research_readback" and isinstance(b, dict) else b)
+                for a, b in v.items() if a != "capsule_sha256"}
             for k, v in fusion["views"].items()
         }
         fingerprint = _digest(stable)

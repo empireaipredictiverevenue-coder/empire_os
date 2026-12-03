@@ -36,3 +36,16 @@ def test_fusion_authority_never_promoted(tmp_path):
         x=review_elcc_for_department_cycle(tmp_path)
     assert x["fusion_transition"]=="HELD"
     assert not x["evidence_fusion"]["customer_delivery_authorized"]
+
+
+def test_readback_digest_does_not_change_fingerprint(tmp_path):
+    path=tmp_path/"runtime/astra/department_cycle_latest.json"
+    path.parent.mkdir(parents=True)
+    first_fusion=fixture()
+    first_fusion["views"]["fixture"]["fabric_research_readback"]={"status":"verified","receipt_sha256":"a"}
+    with patch.object(elcc_fusion,"build_elcc_fusion",return_value=first_fusion):
+        first=review_elcc_for_department_cycle(tmp_path)
+    path.write_text(json.dumps({"schema_version":"empire.department_cycle.v1","execution_authority":"none","elcc_intelligence":first}))
+    first_fusion["views"]["fixture"]["fabric_research_readback"]["receipt_sha256"]="b"
+    with patch.object(elcc_fusion,"build_elcc_fusion",return_value=first_fusion):
+        assert review_elcc_for_department_cycle(tmp_path)["fusion_transition"]=="UNCHANGED"
