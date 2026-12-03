@@ -30,6 +30,8 @@ BACKUP = "runtime/graphify/curated_expansion_backup_impact_20261020"
 # Explicit additive receipt: do not overwrite historical private evidence.
 NEXT_RELEASE = "runtime/graphify/curated_expansion_release_implguard_20261020.json"
 NEXT_BACKUP = "runtime/graphify/curated_expansion_backup_implguard_20261020"
+CURRENT_RELEASE = "runtime/graphify/curated_expansion_release_20261203_current.json"
+CURRENT_BACKUP = "runtime/graphify/curated_expansion_backup_20261203_current"
 REQUIRED_FLAGS = (
     "EMPIRE_CODER_GRAPHIFY_ENABLED=1",
     "EMPIRE_CODER_GRAPHIFY_PREPATCH_OBSERVE=1",
@@ -106,6 +108,18 @@ def verify_release_custody(root: Path) -> dict[str, Any]:
             verify_private_backup(NEXT_BACKUP, newer)
             latest = newer
             release_generation = "IMPLEMENT_ADMISSION_REFRESH"
+        continuation = root / CURRENT_RELEASE
+        if continuation.exists() or continuation.is_symlink():
+            if latest is prior:
+                raise ValueError("implguard predecessor required")
+            newer = _read_receipt(continuation)
+            if (newer.get("status") != "LIVE_CURATED_REAL_SOURCE_EXPANSION_VERIFIED"
+                    or newer.get("prior_graph_file_sha256") != latest.get("current_graph_sha256")
+                    or newer.get("prior_snapshot_file_sha256") != latest.get("current_manifest_sha256")):
+                raise ValueError("Graphify continuation provenance chain broken")
+            verify_private_backup(CURRENT_BACKUP, newer)
+            latest = newer
+            release_generation = "CURRENT_CODE_PROJECTION"
         if (current["graph"] != latest.get("current_graph_sha256")
                 or current["manifest"] != latest.get("current_manifest_sha256")):
             raise ValueError("current Graphify release drifted")
