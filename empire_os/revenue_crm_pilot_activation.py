@@ -64,6 +64,11 @@ def _dsn_role(dsn: object, *, expected: str | None = None) -> str:
         parts = conninfo_to_dict(dsn)
     except Exception:
         raise ValueError("invalid dedicated CRM connection") from None
+    allowed = {"host", "port", "dbname", "user", "password", "connect_timeout"}
+    timeout = parts.get("connect_timeout")
+    if (set(parts) - allowed or (timeout is not None and
+        (not timeout.isascii() or not timeout.isdecimal() or not 1 <= int(timeout) <= 60))):
+        raise ValueError("unapproved CRM connection parameter")
     role = parts.get("user", "")
     if (parts.get("host") != "/var/run/postgresql"
         or str(parts.get("port", "")) != "5432"
@@ -187,10 +192,15 @@ def build_pilot_routers(config_path: Path, *, mode: str = ACTIVATION_MODE) -> tu
             dsn = writers.get(principal.tenant_id, {}).get(principal.subject)
             if not dsn:
                 raise ValueError("subject writer unavailable")
+            def connect_writer():
+                if any(name.startswith("PG") for name in os.environ):
+                    raise ValueError("libpq environment overrides are not permitted")
+                return psycopg.connect(dsn)
+
             return NativeAppointmentGrant(
                 principal.tenant_id, str(command.appointment_id), str(command.prospect_id),
                 command.host, command.event_type, None,
-                lambda: psycopg.connect(dsn), principal.subject)
+                connect_writer, principal.subject)
 
     read_router = create_revenue_crm_router(
         resolve_authenticated_read=resolver,

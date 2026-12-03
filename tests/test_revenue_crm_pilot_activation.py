@@ -201,3 +201,35 @@ def test_write_requires_inventory(tmp_path):
     path.write_text(json.dumps(cfg))
     with pytest.raises(ValueError, match="writer inventory"):
         build_pilot_routers(path, mode=NATIVE_WRITE_MODE)
+
+
+def test_local_conninfo_guard():
+    from empire_os.revenue_crm_pilot_activation import _dsn_role
+    assert _dsn_role(dsn("fixture") + " connect_timeout=60") == "fixture"
+    for suffix in ("hostaddr=127.0.0.1", "options=-cfoo=bar", "service=fixture",
+                   "connect_timeout=0", "connect_timeout=61", "connect_timeout=-1",
+                   "connect_timeout=1.5"):
+        with pytest.raises(ValueError):
+            _dsn_role(dsn("fixture") + " " + suffix)
+
+
+def test_native_writer_rejects_inherited_libpq_environment(tmp_path, monkeypatch):
+    import psycopg
+    from empire_os import revenue_crm_pilot_activation as activation
+    from types import SimpleNamespace
+    path, _, cfg = private_config(tmp_path)
+    cfg.update(native_appointment_writers={A: {"fixture-subject": dsn("empire_crm_writer_0123456789ab")}}, native_write_approval_ref="fixture:native-write-approval")
+    path.write_text(json.dumps(cfg))
+    captured = {}
+    monkeypatch.setattr(activation, "create_revenue_crm_router", lambda **kw: captured.update(kw) or object())
+    monkeypatch.setattr(activation.SignedCrmTenantVerifier, "authenticate_principal", lambda self, token: SimpleNamespace(tenant_id=A, subject="fixture-subject", membership=SimpleNamespace(role="owner")))
+    monkeypatch.setattr(psycopg, "connect", lambda dsn: captured.update(connected=dsn))
+    activation.build_pilot_routers(path, mode=NATIVE_WRITE_MODE)
+    request = SimpleNamespace(headers=SimpleNamespace(getlist=lambda name: ["Bearer fixture"]))
+    command = SimpleNamespace(appointment_id="a", prospect_id="p", host="h", event_type="e")
+    grant = captured["resolve_native_appointment_authority"](request, command)
+    monkeypatch.setenv("PGHOSTADDR", "127.0.0.1")
+    with pytest.raises(ValueError, match="libpq environment"):
+        grant.connect()
+    assert "connected" not in captured
+    assert os.environ["PGHOSTADDR"] == "127.0.0.1"
