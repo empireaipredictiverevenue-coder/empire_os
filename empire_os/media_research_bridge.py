@@ -191,6 +191,106 @@ def build_media_research_candidates(
     }
 
 
+# Fixed, previously reviewed owner evidence; search validates its own parents.
+_CAPTURED_ROOT = Path("/srv/empire_os/runtime/predictive_cloud/commercial_source_candidates_private")
+_CAPTURED_FILES = {
+    "commercial_hypotheses_3791dba17eb0a6718b31.json": "3791dba17eb0a6718b318edce758578cfab3760800edb9c076e451b5d6516045",
+    "knowledge_consumer_readback_ad45b8756a4f7557b06b.json": "ad45b8756a4f7557b06b8a678a9f7bb192d657b0fff88f085afd6f0ef0b41f6b",
+}
+_CAPTURED_QUERIES = ("intent modifiers", "data backed articles", "narrow utility",
+                     "fragmented information", "payable action", "prompt collection")
+
+
+def _pinned_captured_packs() -> list[dict[str, Any]]:
+    import os
+    import stat
+
+    documents = []
+    for name, digest in _CAPTURED_FILES.items():
+        if any(part.is_symlink() for part in (_CAPTURED_ROOT, *_CAPTURED_ROOT.parents)):
+            raise ValueError("symlinked evidence directory")
+        fd = os.open(_CAPTURED_ROOT / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= 1_000_000:
+                raise ValueError("invalid evidence file")
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                data = stream.read(1_000_001)
+        finally:
+            os.close(fd)
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError("evidence bytes changed")
+        documents.append(json.loads(data))
+    hypotheses, readback = documents
+    links, packs, rows = readback["hypothesis_links"], readback["packs"], hypotheses["proposed_hypotheses"]
+    if len(links) != 6 or len(packs) != 6 or len(rows) != 6:
+        raise ValueError("incomplete captured research")
+    if (readback.get("scope") != "company_internal_research_only"
+            or readback.get("execution_authority") != "none"
+            or readback.get("parent_hypotheses_sha256") != next(iter(_CAPTURED_FILES.values()))
+            or hypotheses.get("source_rights_verified") is not False
+            or hypotheses.get("production_admission") is not False):
+        raise ValueError("unsafe captured evidence")
+    result = []
+    for index in range(6):
+        ident = f"MC-{index + 1:02d}"
+        link, pack, hypothesis = links[index], packs[index], rows[index]
+        if (link["hypothesis"] != ident or hypothesis["id"] != ident
+                or pack["research_id"] != f"captured-research:{ident}"
+                or link["source_url"] != hypothesis["source_url"]):
+            raise ValueError("captured research linkage mismatch")
+        if (link["status"] != "HYPOTHESIS_DEFINED_NOT_EXECUTED"
+                or hypothesis["status"] != link["status"]
+                or pack.get("claims") != [] or pack.get("execution_authority") != "none"
+                or pack.get("public_publish_authorized") is not False
+                or pack.get("actual_revenue") is not False
+                or len(pack["sources"]) != 1
+                or pack["sources"][0]["source_ref"] != link["intake_ref"]
+                or pack["sources"][0]["rights_state"] != "UNVERIFIED_RESEARCH_REFERENCE_ONLY"):
+            raise ValueError("unsafe captured pack")
+        pack = dict(pack)
+        pack["sources"] = [*pack["sources"], MediaResearchSource(
+            source_ref=_source_ref(ident, link["source_url"]),
+            source_type="attributed_research_candidate", observed_at=None,
+            lineage_ref=link["source_url"], rights_state="UNVERIFIED_RESEARCH_REFERENCE_ONLY",
+        ).as_dict()]
+        pack.update({"hypothesis_id": ident, "hypothesis_status": link["status"],
+                     "source_rights_verified": False, "script_ready": False,
+                     "claim_verification_required": True,
+                     "automatic_script_generation_authorized": False})
+        result.append(pack)
+    return result
+
+
+def _verify_captured_search(packs: list[dict[str, Any]]) -> None:
+    from empire_os.knowledge_factory_intake import search_captured_research
+
+    for query, pack in zip(_CAPTURED_QUERIES, packs):
+        hits = search_captured_research({"scope": "company_internal_not_customer_tenant",
+                                         "query": query, "limit": 20, "kind": "web"})["results"]
+        matching = [hit for hit in hits if hit["intake_ref"] == pack["sources"][0]["source_ref"]
+                    and hit["source_url"] == pack["sources"][1]["lineage_ref"]
+                    and hit["evidence_ref"] == pack["sources"][0]["lineage_ref"]
+                    and hit["match_quality"] == "complete"]
+        if len(matching) != 1 or pack["examples"] != [matching[0]["summary"]]:
+            raise ValueError("captured research search mismatch")
+
+
+def _merge_captured(payload: dict[str, Any], packs: list[dict[str, Any]]) -> None:
+    candidates = payload["candidates"]
+    seen = {row.get("research_id") for row in candidates}
+    for pack in packs:
+        if pack["research_id"] not in seen:
+            candidates.append(pack)
+            seen.add(pack["research_id"])
+    payload["candidate_count"] = len(candidates)
+    payload["source_observation_count"] = sum(len(row.get("sources") or []) for row in candidates)
+    payload["captured_source_reference_count"] = sum(
+        len(row.get("sources") or []) for row in candidates
+        if str(row.get("research_id", "")).startswith("captured-research:MC-"))
+    payload["source_available"] = bool(candidates)
+
+
 def refresh_media_research_bridge(
     repo_root: Path,
     *,
@@ -207,6 +307,23 @@ def refresh_media_research_bridge(
         payload = merge_last30days_reports(payload, reports)
     if health.get("enabled") or health.get("state") != "NOT_CONFIGURED":
         payload["last30days_source_health"] = health
+    try:
+        expected = _pinned_captured_packs()
+    except (OSError, ValueError, KeyError, TypeError):
+        captured = []
+        payload["captured_research_status"] = "HELD_PINNED_CUSTODY_UNAVAILABLE"
+    else:
+        try:
+            _verify_captured_search(expected)
+            captured = expected
+            payload["captured_research_status"] = "AVAILABLE"
+        except (ImportError, OSError, ValueError, KeyError, TypeError):
+            previous = _read_json(repo_root / OUTPUT) or {}
+            prior = previous.get("candidates")
+            prior = prior if isinstance(prior, list) else []
+            captured = [pack for pack in expected if pack in prior]
+            payload["captured_research_status"] = "HELD_SEARCH_UNAVAILABLE_PINNED_REPLAY"
+    _merge_captured(payload, captured)
     if preview:
         return {**payload, "queue_written": False, "external_action_performed": False,
                 "database_write_performed": False}
