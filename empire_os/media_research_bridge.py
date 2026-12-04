@@ -291,6 +291,105 @@ def _merge_captured(payload: dict[str, Any], packs: list[dict[str, Any]]) -> Non
     payload["source_available"] = bool(candidates)
 
 
+# One public, keyless channel source, read only by the existing Media cycle.
+_GREG_CHANNEL = "UCPjNBjflYl0-HQtUvOx0Ibw"
+_GREG_FEED = "https://www.youtube.com/feeds/videos.xml?channel_id=" + _GREG_CHANNEL
+
+
+def _read_greg_feed() -> bytes:
+    from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+    class NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            raise ValueError("feed redirects are not accepted")
+
+    request = Request(_GREG_FEED, headers={"Accept": "application/atom+xml"})
+    with build_opener(NoRedirect()).open(request, timeout=8) as response:
+        data = response.read(500_001)
+    if len(data) > 500_000:
+        raise ValueError("feed too large")
+    return data
+
+
+def _greg_feed_packs(data: bytes, observed_at: str) -> list[dict[str, Any]]:
+    import re
+    import xml.etree.ElementTree as ET
+
+    if len(data) > 500_000 or b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper():
+        raise ValueError("unsafe feed")
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as exc:
+        raise ValueError("invalid feed") from exc
+    atom = "{http://www.w3.org/2005/Atom}"
+    yt = "{http://www.youtube.com/xml/schemas/2015}"
+    root_channel = _GREG_CHANNEL.removeprefix("UC")
+    if (root.tag != atom + "feed"
+            or root.findtext(yt + "channelId") != root_channel
+            or root.findtext(atom + "id") != "yt:channel:" + root_channel):
+        raise ValueError("unexpected channel")
+    entries = root.findall(atom + "entry")
+    if len(entries) > 50:
+        raise ValueError("too many entries")
+    packs = []
+    seen = set()
+    for entry in entries:
+        video = entry.findtext(yt + "videoId") or ""
+        channel = entry.findtext(yt + "channelId") or ""
+        title = _clean(entry.findtext(atom + "title"))
+        published = entry.findtext(atom + "published") or ""
+        try:
+            stamp = datetime.fromisoformat(published.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if (channel != _GREG_CHANNEL or not re.fullmatch(r"[A-Za-z0-9_-]{11}", video)
+                or not title or len(title) > 200 or stamp.tzinfo is None or video in seen):
+            continue
+        seen.add(video)
+        url = "https://www.youtube.com/watch?v=" + video
+        source = MediaResearchSource(source_ref=f"youtube:{_GREG_CHANNEL}:{video}",
+            source_type="youtube_public_feed_metadata", observed_at=observed_at,
+            lineage_ref=url, rights_state="UNVERIFIED_RESEARCH_REFERENCE_ONLY")
+        pack = MediaResearchPack(research_id=f"media-research:youtube:{_GREG_CHANNEL}:{video}",
+            topic=title, thesis="Publisher title is a research lead; verify independently.",
+            audience="internal research operators", sources=(source,), claims=(),
+            uncertainty=("Publisher metadata is not a transcript, independent evidence, or verified claim.",
+                         "Source rights, commercial demand and outcomes are unverified."),
+            generated_at=observed_at).as_dict()
+        pack.update({"channel_id": _GREG_CHANNEL, "video_id": video,
+                     "published_at": stamp.isoformat(), "feed_url": _GREG_FEED,
+                     "source_rights_verified": False, "transcript_verified": False,
+                     "script_ready": False, "verified_claim_count": 0,
+                     "claim_verification_required": True,
+                     "automatic_script_generation_authorized": False})
+        packs.append(pack)
+    return packs
+
+
+def _merge_greg_feed(payload: dict[str, Any], *, enabled: bool) -> None:
+    if not enabled:
+        payload["greg_feed_health"] = {"status": "NOT_FETCHED", "source_url": _GREG_FEED}
+        return
+    try:
+        observed_at = datetime.now(timezone.utc).isoformat()
+        packs = _greg_feed_packs(_read_greg_feed(), observed_at)
+    except (OSError, ValueError, TimeoutError):
+        payload["greg_feed_health"] = {"status": "UNAVAILABLE", "source_url": _GREG_FEED}
+        return
+    candidates = payload["candidates"]
+    seen = {row.get("research_id") for row in candidates}
+    for pack in packs:
+        if pack["research_id"] not in seen:
+            candidates.append(pack)
+            seen.add(pack["research_id"])
+    payload["greg_feed_health"] = {"status": "AVAILABLE" if packs else "NO_VALID_ENTRIES",
+                                   "source_url": _GREG_FEED, "observed_at": observed_at,
+                                   "valid_video_count": len(packs)}
+    payload["candidate_count"] = len(candidates)
+    payload["source_observation_count"] = sum(len(row.get("sources") or []) for row in candidates)
+    payload["source_available"] = bool(candidates)
+
+
 def refresh_media_research_bridge(
     repo_root: Path,
     *,
@@ -324,6 +423,7 @@ def refresh_media_research_bridge(
             captured = [pack for pack in expected if pack in prior]
             payload["captured_research_status"] = "HELD_SEARCH_UNAVAILABLE_PINNED_REPLAY"
     _merge_captured(payload, captured)
+    _merge_greg_feed(payload, enabled=enable_last30days_fetch and not preview)
     if preview:
         return {**payload, "queue_written": False, "external_action_performed": False,
                 "database_write_performed": False}

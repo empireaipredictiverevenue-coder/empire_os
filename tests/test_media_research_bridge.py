@@ -81,6 +81,7 @@ def test_missing_research_stays_unavailable():
 def test_refresh_writes_only_media_runtime_input(tmp_path, monkeypatch):
     from empire_os import media_research_bridge as bridge
     monkeypatch.setattr(bridge, "_pinned_captured_packs", lambda: [])
+    monkeypatch.setattr(bridge, "_read_greg_feed", lambda: (_ for _ in ()).throw(OSError("offline")))
     monkeypatch.setattr(bridge, "_verify_captured_search", lambda packs: None)
     source = tmp_path / "runtime/opportunity_radar/research_latest.json"
     source.parent.mkdir(parents=True)
@@ -180,3 +181,71 @@ empty = bridge.refresh_media_research_bridge(root, preview=True, enable_last30da
 assert not empty['source_available'] and empty['source_observation_count'] == 0
 '''
     subprocess.run([sys.executable, '-c', script, str(module), str(tmp_path)], check=True)
+
+
+def test_greg_feed_validation_dedupe_and_replay(monkeypatch, tmp_path):
+    from empire_os import media_research_bridge as bridge
+
+    def entry(video="fEq_UxAnMVg", channel=bridge._GREG_CHANNEL, title="Publisher title", published="2026-12-03T16:00:03Z"):
+        return f"<entry><yt:videoId>{video}</yt:videoId><yt:channelId>{channel}</yt:channelId><title>{title}</title><published>{published}</published></entry>"
+    def feed(entries, channel=bridge._GREG_CHANNEL[2:], prefix="yt:channel:"):
+        return (f'<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015"><id>{prefix}{channel}</id><yt:channelId>{channel}</yt:channelId>{entries}</feed>').encode()
+    data = feed(entry() + entry() + entry(video="bad") + entry(channel="wrong") + entry(title="") + entry(published="invalid"))
+    first = bridge._greg_feed_packs(data, "2026-12-04T00:00:00+00:00")
+    assert len(first) == 1
+    assert first == bridge._greg_feed_packs(data, "2026-12-04T00:00:00+00:00")
+    pack = first[0]
+    assert pack["video_id"] == "fEq_UxAnMVg" and pack["claims"] == []
+    assert not pack["script_ready"] and not pack["public_publish_authorized"] and not pack["source_rights_verified"]
+    assert pack["sources"][0]["lineage_ref"] == "https://www.youtube.com/watch?v=fEq_UxAnMVg"
+    import pytest
+    for invalid in (b"", b"<!DOCTYPE x><x/>", feed(entry(), "other"), feed(entry(), prefix="yt:video:"),
+                    feed(entry(), channel=bridge._GREG_CHANNEL)):
+        with pytest.raises(ValueError):
+            bridge._greg_feed_packs(invalid, "2026-12-04T00:00:00+00:00")
+    assert bridge._greg_feed_packs(feed(""), "2026-12-04T00:00:00+00:00") == []
+    monkeypatch.setattr(bridge, "_read_greg_feed", lambda: data)
+    payload = bridge.build_media_research_candidates(research_payload())
+    original = payload["candidates"][0]
+    bridge._merge_greg_feed(payload, enabled=True)
+    bridge._merge_greg_feed(payload, enabled=True)
+    assert payload["candidate_count"] == 2 and payload["candidates"][0] == original
+    assert payload["source_observation_count"] == 3
+    assert payload["greg_feed_health"]["status"] == "AVAILABLE"
+    monkeypatch.setattr(bridge, "_read_greg_feed", lambda: (_ for _ in ()).throw(OSError("offline")))
+    prior = list(payload["candidates"])
+    bridge._merge_greg_feed(payload, enabled=True)
+    assert payload["greg_feed_health"]["status"] == "UNAVAILABLE" and payload["candidates"] == prior
+    bridge._merge_greg_feed(payload, enabled=False)
+    assert payload["greg_feed_health"]["status"] == "NOT_FETCHED"
+
+
+def test_greg_existing_cycle_preserves_other_sources(monkeypatch, tmp_path):
+    from empire_os import media_research_bridge as bridge
+    channel = bridge._GREG_CHANNEL
+    data = (f'<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015">'
+            f'<id>yt:channel:{channel[2:]}</id><yt:channelId>{channel[2:]}</yt:channelId><entry><yt:channelId>{channel}</yt:channelId>'
+            '<yt:videoId>fEq_UxAnMVg</yt:videoId><title>Voice AI</title>'
+            '<published>2026-12-03T16:00:03Z</published></entry></feed>').encode()
+    source = tmp_path / bridge.OPPORTUNITY_RESEARCH
+    source.parent.mkdir(parents=True)
+    source.write_text(json.dumps(research_payload()))
+    monkeypatch.setattr(bridge, '_read_greg_feed', lambda: data)
+    monkeypatch.setattr(bridge, 'read_and_refresh_last30days', lambda *a, **k: ([{}], {'enabled': False, 'state': 'NOT_CONFIGURED'}))
+    def merge(payload, reports):
+        payload['candidates'].extend({'research_id': f'media-research:last30days:{n}', 'sources': [{'source_ref': str(n)}]} for n in range(4))
+        return payload
+    monkeypatch.setattr(bridge, 'merge_last30days_reports', merge)
+    captured = bridge._pinned_captured_packs()
+    monkeypatch.setattr(bridge, '_pinned_captured_packs', lambda: captured)
+    monkeypatch.setattr(bridge, '_verify_captured_search', lambda packs: None)
+    result = bridge.refresh_media_research_bridge(tmp_path, enable_last30days_fetch=True)
+    assert result['candidate_count'] == 12
+    assert sum(p['research_id'].startswith('captured-research:MC-') for p in result['candidates']) == 6
+    assert sum(p['research_id'].startswith('media-research:last30days:') for p in result['candidates']) == 4
+    assert result['greg_feed_health']['valid_video_count'] == 1
+    replay = bridge.refresh_media_research_bridge(tmp_path, enable_last30days_fetch=True)
+    assert [p['research_id'] for p in replay['candidates']] == [p['research_id'] for p in result['candidates']]
+    monkeypatch.setattr(bridge, '_read_greg_feed', lambda: (_ for _ in ()).throw(AssertionError('preview fetched')))
+    preview = bridge.refresh_media_research_bridge(tmp_path, preview=True)
+    assert preview['greg_feed_health']['status'] == 'NOT_FETCHED'
