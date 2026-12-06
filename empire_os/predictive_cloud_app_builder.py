@@ -204,7 +204,8 @@ def app_spec_from_brief(
     })
 
 
-def build_private_app_proposal(spec: AppSpec, *, repo_root: str | Path) -> dict[str, Any]:
+def build_private_app_proposal(spec: AppSpec, *, repo_root: str | Path,
+                              request_id: str | None = None) -> dict[str, Any]:
     if not isinstance(spec, AppSpec):
         raise TypeError("spec must be a validated AppSpec")
     # Recompute DesignOS from the actual checkout at the action boundary.
@@ -247,7 +248,7 @@ def build_private_app_proposal(spec: AppSpec, *, repo_root: str | Path) -> dict[
         "\nDESIGNOS_BRIEF=" + json.dumps(dict(spec.design_brief), sort_keys=True)
     )
     request = ExecutionRequest(
-        request_id=f"predictive-cloud-app-{spec.app_id}-v2",
+        request_id=request_id or f"predictive-cloud-app-{spec.app_id}-v2",
         capability="backend_code", department="predictive_cloud",
         objective=objective, authority="internal_write", risk_class="low",
         source_ref=spec.source_ref, base_branch="agent/data-cloud-wave4",

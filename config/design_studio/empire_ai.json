@@ -1,0 +1,83 @@
+{
+  "schema_version": "empire.design.profile.v1",
+  "brand_id": "empire-ai",
+  "scope": "empire",
+  "tenant_id": "empire-core",
+  "display_name": "Empire AI — Predictive Revenue",
+  "approval_status": "founder_reference",
+  "approval_ref": "apps/empire-public-site/public/brand/SOURCE.md",
+  "logo_ref": "/brand/empire-ai-official-brand-logo-lockup.png",
+  "palette": {
+    "navy": "#020817",
+    "surface": "#081A30",
+    "electric_blue": "#168CFF",
+    "silver": "#94A3B8",
+    "text": "#F5F9FF"
+  },
+  "typography": {
+    "heading": "Empire Satoshi",
+    "body": "Empire Satoshi"
+  },
+  "voice": [
+    "specific",
+    "evidence-led",
+    "premium",
+    "commercially clear"
+  ],
+  "forbidden": [
+    "invented metrics",
+    "generic purple SaaS gradients",
+    "unlicensed imagery",
+    "unapproved logo substitutions",
+    "legacy E/hexagon mark",
+    "AI-generated substitute logo",
+    "unverified alternate tagline"
+  ],
+  "asset_rights_refs": [
+    "apps/empire-public-site/public/brand/SOURCE.md",
+    "docs/evidence/flagship_founder_orbital_logo_20261017.md"
+  ],
+  "permitted_surfaces": [
+    "website",
+    "landing_page",
+    "crm",
+    "roi_calculator",
+    "newsletter",
+    "article",
+    "social",
+    "thumbnail",
+    "storyboard"
+  ],
+  "logo_sha256": "a89c4e6c179e6fdeb5ae1e5b140d1c6007a4f359d633f51390a9fc7a1f79a64c",
+  "tagline": "PREDICTIVE REVENUE INFRASTRUCTURE",
+  "primary_visual_reference": "Empire AI Futuristic Brand Identity Board.png",
+  "creative_style_reference": "Empire AI Cyber-Tech Brand Kit.png",
+  "board_palette": {
+    "deep_navy": "#050A1F",
+    "cobalt": "#0066FF",
+    "electric_blue": "#00D4FF",
+    "ice": "#E6F1FF",
+    "slate": "#94A3B8"
+  },
+  "social_visual_lock": {
+    "lock_id": "empire-cinematic-blue-silver-20261101",
+    "approval_status": "founder_approved_visual_direction",
+    "reference_filename": "empire_ai_predictive_revenue_intelligence.png",
+    "reference_sha256": "e858d88d439594259c78560781e9eeeda2ff95f0a5935d91d6736e3ec5923070",
+    "palette": {
+      "deep_navy": "#050A1F",
+      "cobalt": "#0066FF",
+      "electric_cyan": "#00D4FF",
+      "ice": "#E6F1FF",
+      "silver": "#94A3B8"
+    },
+    "look": "cinematic three-dimensional orbital Earth, architectural depth, metallic silver, cold blue/cyan reflections, crisp editorial layout",
+    "avoid": ["gold", "amber", "orange", "warm sunset", "generic wave grids", "fabricated performance numbers", "generated substitute logo", "dense feature rows on cover"],
+    "channels": ["linkedin", "instagram", "facebook", "media_os"],
+    "source_logo_composite_required": true,
+    "final_visual_review_required": true,
+    "publish_authorized": false
+  },
+  "website_header_logo_ref": "/brand/empire-ai-primary-orbital-a-founder-approved.png",
+  "website_header_logo_sha256": "55e98ad2ae182991d95908738135779102beb81818cd7c3607a3a49e1f2aa596"
+}
