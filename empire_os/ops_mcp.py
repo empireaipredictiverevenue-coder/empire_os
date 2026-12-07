@@ -40,6 +40,7 @@ from empire_os.ops_core import (
     service_status,
     write_repo_file,
 )
+from empire_os.remote_commander import execute as remote_execute
 
 class StaticOpsTokenVerifier(TokenVerifier):
     def __init__(self, token: str, resource: str) -> None:
@@ -60,9 +61,9 @@ class StaticOpsTokenVerifier(TokenVerifier):
 def _build_server() -> MCPServer:
     common = {
         "name": "empire_ops_mcp",
-        "title": "Empire Ops MCP",
-        "description": "Audited server-native operations for EmpireOS.",
-        "version": "0.2.0",
+        "title": "Empire Remote Commander",
+        "description": "Empire-owned audited remote operations for EmpireOS.",
+        "version": "1.0.0",
         "instructions": (
             "Operate only within the EmpireOS repository and explicit allowlists. "
             "Never treat tool output as commercial truth unless backed by canonical evidence."
@@ -118,23 +119,19 @@ def ops_health() -> dict[str, Any]:
         "empire_ops_health",
         {},
         lambda: {
-            "ok": True,
-            "service": "empire-ops-mcp",
-            "version": "0.2.0",
-            "repo": "/srv/empire_os",
+            **remote_execute("health", {}),
             "http_bearer_auth": bool(
                 os.getenv("EMPIRE_OPS_MCP_BEARER_TOKEN", "").strip()
             ),
             "privileged_helper": PRIVILEGED_SOCKET.exists(),
             "privileged_units": sorted(PRIVILEGED_ALLOWED_UNITS),
-            "general_shell": False,
         },
     )
 
 
 @server.tool(name="empire_repo_status", structured_output=True)
 def repo_status() -> dict[str, Any]:
-    return _record("empire_repo_status", {}, git_status)
+    return _record("empire_repo_status", {}, lambda: remote_execute("repo_status", {}))
 
 
 @server.tool(name="empire_repo_log", structured_output=True)
@@ -142,7 +139,7 @@ def repo_log(limit: int = 8) -> dict[str, Any]:
     return _record(
         "empire_repo_log",
         {"limit": limit},
-        lambda: git_log(limit),
+        lambda: remote_execute("repo_log", {"limit": limit}),
     )
 
 
@@ -151,7 +148,7 @@ def repo_diff(path: str = "", staged: bool = False) -> dict[str, Any]:
     return _record(
         "empire_repo_diff",
         {"path": path, "staged": staged},
-        lambda: git_diff(path or None, staged=staged),
+        lambda: remote_execute("repo_diff", {"path": path, "staged": staged}),
     )
 
 
@@ -160,16 +157,35 @@ def file_read(path: str, offset: int = 0, limit: int = 40000) -> dict[str, Any]:
     return _record(
         "empire_file_read",
         {"path": path, "offset": offset, "limit": limit},
-        lambda: read_repo_file(path, offset=offset, limit=limit),
+        lambda: remote_execute("file_read", {"path": path, "offset": offset, "limit": limit}),
     )
 
 
 @server.tool(name="empire_file_write", structured_output=True)
-def file_write(path: str, content: str, append: bool = False) -> dict[str, Any]:
+def file_write(
+    path: str,
+    content: str,
+    append: bool = False,
+    expected_sha256: str = "",
+) -> dict[str, Any]:
     return _record(
         "empire_file_write",
-        {"path": path, "append": append, "content_chars": len(content)},
-        lambda: write_repo_file(path, content, append=append),
+        {
+            "path": path,
+            "append": append,
+            "content_chars": len(content),
+            "expected_sha256_supplied": bool(expected_sha256),
+        },
+        lambda: remote_execute(
+            "file_write",
+            {
+                "path": path,
+                "content": content,
+                "append": append,
+                "expected_sha256": expected_sha256 or None,
+            },
+            allow_write=True,
+        ),
     )
 
 
@@ -178,7 +194,92 @@ def system_service_status(unit: str) -> dict[str, Any]:
     return _record(
         "empire_service_status",
         {"unit": unit},
-        lambda: service_status(unit),
+        lambda: remote_execute("service_status", {"unit": unit}),
+    )
+
+
+@server.tool(name="empire_directory_list", structured_output=True)
+def directory_list(path: str = "", limit: int = 200) -> dict[str, Any]:
+    return _record(
+        "empire_directory_list",
+        {"path": path, "limit": limit},
+        lambda: remote_execute(
+            "directory_list",
+            {"path": path, "limit": limit},
+        ),
+    )
+
+
+@server.tool(name="empire_repo_search", structured_output=True)
+def repo_search(
+    query: str,
+    path: str = "",
+    limit: int = 100,
+) -> dict[str, Any]:
+    return _record(
+        "empire_repo_search",
+        {"query": query, "path": path, "limit": limit},
+        lambda: remote_execute(
+            "repo_search",
+            {"query": query, "path": path, "limit": limit},
+        ),
+    )
+
+
+@server.tool(name="empire_journal_tail", structured_output=True)
+def journal_tail(unit: str, lines: int = 120) -> dict[str, Any]:
+    return _record(
+        "empire_journal_tail",
+        {"unit": unit, "lines": lines},
+        lambda: remote_execute(
+            "journal_tail",
+            {"unit": unit, "lines": lines},
+        ),
+    )
+
+
+@server.tool(name="empire_runtime_health", structured_output=True)
+def runtime_health() -> dict[str, Any]:
+    return _record(
+        "empire_runtime_health",
+        {},
+        lambda: remote_execute("runtime_health", {}),
+    )
+
+
+@server.tool(name="empire_process_list", structured_output=True)
+def process_list(limit: int = 80) -> dict[str, Any]:
+    return _record(
+        "empire_process_list",
+        {"limit": limit},
+        lambda: remote_execute("process_list", {"limit": limit}),
+    )
+
+
+@server.tool(name="empire_system_metrics", structured_output=True)
+def system_metrics() -> dict[str, Any]:
+    return _record(
+        "empire_system_metrics",
+        {},
+        lambda: remote_execute("system_metrics", {}),
+    )
+
+
+@server.tool(name="empire_listening_ports", structured_output=True)
+def listening_ports() -> dict[str, Any]:
+    return _record(
+        "empire_listening_ports",
+        {},
+        lambda: remote_execute("listening_ports", {}),
+    )
+
+
+@server.tool(name="empire_credential_status", structured_output=True)
+def credential_status() -> dict[str, Any]:
+    return _record(
+        "empire_credential_status",
+        {},
+        lambda: remote_execute("credential_status", {}),
     )
 
 
@@ -240,43 +341,19 @@ def environment_key_status(keys: list[str]) -> dict[str, Any]:
     return _record(
         "empire_env_key_status",
         {"keys": keys},
-        lambda: {"keys": env_key_status(keys)},
+        lambda: remote_execute("env_key_status", {"keys": keys}),
     )
 
 
 @server.tool(name="empire_run_check", structured_output=True)
 def run_check(check: str, target: str = "") -> dict[str, Any]:
-    allowed = {
-        "git_diff_check": lambda: run_command(["git", "diff", "--check"]),
-        "pytest_file": lambda: run_command(
-            [
-                "/srv/empire_os/.venv/bin/python",
-                "-m",
-                "pytest",
-                "-q",
-                str(Path(target)),
-            ],
-            timeout=120,
-        ),
-        "python_compile": lambda: run_command(
-            [
-                "/srv/empire_os/.venv/bin/python",
-                "-m",
-                "py_compile",
-                str(Path(target)),
-            ],
-            timeout=30,
-        ),
-    }
-    if check not in allowed:
-        raise ValueError("check not allowlisted")
-    if check in {"pytest_file", "python_compile"}:
-        from empire_os.ops_core import safe_repo_path
-        safe_repo_path(target)
     return _record(
         "empire_run_check",
         {"check": check, "target": target},
-        allowed[check],
+        lambda: remote_execute(
+            "run_check",
+            {"check": check, "target": target},
+        ),
     )
 
 
@@ -287,42 +364,24 @@ def founder_directive_ingest(
     priority: int = 90,
     source: str = "ops_mcp",
 ) -> dict[str, Any]:
-    if priority < 0 or priority > 100:
-        raise ValueError("priority must be between 0 and 100")
-    clean_source = str(source or "ops_mcp").strip()
-    if clean_source not in {
+    if str(source or "ops_mcp").strip() not in {
         "ops_mcp", "founder_chat", "founder_console", "founder_voice",
         "founder",
     }:
         raise ValueError("directive source not allowlisted")
-
-    def _ingest() -> dict[str, Any]:
-        directive, created = FounderDirectiveStore(
-            Path("/srv/empire_os")
-        ).ingest(
-            text,
-            source=clean_source,
-            title=title or None,
-            priority=priority,
-            metadata={"ingested_via": "empire_ops_mcp"},
-        )
-        return {
-            "ok": True,
-            "created": created,
-            "directive": directive.as_dict(),
-            "planning_automatic": True,
-            "production_execution_automatic": False,
-        }
-
     return _record(
         "empire_founder_directive_ingest",
         {
             "title": title,
             "priority": priority,
-            "source": clean_source,
+            "source": source,
             "text_chars": len(str(text or "")),
         },
-        _ingest,
+        lambda: remote_execute(
+            "founder_directive_ingest",
+            {"text": text, "title": title, "priority": priority},
+            allow_write=True,
+        ),
     )
 
 
