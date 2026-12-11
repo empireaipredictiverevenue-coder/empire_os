@@ -46,7 +46,7 @@ class SyntheticAgentAntiRepetitionTests(unittest.TestCase):
     def _seed_failure(self, agent, decision):
         signature = SyntheticAgent._action_signature("publish_draft", decision)
         agent._memory_path.write_text(
-            json.dumps({"sig": signature, "success": False, "cycle": 1}) + "\\n",
+            json.dumps({"sig": signature, "success": False, "cycle": 1}) + "\n",
             encoding="utf-8",
         )
 
