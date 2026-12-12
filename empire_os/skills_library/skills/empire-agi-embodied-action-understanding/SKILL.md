@@ -31,3 +31,8 @@ Do not assume an action is permitted because it is possible, fail to verify post
 
 ## Empire integration
 Predictive Cloud predicts consequences; AgentOS coordinates digital agents; governance authorises action; EIF executes models. No new robotics or action platform is implied.
+
+
+## Evidence contract
+
+Record the observed environment state and source, action set, feasibility constraints, predicted consequences, risk, policy/permission decision, execution receipt if separately authorised, observed post-action state and prediction error. Label simulated actions and results separately from real execution.
