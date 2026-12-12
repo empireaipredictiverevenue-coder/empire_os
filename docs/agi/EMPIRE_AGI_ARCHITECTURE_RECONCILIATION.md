@@ -76,7 +76,7 @@ The baseline contains:
 
 ### Current registry fact versus historical documentation
 
-The inspected baseline's `config/skill_trust_registry.json` contains **11 approved entries**. Each inspected approval is scoped to `advisory_instruction_only`, sets `external_execution_authority=none`, and does not claim independent skill quality verification. The SkillForge completion report's statement of zero approved packs describes its earlier 9 October 2026 acceptance snapshot; it must not be repeated as the current checked-in registry count.
+The inspected baseline's `config/skill_trust_registry.json` contains **12 approved entries**. Each inspected approval is scoped to `advisory_instruction_only`, sets `external_execution_authority=none`, and does not claim independent skill quality verification. The SkillForge completion report's statement of zero approved packs describes its earlier 9 October 2026 acceptance snapshot; it must not be repeated as the current checked-in registry count.
 
 The 23 new candidate skills have no trust-registry approvals and no task-selector mappings in this PR. The existing loader requires an exact approved digest. Therefore the PR does not activate or load these candidates.
 
