@@ -33,3 +33,8 @@ G-Brain owns integrated causal reasoning; Predictive Cloud models outcomes; OLAT
 
 ## Authority
 Advisory only. No external action, data mutation or operational authority is granted.
+
+
+## Evidence contract
+
+Record the question, target population, cause and outcome definitions, time window, source provenance, causal graph and assumptions, confounders/selection risks, identification strategy, sensitivity checks, estimate and uncertainty where identified, alternative explanations, and explicit UNKNOWN/HOLD reasons. Distinguish observed association, intervention estimate and counterfactual claim.
