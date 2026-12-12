@@ -34,3 +34,14 @@ Empire AGI reasons and plans; AgentOS coordinates delegated work; Decision and G
 
 ## Evidence contract
 Record the originating objective and delegation evidence, permitted scope, resource limits, required approval points, stop/revocation conditions and the independent policy decision. A proposed action is not an execution receipt; report actual execution only when separately evidenced.
+
+
+## Dependencies
+
+Verified objective/delegation record; Decision and Governance policy decision; AgentOS capability and execution boundary; stop/revocation evidence.
+
+## Deterministic acceptance checks
+
+For each proposed action, trace it to the delegated objective; reject any action outside scope or without independent approval; demonstrate stop/revocation path in a test case; distinguish proposed action from executed receipt.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
