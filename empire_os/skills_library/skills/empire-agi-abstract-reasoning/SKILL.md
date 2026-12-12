@@ -38,3 +38,14 @@ Evidence must retain the source examples and counterexamples, their provenance, 
 ## Authority
 
 Advisory reasoning only. A proposed concept or abstraction is not verified knowledge, a scientific discovery or authority to act. Preserve counterexamples and require independent validation before durable knowledge promotion or external use.
+
+
+## Dependencies
+
+G-Brain reasoning interface; provenance-bearing examples and counterexamples; a held-out set kept outside concept formation.
+
+## Deterministic acceptance checks
+
+Confirm every proposed invariant cites at least two source examples; include one counterexample or explicitly record none found; derive a prediction before revealing held-out cases; record pass/fail and scope limits for each held-out case.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
