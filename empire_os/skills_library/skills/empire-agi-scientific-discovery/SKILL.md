@@ -42,3 +42,14 @@ Record the research question, literature/source versions, gap and competing hypo
 ## Authority
 
 Research guidance only. Run only authorised sandbox computation. Physical, human-subject, medical, financial, external or consequential experiments and publication require separate explicit approval. This skill cannot acquire restricted data, train or release models, contact participants or represent a hypothesis as a validated discovery.
+
+
+## Dependencies
+
+Existing Scientific Agent and empire-scientific-evidence-diligence workflow; source/literature provenance and rights; OLATH DB records; authorised sandbox protocol; independent replication evidence. Content contribution only; do not create a second scientific agent.
+
+## Deterministic acceptance checks
+
+Record question, competing hypotheses, controls, variables and preregistered protocol where applicable; distinguish simulation from experiment; retain negative results and source rights; mark replication status explicitly; no claim of discovery without independent validation.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
