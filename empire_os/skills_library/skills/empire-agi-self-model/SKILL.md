@@ -36,3 +36,14 @@ G-Brain reasons about capability; MEMOS retains history; AgentOS supplies task s
 ## Evidence contract
 
 Record the capability source, measurement date/version, relevant task baseline, measured successes and failures, confidence calibration, known limitations, resource and dependency state, uncertainty and evidence supporting each self-assessment. Separate measured capability from self-description.
+
+
+## Dependencies
+
+Verified capability registry and benchmark records; task requirements; model/runtime health and execution receipts; MEMOS versioned history; independent calibration dataset.
+
+## Deterministic acceptance checks
+
+Every capability claim must cite a measured record and version/date; separate self-description from measured result; compare task requirements with verified capability; unsupported capability claims are UNKNOWN; self-assessment cannot alter permissions.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
