@@ -91,8 +91,19 @@ The other 17 candidates can remain distinct method documents for further evaluat
 6. Build independently labelled positive, negative, adversarial and held-out cases; compare baseline and candidate outputs. Do not let the candidate skill author its own gold labels or certify itself.
 7. Run existing promotion preflight against exact candidate digests. Any trust registry, selector, role mapping, Knowledge Garden activation or runtime change requires its own explicit approval.
 
-## 5. Non-actions
+## 5. Evaluation execution boundary
+
+The existing scripts were inspected at source level:
+- `scripts/skillforge_evaluate.py` enumerates the local SkillForge catalogue and calls the deterministic static evaluator. It is read-only and reports `agent_quality_verified=false` and `approved=false`; it still requires execution in a verified checkout.
+- `scripts/skillforge_benchmark.py` scores already-produced baseline/candidate outputs against supplied holdout labels. It does not run agents or independently verify label provenance.
+- `scripts/skillforge_promotion_preflight.py` renders a blocked/ready review plan; it has no trust-registry write path and still requires independent labels, security/privacy/IP review and founder approval for the exact digest.
+- The current CI workflow targets pull requests into `main` and `agent/data-cloud-wave4`. PR #181 currently targets `fix/search-fabric-atomic-archive-reconciled-20261207`; no workflow run exists for its current HEAD. The workflow's test list does not run the SkillForge evaluator or paired benchmark.
+- The repository contains related tests for department skill preflight and Astra skill advice, but those do not establish candidate quality for these 23 skills.
+
+Therefore this review did not claim a CLI/test/benchmark run. The GitHub file interface is read-only and no verified repository execution environment was available. No workflow was dispatched and no CI configuration was changed.
+
+## 6. Non-actions
 
 No existing approved skill was edited. No digest pin, trust registry entry, selector mapping, role mapping, Knowledge Garden state, runtime code or production configuration was changed. No new agent, service, router, scheduler, database, simulator, memory or governance system was created. No model training, ingestion, embedding refresh, deployment, migration, restart, spending or external action occurred.
 
-**Disposition:** Owner overlap review documented. The 23-lesson research curriculum remains intact. Six candidate skills are classified as owner-method consolidation candidates rather than standalone operational promotions. The other 17 remain unapproved advisory method candidates. Actual SkillForge execution and independent quality evaluation remain outstanding.
+**Disposition:** Owner overlap review documented. The 23-lesson research curriculum remains intact. Six candidate skills are classified as owner-method consolidation candidates rather than standalone operational promotions. The other 17 remain unapproved advisory method candidates. Source-level evaluation contracts are verified; actual SkillForge CLI execution, relevant regression tests and independent quality evaluation remain outstanding.
