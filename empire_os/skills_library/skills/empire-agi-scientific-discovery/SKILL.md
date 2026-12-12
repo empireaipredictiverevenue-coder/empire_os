@@ -32,3 +32,13 @@ Never fabricate citations or data, p-hack, present simulation as real-world evid
 
 ## Empire integration
 G-Brain coordinates scientific reasoning; OLATH DB stores research datasets; Predictive Cloud supports simulations; MEMOS preserves findings. Human approval is required for physical, human-subject, consequential or external experiments and publication.
+
+
+## Evidence contract
+
+Record the research question, literature/source versions, gap and competing hypotheses, data provenance/rights, preregistered protocol where applicable, controls, variables, code/model versions, sandbox conditions, results including negative findings, uncertainty, reproducibility, replication status and evidence classification. Distinguish idea, hypothesis, simulation, experiment and independent validation.
+
+
+## Authority
+
+Research guidance only. Run only authorised sandbox computation. Physical, human-subject, medical, financial, external or consequential experiments and publication require separate explicit approval. This skill cannot acquire restricted data, train or release models, contact participants or represent a hypothesis as a validated discovery.
