@@ -36,3 +36,14 @@ Predictive Cloud supplies prediction errors and scenario uncertainty; G-Brain ev
 ## Evidence contract
 
 Record the knowledge gap, why it matters, current belief and evidence, candidate investigations, expected information/decision value, cost and risk assumptions, permitted research scope, stopping rule, new evidence and residual uncertainty. Do not claim information gain without a before/after evidence basis.
+
+
+## Dependencies
+
+MEMOS open-question history; evidence and prediction-error references from the owning system; bounded research permissions; cost/risk and stopping criteria.
+
+## Deterministic acceptance checks
+
+State the unknown and its decision relevance; compare candidate investigations using explicit value, cost and risk assumptions; reject any investigation outside permitted scope; define a stopping rule; do not claim information gain without before/after evidence.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
