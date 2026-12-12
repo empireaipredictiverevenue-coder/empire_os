@@ -108,8 +108,12 @@ Therefore:
 6. Run existing promotion preflight for exact skill digests. Keep all candidates unapproved until independent review and separate founder approval.
 7. Do not modify the trust registry, task selector, role mappings, Knowledge Garden ACTIVE state or runtime loader as part of this review.
 
-## 7. Non-actions and disposition
+## 7. Owner-overlap reconciliation
+
+The detailed 23-skill owner matrix and consolidation decisions are recorded in `docs/agi/EMPIRE_AGI_SKILL_OWNER_OVERLAP_REVIEW.md`. Six candidates are not standalone operational promotion candidates: cognitive orchestration, goal planning, continual learning, intelligence evaluation, governance/control and scientific discovery. Their useful methods may be folded into existing owner documentation or existing skills only through separate review. The other 17 remain distinct advisory method candidates, not approved runtime skills. No existing approved skill was modified.
+
+## 8. Non-actions and disposition
 
 Twenty-one candidate SKILL.md files received documentation-only corrections: 19 received skill-specific Evidence contract sections and 11 received explicit Authority boundaries (with overlap between those sets). The two candidates that already met the static contract were not changed. No trust registry, task mapping, runtime code, Knowledge Garden state or production configuration was changed. No data was ingested; no embeddings were refreshed; no model was trained, fine-tuned or promoted; no deployment, migration, restart, spending or external action occurred.
 
-**Disposition:** Initial structural failures were corrected in 21 draft skill files. A second predicate replay confirms 23/23 satisfy the existing static structure. All 23 remain unapproved drafts. The six owner-overlap areas above still require consolidation decisions. No independent skill-quality or agent A/B result exists; the existing SkillForge CLI and test suite still need to be run in a verified checkout.
+**Disposition:** Initial structural failures were corrected in 21 draft skill files. A second predicate replay confirms 23/23 satisfy the existing static structure. All 23 remain unapproved drafts. The owner-overlap review classifies six candidates as owner-method consolidation candidates and 17 as distinct advisory method candidates. No independent skill-quality or agent A/B result exists; the existing SkillForge CLI and test suite still need to be run in a verified checkout.
