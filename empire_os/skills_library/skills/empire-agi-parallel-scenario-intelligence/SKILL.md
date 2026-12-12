@@ -41,3 +41,14 @@ Record the common verified starting state, scenario tree/version, branch variabl
 ## Authority
 
 Scenario exploration is advisory and remains within Predictive Cloud ownership. It does not authorise actions, spending, production changes or autonomous goal expansion; all execution remains subject to existing governance.
+
+
+## Dependencies
+
+Predictive Cloud scenario branch and forecast contracts; common verified starting-state reference; model/version and probability basis; MEMOS branch history; observed outcomes for calibration.
+
+## Deterministic acceptance checks
+
+Verify all branches share the same baseline/version; require explicit assumptions and horizon per branch; preserve materially different and disconfirming branches; record pruning reason for each removed branch; do not present uncalibrated probabilities as measured frequencies.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
