@@ -30,3 +30,8 @@ Avoid self-approval, confidence inflation, circular verification using the same 
 
 ## Empire integration
 G-Brain handles reasoning review; MEMOS retains learning; AgentOS coordinates review roles; EIF supplies execution receipts. Self-evaluation never grants additional authority.
+
+
+## Evidence contract
+
+Record task and acceptance criteria, assumptions, provisional conclusion, pre-check confidence, independent checks and their sources, detected errors, corrections, calibration evidence and remaining uncertainty. Do not use the same reasoning path as the sole independent verifier.
