@@ -30,3 +30,13 @@ Do not treat every interaction as training data, overwrite validated knowledge, 
 
 ## Empire integration
 MEMOS owns durable memory/history; OLATH DB stores governed datasets and evaluation records; G-Brain integrates knowledge; EIF supports inference. No autonomous production training or model promotion.
+
+
+## Evidence contract
+
+Record the experience source and provenance, rights/consent status, evidence quality, affected capability, learning route selected, dataset/model/skill versions, baseline, retention and regression tests, independent results, uncertainty and rollback reference. Separate memory updates, retrieval changes, skill revisions and model-weight training.
+
+
+## Authority
+
+No interaction or observation is automatically training data. This skill cannot ingest customer data, change memory or embeddings, fine-tune models, promote models or activate skills. Those actions require their existing owner controls and separate explicit approval.
