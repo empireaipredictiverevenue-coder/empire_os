@@ -8,17 +8,17 @@
 
 ## 1. Executive result
 
-| Check | Result |
-|---|---:|
-| Candidate skills inspected | 23 |
-| Pass existing static contract predicates | 2 |
-| Fail existing static contract predicates | 21 |
-| Missing required Evidence contract heading | 19 |
-| Missing explicit authority marker | 11 |
-| Oversized (>128,000 bytes) | 0 |
-| Matched existing unsafe marker strings | 0 |
-| Independently quality-verified | 0 |
-| Approved / digest-pinned / activated | 0 |
+| Check | Initial review | Current draft after correction |
+|---|---:|---:|
+| Candidate skills inspected | 23 | 23 |
+| Pass existing static contract predicates | 2 | 23 |
+| Fail existing static contract predicates | 21 | 0 |
+| Missing required Evidence contract heading | 19 | 0 |
+| Missing explicit authority marker | 11 | 0 |
+| Oversized (>128,000 bytes) | 0 | 0 |
+| Matched existing unsafe marker strings | 0 | 0 |
+| Independently quality-verified | 0 | 0 |
+| Approved / digest-pinned / activated | 0 | 0 |
 
 The static evaluator in `empire_os/skillforge_evaluation.py` requires:
 - Empire namespace;
@@ -30,7 +30,7 @@ The static evaluator in `empire_os/skillforge_evaluation.py` requires:
 
 The existing `skill_review.py` always returns `manual_review_required` for readable local skills; a static pass is not a security, legal, licence or quality clearance.
 
-**Method limitation:** The exact static predicates were replayed against all 23 GitHub-fetched candidate contents. The repository CLI, Python test suite and agent A/B benchmark were not executed: the GitHub read interface does not execute repository code, and no verified local checkout execution was available in this review. Do not report this as a completed SkillForge CLI run.
+**Method limitation:** The exact static predicates were replayed against all 23 GitHub-fetched candidate contents before and after the bounded documentation corrections. Initially 21 failed; 21 candidate files were then corrected with skill-specific evidence contracts and/or explicit authority boundaries. A second read-back replay found all 23 satisfy the current static predicates. The repository CLI, Python test suite and agent A/B benchmark were not executed: the GitHub read interface does not execute repository code, and no verified local checkout execution was available in this review. Do not report this as a completed SkillForge CLI run.
 
 ## 2. Per-skill static result
 
@@ -110,6 +110,6 @@ Therefore:
 
 ## 7. Non-actions and disposition
 
-No candidate skill content was changed in this review. No trust registry, task mapping, runtime code, Knowledge Garden state or production configuration was changed. No data was ingested; no embeddings were refreshed; no model was trained, fine-tuned or promoted; no deployment, migration, restart, spending or external action occurred.
+Twenty-one candidate SKILL.md files received documentation-only corrections: 19 received skill-specific Evidence contract sections and 11 received explicit Authority boundaries (with overlap between those sets). The two candidates that already met the static contract were not changed. No trust registry, task mapping, runtime code, Knowledge Garden state or production configuration was changed. No data was ingested; no embeddings were refreshed; no model was trained, fine-tuned or promoted; no deployment, migration, restart, spending or external action occurred.
 
-**Disposition:** Static review complete. 2 candidates pass the existing structural predicates and 21 are blocked. All 23 remain drafts. Resolve structural gaps and owner overlaps before conducting capability-quality evaluation or requesting promotion.
+**Disposition:** Initial structural failures were corrected in 21 draft skill files. A second predicate replay confirms 23/23 satisfy the existing static structure. All 23 remain unapproved drafts. The six owner-overlap areas above still require consolidation decisions. No independent skill-quality or agent A/B result exists; the existing SkillForge CLI and test suite still need to be run in a verified checkout.
