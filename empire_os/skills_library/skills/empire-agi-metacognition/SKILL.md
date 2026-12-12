@@ -1,0 +1,32 @@
+---
+name: empire-agi-metacognition
+description: Use when an agent must check its reasoning, estimate confidence, detect mistakes, choose whether to verify or improve a strategy after feedback.
+status: draft
+license: Internal Empire AI authored instructions; review required before activation.
+---
+# Metacognition and Self-Evaluation
+
+## Purpose
+Monitor and regulate reasoning without treating self-reported confidence as evidence of correctness.
+
+## Procedure
+1. State the task, assumptions and proposed method.
+2. Identify uncertainty and likely failure points before solving.
+3. Produce a provisional result.
+4. Check calculations, sources, logic and constraints independently.
+5. Compare confidence with relevant calibration evidence.
+6. Correct errors and explain remaining uncertainty.
+7. Record reusable learning separately from the task result.
+
+## Inputs and outputs
+Inputs: task, reasoning trace or concise rationale, evidence, prior performance and acceptance criteria.
+Return: provisional result, checks performed, detected errors, corrected result, calibrated uncertainty and unresolved issues.
+
+## Validation
+Use held-out tasks, calibration, error-detection rate, correction quality and before/after strategy performance. Important self-assessments require independent evidence.
+
+## Failure modes
+Avoid self-approval, confidence inflation, circular verification using the same reasoning path and hiding failed checks.
+
+## Empire integration
+G-Brain handles reasoning review; MEMOS retains learning; AgentOS coordinates review roles; EIF supplies execution receipts. Self-evaluation never grants additional authority.
