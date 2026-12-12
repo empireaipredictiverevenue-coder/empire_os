@@ -31,3 +31,6 @@ Never treat capability as permission, let self-generated goals expand authority,
 
 ## Empire integration
 Empire AGI reasons and plans; AgentOS coordinates delegated work; Decision and Governance authorises. Independent enforcement must not rely solely on model instructions.
+
+## Evidence contract
+Record the originating objective and delegation evidence, permitted scope, resource limits, required approval points, stop/revocation conditions and the independent policy decision. A proposed action is not an execution receipt; report actual execution only when separately evidenced.
