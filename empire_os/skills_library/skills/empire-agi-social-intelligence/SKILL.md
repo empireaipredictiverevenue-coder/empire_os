@@ -30,3 +30,13 @@ Avoid mind-reading claims, stereotyping, treating inferred intent as fact, manip
 
 ## Empire integration
 AgentOS and Agent Reach own workforce and agent coordination; G-Brain reasons about actors; MEMOS records evidence and interaction history; governance controls use.
+
+
+## Evidence contract
+
+Record verified actor identity/source, directly observed statements/actions, inferred goals or beliefs as hypotheses, alternative explanations, evidence gaps, confidence, update history and the limited coordination implication. Do not record unsupported private mental-state claims as facts.
+
+
+## Authority
+
+Use only relevant, authorised evidence and proportionate inferences. This skill grants no authority to manipulate, impersonate, profile using sensitive attributes, contact actors, make consequential decisions or override identity/trust controls. Escalate uncertain or sensitive inferences.
