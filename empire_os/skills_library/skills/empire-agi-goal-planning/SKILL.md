@@ -31,3 +31,8 @@ Do not create objectives unrelated to the mandate, replan indefinitely, hide sco
 
 ## Empire integration
 Empire AGI coordinates goal reasoning; AgentOS owns task/workflow coordination; governance controls authority; MEMOS records decisions. Derived goals do not authorise external action.
+
+
+## Evidence contract
+
+Record the objective source and authority, desired outcome, constraints, subgoal tree, dependencies, resource/risk assumptions, milestones, completion evidence, stop conditions, delegated scope and any escalation. Keep assigned objectives distinct from derived or proposed subgoals.
