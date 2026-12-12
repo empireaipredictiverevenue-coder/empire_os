@@ -33,3 +33,8 @@ Do not isolate stages, lose provenance at handoffs, bypass governance or add dup
 
 ## Empire integration
 Empire AGI coordinates the whole cognitive process. Preserve ownership of G-Brain, MEMOS, Predictive Cloud, AgentOS, EIF and Decision and Governance.
+
+
+## Evidence contract
+
+Record the authorised objective and source, required cognitive stages, evidence and memory references, state/version assumptions, dependencies, handoff contracts, uncertainty, governance decisions, observed outcome evidence and unresolved gaps. Distinguish proposed stage/action from executed and verified work.
