@@ -31,3 +31,8 @@ Do not rely on policy text without technical enforcement, leave accountability v
 
 ## Empire integration
 The existing Decision and Governance layer owns policy and authority; AgentOS enforces workflow boundaries; MEMOS preserves history. No parallel governance system.
+
+
+## Evidence contract
+
+Record purpose, affected parties, data categories, risk classification, accountable owner, applicable policy/control references, delegated authority, human review points, technical enforcement evidence, monitoring, intervention/recovery route and unresolved risks. Separate legal interpretation from technical control evidence.
