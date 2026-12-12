@@ -32,3 +32,6 @@ Do not rebuild existing systems, assign all capabilities to Predictive Cloud, me
 
 ## Empire integration
 Respect all ten layers and canonical owners: EmpireOS, EmpireDB, MEMOS, G-Brain, AgentOS, Skills Forge, Agent Reach, Predictive Cloud, Predictive Revenue Fabric, OLATH DB, CommerceOS and Empire Inference Fabric.
+
+## Evidence contract
+Record the canonical architecture version, source paths and commit references inspected, system-owner evidence, interface contracts, dependency assumptions, duplication checks and approval status. Separate source-confirmed facts from founder-defined ownership and unverified runtime integration.
