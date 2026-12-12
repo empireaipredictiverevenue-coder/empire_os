@@ -35,3 +35,14 @@ Respect all ten layers and canonical owners: EmpireOS, EmpireDB, MEMOS, G-Brain,
 
 ## Evidence contract
 Record the canonical architecture version, source paths and commit references inspected, system-owner evidence, interface contracts, dependency assumptions, duplication checks and approval status. Separate source-confirmed facts from founder-defined ownership and unverified runtime integration.
+
+
+## Dependencies
+
+Versioned canonical ten-layer architecture and owner map; source/commit references; interface contracts; founder decision and approval records.
+
+## Deterministic acceptance checks
+
+Map every proposed capability to one primary owner; flag any duplicate owner or unverified interface; distinguish source-confirmed, proposed and runtime-verified integrations; reject any change lacking its required approval.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
