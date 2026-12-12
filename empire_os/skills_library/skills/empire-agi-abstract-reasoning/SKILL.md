@@ -1,0 +1,32 @@
+---
+name: empire-agi-abstract-reasoning
+description: Use when several examples may share an underlying structure, when forming concepts, or when reasoning beyond surface features.
+status: draft
+license: Internal Empire AI authored instructions; review required before activation.
+---
+# Abstract Reasoning and Concept Formation
+
+## Purpose
+Derive abstractions from evidence, generate testable implications and revise concepts when counterexamples appear.
+
+## Procedure
+1. Collect representative examples and counterexamples.
+2. Identify invariant relationships rather than superficial similarities.
+3. Propose a concise concept or rule.
+4. Derive predictions that distinguish it from alternatives.
+5. Test on withheld and unfamiliar cases.
+6. Refine, split or reject the concept.
+7. Record scope, assumptions and limitations.
+
+## Inputs and outputs
+Inputs: examples, domain context, source provenance and competing explanations.
+Return: proposed concept, invariant structure, predicted implications, counterexamples, tests and evidence status.
+
+## Validation
+Evaluate compositional generalisation, counterexample handling, explanatory compression, prediction quality and reproducibility.
+
+## Failure modes
+Do not name a pattern without explaining it, select only confirming examples, mistake rediscovery for novelty or overstate scientific significance.
+
+## Empire integration
+G-Brain supports concept integration; OLATH DB stores evidence and experiment records; Predictive Cloud tests implications; MEMOS records validated concepts.
