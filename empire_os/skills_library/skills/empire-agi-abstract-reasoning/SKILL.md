@@ -30,3 +30,6 @@ Do not name a pattern without explaining it, select only confirming examples, mi
 
 ## Empire integration
 G-Brain supports concept integration; OLATH DB stores evidence and experiment records; Predictive Cloud tests implications; MEMOS records validated concepts.
+
+## Evidence contract
+Evidence must retain the source examples and counterexamples, their provenance, the proposed invariant, predictions derived from it, held-out test results and known scope limits. Distinguish observed examples from generated examples and mark any untested abstraction as a hypothesis.
