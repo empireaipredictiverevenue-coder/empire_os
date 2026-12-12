@@ -41,3 +41,14 @@ Record source and target task definitions, data provenance, shared structure, ma
 ## Authority
 
 Transfer guidance only. It does not authorise moving restricted data across tenants/domains, changing model weights, fine-tuning, promoting a model or changing production behaviour. Rights, privacy, owner and approval controls remain mandatory.
+
+
+## Dependencies
+
+Source and target task/domain definitions; rights-cleared datasets; target-only baseline; held-out/adversarial cases; EIF model/version receipts; OLATH DB lineage.
+
+## Deterministic acceptance checks
+
+State shared structure and material domain differences before transfer; compare with target-only baseline on identical held-out cases; report positive and negative transfer separately; reject unsupported transfer claims; enforce tenant and rights boundaries.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
