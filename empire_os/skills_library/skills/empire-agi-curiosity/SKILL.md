@@ -31,3 +31,8 @@ Avoid random exploration, unbounded curiosity loops, novelty-seeking without val
 
 ## Empire integration
 Predictive Cloud supplies prediction errors and scenario uncertainty; G-Brain evaluates information value; MEMOS tracks open questions. Curiosity grants no operational authority.
+
+
+## Evidence contract
+
+Record the knowledge gap, why it matters, current belief and evidence, candidate investigations, expected information/decision value, cost and risk assumptions, permitted research scope, stopping rule, new evidence and residual uncertainty. Do not claim information gain without a before/after evidence basis.
