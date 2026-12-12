@@ -41,3 +41,14 @@ Record the verified starting state, observation time, intervention, unchanged as
 ## Authority
 
 Simulation guidance only. It does not authorise external actions, spending, production changes or real-world experiments. Predictive Cloud remains the scenario owner; execution requires separate governance approval.
+
+
+## Dependencies
+
+Predictive Cloud scenario/simulation interface; verified common starting state; model/version and horizon metadata; later observed outcomes for reconciliation.
+
+## Deterministic acceptance checks
+
+Require an identical baseline state for each compared branch; record only the declared intervention as changed; label all generated trajectories SIMULATION/COUNTERFACTUAL; report uncertainty and sensitivity; reconcile only against subsequent observations.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
