@@ -31,3 +31,13 @@ Do not change multiple assumptions without disclosure, treat a simulation as fac
 
 ## Empire integration
 Predictive Cloud owns scenario simulation; G-Brain reasons over alternatives; MEMOS preserves scenario provenance. No real-world action follows without separate authority.
+
+
+## Evidence contract
+
+Record the verified starting state, observation time, intervention, unchanged assumptions, branch-specific changes, model/version, horizon, simulated trajectories, uncertainty, sensitivity, comparison criteria and later outcome reconciliation. Mark every result as simulation/counterfactual, never observed fact.
+
+
+## Authority
+
+Simulation guidance only. It does not authorise external actions, spending, production changes or real-world experiments. Predictive Cloud remains the scenario owner; execution requires separate governance approval.
