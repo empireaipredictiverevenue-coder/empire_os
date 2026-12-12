@@ -38,3 +38,14 @@ Empire AGI coordinates the whole cognitive process. Preserve ownership of G-Brai
 ## Evidence contract
 
 Record the authorised objective and source, required cognitive stages, evidence and memory references, state/version assumptions, dependencies, handoff contracts, uncertainty, governance decisions, observed outcome evidence and unresolved gaps. Distinguish proposed stage/action from executed and verified work.
+
+
+## Dependencies
+
+Existing AGI orchestrator/control plane and Astra Executive contracts; MEMOS references; G-Brain, Predictive Cloud, AgentOS, EIF and governance interfaces. Content contribution only; no standalone dispatch route.
+
+## Deterministic acceptance checks
+
+Trace every stage to its existing owner; verify provenance is retained across each handoff; require a governance decision before any gated action; identify missing dependencies and stop; do not define a second orchestrator, router, scheduler or memory.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
