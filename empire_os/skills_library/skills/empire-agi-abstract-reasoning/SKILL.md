@@ -33,3 +33,8 @@ G-Brain supports concept integration; OLATH DB stores evidence and experiment re
 
 ## Evidence contract
 Evidence must retain the source examples and counterexamples, their provenance, the proposed invariant, predictions derived from it, held-out test results and known scope limits. Distinguish observed examples from generated examples and mark any untested abstraction as a hypothesis.
+
+
+## Authority
+
+Advisory reasoning only. A proposed concept or abstraction is not verified knowledge, a scientific discovery or authority to act. Preserve counterexamples and require independent validation before durable knowledge promotion or external use.
