@@ -31,3 +31,13 @@ Do not call computational branches parallel realities, compare inconsistent star
 
 ## Empire integration
 This is an integrated Predictive Cloud capability, not a separate platform. G-Brain interprets results; MEMOS retains branch history and outcome reconciliation.
+
+
+## Evidence contract
+
+Record the common verified starting state, scenario tree/version, branch variables and assumptions, model/version, horizon, probability basis, uncertainty, pruning decisions and reasons, comparison criteria, compute cost and subsequent outcome reconciliation. Preserve branches that challenge the preferred conclusion.
+
+
+## Authority
+
+Scenario exploration is advisory and remains within Predictive Cloud ownership. It does not authorise actions, spending, production changes or autonomous goal expansion; all execution remains subject to existing governance.
