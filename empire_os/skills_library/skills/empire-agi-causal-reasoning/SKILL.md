@@ -38,3 +38,14 @@ Advisory only. No external action, data mutation or operational authority is gra
 ## Evidence contract
 
 Record the question, target population, cause and outcome definitions, time window, source provenance, causal graph and assumptions, confounders/selection risks, identification strategy, sensitivity checks, estimate and uncertainty where identified, alternative explanations, and explicit UNKNOWN/HOLD reasons. Distinguish observed association, intervention estimate and counterfactual claim.
+
+
+## Dependencies
+
+Source-linked dataset and variable definitions; causal graph/assumptions; identification strategy; sensitivity/falsification method; independent statistical review where consequential.
+
+## Deterministic acceptance checks
+
+Define population, treatment/cause, outcome and time window; list identification assumptions; if assumptions or required data are missing, return UNKNOWN/HOLD rather than an effect; separate association from intervention estimate; report sensitivity checks.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
