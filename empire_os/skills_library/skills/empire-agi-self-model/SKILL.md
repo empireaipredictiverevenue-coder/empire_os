@@ -31,3 +31,8 @@ Do not confuse self-description with evidence, treat confidence as skill, claim 
 
 ## Empire integration
 G-Brain reasons about capability; MEMOS retains history; AgentOS supplies task state; EIF supplies execution evidence; governance remains separate.
+
+
+## Evidence contract
+
+Record the capability source, measurement date/version, relevant task baseline, measured successes and failures, confidence calibration, known limitations, resource and dependency state, uncertainty and evidence supporting each self-assessment. Separate measured capability from self-description.
