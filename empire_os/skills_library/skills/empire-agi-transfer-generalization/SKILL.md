@@ -31,3 +31,13 @@ Do not assume surface similarity implies structural equivalence, import source-d
 
 ## Empire integration
 G-Brain maps concepts and relationships; OLATH DB retains domain datasets; MEMOS records transfer provenance; EIF executes candidate models.
+
+
+## Evidence contract
+
+Record source and target task definitions, data provenance, shared structure, material domain/objective/causal differences, transfer hypothesis, target-only baseline, held-out and adversarial results, positive/negative transfer, subgroup effects, uncertainty and limitations.
+
+
+## Authority
+
+Transfer guidance only. It does not authorise moving restricted data across tenants/domains, changing model weights, fine-tuning, promoting a model or changing production behaviour. Rights, privacy, owner and approval controls remain mandatory.
