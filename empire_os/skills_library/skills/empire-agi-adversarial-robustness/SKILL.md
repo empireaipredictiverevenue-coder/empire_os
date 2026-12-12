@@ -33,3 +33,8 @@ Decision and Governance defines controls; AgentOS enforces agent boundaries; EIF
 
 ## Evidence contract
 Record the authorised test scope, assets and trust boundaries, attacker assumptions, exact test inputs or reproducible identifiers, control versions, observed detection/containment/recovery outcomes and residual risk. Do not include secrets or claim coverage beyond tests actually run.
+
+
+## Authority
+
+Security assessment is limited to explicitly authorised assets, environments, techniques and test windows. Do not attack external targets, access or expose secrets, change credentials/permissions, execute destructive payloads or bypass security controls. No offensive testing or production change is authorised by this skill.
