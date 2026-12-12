@@ -31,3 +31,13 @@ Do not assume modalities agree, hallucinate unseen content, lose timestamps or s
 
 ## Empire integration
 Empire AGI coordinates; G-Brain integrates meaning; Predictive Cloud models temporal state; MEMOS retains references; EIF executes specialist or unified models.
+
+
+## Evidence contract
+
+Record original source identifiers and provenance for each modality, timestamps, transformations, modality-specific observations, entity/event alignments, coordinate references, contradictions, missing modalities, fusion method, uncertainty and source-linked validation.
+
+
+## Authority
+
+Use only inputs the task owner is authorised to process. This skill grants no access to private media, sensors, tenant data or external tools and cannot authorise consequential action. Existing privacy, tenant and governance controls take precedence.
