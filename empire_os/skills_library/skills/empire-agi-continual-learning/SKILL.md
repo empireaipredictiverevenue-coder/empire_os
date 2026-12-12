@@ -40,3 +40,14 @@ Record the experience source and provenance, rights/consent status, evidence qua
 ## Authority
 
 No interaction or observation is automatically training data. This skill cannot ingest customer data, change memory or embeddings, fine-tune models, promote models or activate skills. Those actions require their existing owner controls and separate explicit approval.
+
+
+## Dependencies
+
+MEMOS, Cortex and SkillForge owner contracts; OLATH DB dataset lineage; EIF model/version records; prior-task regression suite and rollback reference. Content contribution only; no autonomous learning controller.
+
+## Deterministic acceptance checks
+
+Classify proposed update as memory, retrieval, skill or model-weight change; require rights/provenance for every data item; require old-task regression results and rollback reference before recommending promotion; absent evidence means HOLD; no update is executed by this skill.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
