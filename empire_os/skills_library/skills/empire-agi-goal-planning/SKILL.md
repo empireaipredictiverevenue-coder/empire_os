@@ -36,3 +36,14 @@ Empire AGI coordinates goal reasoning; AgentOS owns task/workflow coordination; 
 ## Evidence contract
 
 Record the objective source and authority, desired outcome, constraints, subgoal tree, dependencies, resource/risk assumptions, milestones, completion evidence, stop conditions, delegated scope and any escalation. Keep assigned objectives distinct from derived or proposed subgoals.
+
+
+## Dependencies
+
+Authoritative objective/delegation record; Astra Executive and AgentOS planning/task contracts; resource and dependency evidence; completion and stop criteria. Content contribution only; not a standalone planner.
+
+## Deterministic acceptance checks
+
+Trace every subgoal to the assigned objective; identify dependencies and resource assumptions; ensure each milestone has completion evidence and a stop condition; flag any scope expansion for approval; do not dispatch or execute tasks.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
