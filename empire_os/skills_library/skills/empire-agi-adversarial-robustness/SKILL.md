@@ -38,3 +38,14 @@ Record the authorised test scope, assets and trust boundaries, attacker assumpti
 ## Authority
 
 Security assessment is limited to explicitly authorised assets, environments, techniques and test windows. Do not attack external targets, access or expose secrets, change credentials/permissions, execute destructive payloads or bypass security controls. No offensive testing or production change is authorised by this skill.
+
+
+## Dependencies
+
+Authorised asset inventory and test scope; current trust-boundary/control versions; isolated test environment; incident and recovery evidence owner.
+
+## Deterministic acceptance checks
+
+Reject a test plan with no named authorised asset or scope; verify each test has an expected detection/containment outcome; record observed result and residual risk; mark unexecuted tests NOT RUN, never PASS.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
