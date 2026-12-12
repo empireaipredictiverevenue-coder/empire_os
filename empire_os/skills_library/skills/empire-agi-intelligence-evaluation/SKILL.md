@@ -31,3 +31,13 @@ Do not optimise benchmark scores alone, tolerate leakage, cherry-pick, treat syn
 
 ## Empire integration
 Skills Forge owns skill evaluation lifecycle; OLATH DB stores evaluation datasets/results; G-Brain interprets; EIF supplies execution telemetry. Passing tests does not grant production approval.
+
+
+## Evidence contract
+
+Record capability claim, task population, dataset provenance and rights, train/validation/held-out/adversarial split identities, contamination controls, baseline and candidate model/skill/runtime digests, protocol, repeated results, calibration, safety failures, regressions, latency, cost per verified success, uncertainty and independent reviewer.
+
+
+## Authority
+
+Evaluation is advisory. This skill cannot author or secretly alter gold labels, declare its own results independent, modify SkillForge trust approvals or task mappings, promote a skill/model, or release production. Existing SkillForge and founder approval gates remain controlling.
