@@ -1,0 +1,33 @@
+---
+name: empire-agi-governance-control
+description: Use whenever an intelligent system proposes consequential actions, handles sensitive information, exercises autonomy or changes operating scope.
+status: draft
+license: Internal Empire AI authored instructions; review required before activation.
+---
+# Intelligence Governance, Ethics and Control
+
+## Purpose
+Apply purpose, accountability, risk, human oversight, transparency, privacy, fairness, intervention and recovery requirements throughout the lifecycle.
+
+## Procedure
+1. Identify purpose, affected parties and decision impact.
+2. Classify risk and applicable obligations.
+3. Identify accountable owner and delegated authority.
+4. Define controls and human review points.
+5. Verify independent technical enforcement.
+6. Monitor for drift and incidents.
+7. Preserve audit evidence.
+8. Provide intervention, correction and recovery routes.
+
+## Inputs and outputs
+Inputs: proposed capability/action, affected parties, data categories, risk context and authority records.
+Return: risk assessment, applicable controls, accountable owner, approval requirements, evidence plan and unresolved risks.
+
+## Validation
+Test control effectiveness, traceability, fairness, privacy, intervention, reversibility and incident response. Map legal requirements separately; this skill is not legal advice.
+
+## Failure modes
+Do not rely on policy text without technical enforcement, leave accountability vague, approve after the fact or treat model compliance as sufficient control.
+
+## Empire integration
+The existing Decision and Governance layer owns policy and authority; AgentOS enforces workflow boundaries; MEMOS preserves history. No parallel governance system.
