@@ -41,3 +41,14 @@ Record each agent's verified identity/capability, independent first-pass conclus
 ## Authority
 
 Advisory coordination only. This skill does not create agents, alter identities or trust, dispatch work, grant tools, or override AgentOS and Decision and Governance. Every agent retains only its existing delegated scope; consequential actions require their independent approvals.
+
+
+## Dependencies
+
+AgentOS identity/capability records; independent agent outputs; single-agent baseline; source-linked evidence; independent evaluator.
+
+## Deterministic acceptance checks
+
+Capture independent first-pass outputs before sharing; compare group result with the same-task single-agent baseline; retain unresolved disagreement; do not mark collaboration beneficial without measured improvement and cost comparison.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
