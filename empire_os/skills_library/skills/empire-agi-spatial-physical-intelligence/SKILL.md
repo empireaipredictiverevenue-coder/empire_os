@@ -30,3 +30,13 @@ Do not confuse image appearance with 3D structure, ignore coordinate frames, inv
 
 ## Empire integration
 Predictive Cloud owns physical/world-state prediction; G-Brain reasons over constraints; multimodal perception supplies observations; MEMOS retains spatial context.
+
+
+## Evidence contract
+
+Record original observation/source, coordinate frame, units, scale, viewpoint, object identifiers, geometric relations, temporal observations, physical assumptions/constraints, estimated quantities, uncertainty and validation against observation or trusted simulation. Separate measured geometry from inferred 3D structure.
+
+
+## Authority
+
+Spatial/physical reasoning is advisory. It does not authorise control of machinery, vehicles, robots, buildings or other physical systems. Physical actions require separately authorised controls, safety interlocks and verified execution.
