@@ -32,3 +32,8 @@ Predictive Cloud owns forecasting and world-state prediction; G-Brain reasons ov
 
 ## Authority
 Advisory only. This skill grants no tool access or execution authority. Existing governance, tenant isolation and founder approval gates take precedence. Unknown evidence or authority means HOLD.
+
+
+## Evidence contract
+
+Record system boundary, observation time, source provenance, observed versus inferred entities/relations, state representation and version, temporal context, prediction horizon, transition assumptions, predicted state, uncertainty, missing evidence and subsequent observations used to score prediction error. Distinguish prediction accuracy from planning quality.
