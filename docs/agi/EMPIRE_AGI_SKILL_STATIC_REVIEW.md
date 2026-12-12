@@ -117,3 +117,18 @@ The detailed 23-skill owner matrix and consolidation decisions are recorded in `
 Twenty-one candidate SKILL.md files received documentation-only corrections: 19 received skill-specific Evidence contract sections and 11 received explicit Authority boundaries (with overlap between those sets). The two candidates that already met the static contract were not changed. No trust registry, task mapping, runtime code, Knowledge Garden state or production configuration was changed. No data was ingested; no embeddings were refreshed; no model was trained, fine-tuned or promoted; no deployment, migration, restart, spending or external action occurred.
 
 **Disposition:** Initial structural failures were corrected in 21 draft skill files. A second predicate replay confirms 23/23 satisfy the existing static structure. All 23 remain unapproved drafts. The owner-overlap review classifies six candidates as owner-method consolidation candidates and 17 as distinct advisory method candidates. No independent skill-quality or agent A/B result exists; the existing SkillForge CLI and test suite still need to be run in a verified checkout.
+
+
+## 9. Per-skill dependency and deterministic acceptance refinement — 12 December 2026
+
+A further documentation-only refinement was committed after the original static review. All 23 candidate SKILL.md files now include:
+- A skill-specific **Dependencies** section identifying existing owner contracts, required evidence and relevant interfaces. The six overlap candidates are explicitly marked as content contributions only and not standalone dispatch/operational routes.
+- A skill-specific **Deterministic acceptance checks** section defining observable review-time pass/hold conditions, including required evidence, negative cases and authority boundaries.
+
+The exact branch-head read-back confirmed these sections in all 23 candidate files. The files remain small and retain their existing evidence contracts and advisory authority boundaries.
+
+These are authored acceptance protocols, not executed tests. No actual candidate agent was run; no benchmark labels were created or validated; no SkillForge CLI or regression suite was executed; no security scan, independent quality review or runtime activation occurred. The earlier execution limitation remains unchanged.
+
+The six owner-overlap dispositions remain unchanged. No existing approved skill, trust digest, selector, role mapping, Knowledge Garden state, runtime code or production configuration was modified. The only source paths changed in this refinement are the 23 draft candidate SKILL.md files.
+
+**Current disposition:** Documentation contract refinement complete and read-back verified for 23/23 candidates. Formal SkillForge execution, independent quality evaluation and any promotion remain outstanding and separately gated.
