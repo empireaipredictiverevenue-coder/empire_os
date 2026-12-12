@@ -37,3 +37,14 @@ Advisory only. This skill grants no tool access or execution authority. Existing
 ## Evidence contract
 
 Record system boundary, observation time, source provenance, observed versus inferred entities/relations, state representation and version, temporal context, prediction horizon, transition assumptions, predicted state, uncertainty, missing evidence and subsequent observations used to score prediction error. Distinguish prediction accuracy from planning quality.
+
+
+## Dependencies
+
+Predictive Cloud world-state and forecast contracts; source observations and timestamps; G-Brain reasoning interface; MEMOS provenance/history; subsequent observations for prediction scoring.
+
+## Deterministic acceptance checks
+
+Separate observed state from inferred state; record system boundary and prediction horizon; attach assumptions and uncertainty to each predicted change; score only against subsequent observations; never label generated state as observed fact.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
