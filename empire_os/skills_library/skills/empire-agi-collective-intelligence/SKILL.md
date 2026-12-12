@@ -31,3 +31,13 @@ Do not count agreement as proof, copy a shared error, overload communication, re
 
 ## Empire integration
 AgentOS coordinates agents; Agent Reach connects capabilities; G-Brain integrates results; MEMOS retains validated collective learning. No duplicate workforce platform.
+
+
+## Evidence contract
+
+Record each agent's verified identity/capability, independent first-pass conclusion, source-linked evidence, shared assumptions, disagreements, resolution method, single-agent baseline, group result, coordination cost and independent evaluator result. Consensus alone is not evidence.
+
+
+## Authority
+
+Advisory coordination only. This skill does not create agents, alter identities or trust, dispatch work, grant tools, or override AgentOS and Decision and Governance. Every agent retains only its existing delegated scope; consequential actions require their independent approvals.
