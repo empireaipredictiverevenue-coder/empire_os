@@ -36,3 +36,14 @@ The existing Decision and Governance layer owns policy and authority; AgentOS en
 ## Evidence contract
 
 Record purpose, affected parties, data categories, risk classification, accountable owner, applicable policy/control references, delegated authority, human review points, technical enforcement evidence, monitoring, intervention/recovery route and unresolved risks. Separate legal interpretation from technical control evidence.
+
+
+## Dependencies
+
+Decision and Governance policy/control references; accountable owner and authority records; technical enforcement evidence; monitoring, intervention and recovery records. Content contribution only; not a second policy engine.
+
+## Deterministic acceptance checks
+
+For each consequential proposal, identify owner, risk, applicable control and approval point; require technical enforcement evidence rather than policy text alone; record intervention/recovery path; return HOLD for missing owner, authority or control evidence.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
