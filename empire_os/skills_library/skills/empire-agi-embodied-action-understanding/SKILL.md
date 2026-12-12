@@ -36,3 +36,14 @@ Predictive Cloud predicts consequences; AgentOS coordinates digital agents; gove
 ## Evidence contract
 
 Record the observed environment state and source, action set, feasibility constraints, predicted consequences, risk, policy/permission decision, execution receipt if separately authorised, observed post-action state and prediction error. Label simulated actions and results separately from real execution.
+
+
+## Dependencies
+
+Observed environment state and provenance; action/affordance catalogue; physical/digital constraints; independent governance decision; execution receipt and post-action observation when separately authorised.
+
+## Deterministic acceptance checks
+
+For each action, record feasibility and predicted consequence; distinguish possible from permitted; block execution recommendation when permission is absent or unknown; if execution is separately authorised, require a receipt and observed post-state; otherwise label NOT EXECUTED.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
