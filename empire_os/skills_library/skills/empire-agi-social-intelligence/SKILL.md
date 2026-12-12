@@ -40,3 +40,14 @@ Record verified actor identity/source, directly observed statements/actions, inf
 ## Authority
 
 Use only relevant, authorised evidence and proportionate inferences. This skill grants no authority to manipulate, impersonate, profile using sensitive attributes, contact actors, make consequential decisions or override identity/trust controls. Escalate uncertain or sensitive inferences.
+
+
+## Dependencies
+
+Verified actor/agent identity and trust records; authorised interaction/public evidence; source timestamps; privacy and governance controls; alternative-hypothesis record.
+
+## Deterministic acceptance checks
+
+Separate directly observed statements/actions from inferred beliefs or goals; provide at least one plausible alternative explanation for material inferences; do not infer sensitive traits or private mental states; prohibit contact or consequential action absent separate authority.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
