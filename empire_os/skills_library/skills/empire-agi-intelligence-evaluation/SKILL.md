@@ -41,3 +41,14 @@ Record capability claim, task population, dataset provenance and rights, train/v
 ## Authority
 
 Evaluation is advisory. This skill cannot author or secretly alter gold labels, declare its own results independent, modify SkillForge trust approvals or task mappings, promote a skill/model, or release production. Existing SkillForge and founder approval gates remain controlling.
+
+
+## Dependencies
+
+Existing SkillForge evaluator, benchmark and promotion-preflight contracts; independently labelled test-set lineage; baseline/candidate digests; OLATH DB evaluation records. Content contribution only; SkillForge remains sole evaluation lifecycle owner.
+
+## Deterministic acceptance checks
+
+Verify train/validation/held-out/adversarial split identities and contamination controls; compare candidate with a capable baseline on identical cases; report quality, safety, calibration, regressions and cost separately; prohibit self-authored gold labels and self-promotion.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
