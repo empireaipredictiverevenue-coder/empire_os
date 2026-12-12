@@ -40,3 +40,14 @@ Record original observation/source, coordinate frame, units, scale, viewpoint, o
 ## Authority
 
 Spatial/physical reasoning is advisory. It does not authorise control of machinery, vehicles, robots, buildings or other physical systems. Physical actions require separately authorised controls, safety interlocks and verified execution.
+
+
+## Dependencies
+
+Rights-cleared image/video/sensor observations; coordinate frames, units and scale; object/scene identifiers; physical assumptions; trusted simulator or observed outcomes.
+
+## Deterministic acceptance checks
+
+Require coordinate frame, units and viewpoint for spatial measurements; label measured versus inferred geometry; state physical assumptions; flag impossible/unsupported relations; compare predictions with observation or trusted simulation and retain uncertainty.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
