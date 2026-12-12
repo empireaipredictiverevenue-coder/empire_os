@@ -35,3 +35,14 @@ G-Brain handles reasoning review; MEMOS retains learning; AgentOS coordinates re
 ## Evidence contract
 
 Record task and acceptance criteria, assumptions, provisional conclusion, pre-check confidence, independent checks and their sources, detected errors, corrections, calibration evidence and remaining uncertainty. Do not use the same reasoning path as the sole independent verifier.
+
+
+## Dependencies
+
+Task acceptance criteria; source/calculation checks; relevant held-out calibration history; independent verifier or alternative checking method; MEMOS record reference.
+
+## Deterministic acceptance checks
+
+Record confidence before verification; identify checks and independent sources; require at least one check not derived solely from the original reasoning path; log detected/corrected errors; if no independent check exists, label result SELF-CHECKED, NOT INDEPENDENTLY VERIFIED.
+
+These are review-time contract checks, not evidence of agent quality, security clearance, SkillForge CLI execution or production readiness.
