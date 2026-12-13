@@ -140,3 +140,20 @@ Required before durable assistant history can be implemented:
 Therefore, a truthful end-to-end assistant vertical slice cannot yet be completed without inventing or bypassing canonical owners. The next bounded engineering task is to retrieve the actual MEMOS owner/interface and identity/client contracts, then implement the smallest supported streaming extension in the existing gateway/EIF owner. Until then, keep the work at source-contract level; do not create a duplicate persistence store or claim an operational assistant.
 
 No production deployment, migration, restart, model download, training, paid provider use, external pilot or app publication has occurred.
+
+
+## 12. Existing Conversation OS / continuity workstream cross-check
+
+Existing issue #169, “Recover email and ChatGPT conversation continuity in EmpireOS” (opened 5 December 2026), is directly relevant and must be treated as an existing owner workstream, not duplicated.
+
+Verified issue scope and baseline:
+- Reuse existing EmpireOS Conversation OS, Founder Mailbox, Smart CRM, Memory V3, Knowledge Factory, Graphify and MEMOS owners. No duplicate conversation ledger or memory store.
+- Conversation OS provider normalizer was inspected and supports Vonage, ElevenLabs, email and A2A; no ChatGPT conversation provider is declared there.
+- The recorded baseline states Conversation OS reads lacked demonstrated authenticated tenant enforcement and were scoped by conversation ID rather than tenant. Cross-project recovery was disabled.
+- The issue explicitly requires permission-trimmed retrieval and tenant isolation at an authenticated API boundary, and says not to assume ChatGPT history is already available to EmpireOS.
+- Issue #169 is governed as read-only discovery until designated owners provide implementation handoff and approval. Its prohibitions on mailbox writes, OAuth changes, database writes/migrations, deployment and spend remain in force for that workstream.
+
+Disposition:
+- Reuse Conversation OS only after its current authenticated tenant boundary and owner handoff are verified.
+- Do not use conversation-ID-only reads as the assistant's private history API.
+- The assistant workstream must coordinate with issue #169 and the canonical MEMOS/Conversation OS owners; it must not create a parallel conversation ledger or bypass the existing continuity controls.
