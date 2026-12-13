@@ -1,0 +1,86 @@
+# Empire AGI Private Assistant — Source Inventory and Phase A Findings
+
+**Status:** Read-only repository inventory; findings captured 13 December 2026. This document makes no runtime or production claims beyond the exact source evidence listed below.
+
+## Executive decision
+
+Do not clone the YouTube demonstration as a new platform. Empire already has a candidate upstream agent codebase, an existing Next.js product repository and an established EmpireOS intelligence architecture. The correct direction is a controlled integration assessment, not a fresh chatbot stack.
+
+**Candidate reuse:** `empireaipredictiverevenue-coder/EmpireHermes` contains the Nous Research Hermes Agent codebase. Its README describes persistent memory, cross-session search, a skill/learning loop, CLI/TUI and a messaging gateway. Its checked-in `pyproject.toml` identifies package `hermes-agent`, version `0.18.0`, Python `>=3.11,<3.14`, and MIT licensing. This makes it a potentially useful reference or selectively reusable component, not an approved replacement for Empire's canonical owners.
+
+## 1. Existing EmpireOS cognitive and inference components
+
+Inspected on `empireaipredictiverevenue-coder/empire_os`, ref `fix/search-fabric-atomic-archive-reconciled-20261207`:
+
+| File | Verified source responsibility | Limitation |
+|---|---|---|
+| `empire_os/model_router.py` | Cost- and capability-aware model selection; execution remains in the existing LLM gateway. | Does not by itself prove EIF runtime availability or local-model readiness. |
+| `empire_os/intelligence_router.py` | Capability-level routing; quantitative tasks route to deterministic Quant Brain; execution authority remains none. | Route preview is not proof of a complete end-to-end assistant path. |
+| `empire_os/agi_memory.py` | Typed memory query contract for working, episodic, semantic, procedural and outcome-conditioned memory. | The module explicitly says it does not persist memory. |
+| `empire_os/agi_orchestrator.py` | Composes specialist outputs, evidence gaps, memory routing and verification requirements. | Explicitly does not execute tools or persist private chain-of-thought. |
+| `empire_os/agi_control_plane.py` | Typed cognitive packets, memory references, authority modes and readiness analysis. | Explicitly does not execute tools or mutate production state. |
+| `docs/AGI_INTELLIGENCE_ARCHITECTURE.md` | Canonical agentic-intelligence architecture and separation of intelligence from authority. | Architecture document is not runtime proof. |
+
+These components are to be reused. No second router, orchestrator, memory service, tool bus or governance plane should be introduced.
+
+## 2. EmpireHermes candidate
+
+Repository: https://github.com/empireaipredictiverevenue-coder/EmpireHermes
+
+Verified source evidence:
+- `README.md` identifies the project as Hermes Agent by Nous Research and describes it as a self-improving agent.
+- `pyproject.toml` declares package `hermes-agent`, version `0.18.0`, MIT licence and Python `>=3.11,<3.14`.
+- README describes persistent memory, user profile files, full-text search of prior sessions, autonomous skill creation/improvement, CLI/TUI and a single messaging gateway supporting Telegram, Discord, Slack, WhatsApp, Signal and email.
+- README also describes multiple model providers and configurable tools/terminal backends.
+- The inspected README does not describe a native iOS/Android app or an Empire-branded conversational web client.
+
+Assessment:
+- Strong candidate for a focused technical comparison of conversation/session handling, gateway protocol, streaming, memory UX, provider adapters and operational packaging.
+- Its autonomous skill loop and memory behaviour overlap with Empire's Skills Forge/Library and MEMOS ownership. These features must not be imported wholesale or allowed to create competing stores, learning loops or trust/authority mechanisms.
+- Its tool/terminal execution features must not bypass Empire AgentOS, Decision & Governance, tenant isolation or founder approval gates.
+- MIT licensing is permissive but still requires preserving licence and copyright notices. Each dependency, model and bundled asset retains its own licence and usage terms; MIT code licensing does not grant model weights, provider access or training-data rights.
+- **Disposition:** inspect and selectively adapt only after interface, dependency, security and owner-overlap review. No adoption, vendoring, fork sync or runtime installation has occurred.
+
+## 3. Existing Empire app candidate
+
+Repository: https://github.com/empireaipredictiverevenue-coder/empire-ai-app
+
+Verified source evidence on `main`:
+- `package.json`: Next.js `16.2.4`, React/React DOM `19.2.4`, Supabase JS `^2.45.0`; scripts include dev/build/start/lint.
+- `app/page.tsx`: current root page renders an Empire AI ROI Calculator focused on storm-triggered outreach and predictive revenue.
+- `app/layout.tsx`: metadata still says “Create Next App” and “Generated by create next app”; uses Geist fonts.
+
+Assessment:
+- This is an existing Empire web application and could be a client integration candidate, but its current root page is an ROI calculator, not a chat application.
+- No chat API, assistant conversation UI, mobile app shell, or EIF/MEMOS integration was established by the inspected files.
+- Do not overwrite the ROI calculator or assume this repository is the approved mobile client. Inspect route structure, deployment ownership and product boundaries before any UI change.
+- **Disposition:** candidate client surface only; no edits made.
+
+## 4. G-Brain repository
+
+Repository: https://github.com/empireaipredictiverevenue-coder/g-brain
+
+The repository README identifies it as a Git-backed EmpireOS “Second Brain” knowledge store and warns against creating duplicate hubs. This supports its role as an existing knowledge/state source, but does not prove a supported assistant query API, production availability, or MEMOS persistence semantics. Verify the actual interface and owner before integration. Do not treat G-Brain as a substitute for MEMOS.
+
+## 5. Unverified integration owners and required evidence
+
+| Owner | What remains to verify | Required proof |
+|---|---|---|
+| EIF | Actual inference runtime, local model support, streaming protocol, supported model catalogue, resource/cost telemetry and data handling. | Exact source paths and owner contract; isolated authenticated streaming canary; route provenance. |
+| MEMOS | Canonical persistence API, tenant/user keying, conversation history, explicit memory writes, retention, export and deletion. | API/schema contract and owner-confirmed isolated round-trip plus cross-tenant negative tests. |
+| G-Brain | Read-only knowledge/retrieval interface and evidence provenance. | Exact API/adapter and source-linked retrieval canary. |
+| AgentOS / Decision & Governance | Tool-call handoff, capability grants, approvals, revocation and audit receipts. | Existing contract plus denied/allowed side-effect tests. |
+| Identity / tenant security | Session issuance, revocation, tenant binding and device controls. | Authenticated positive/negative integration tests. |
+| Mobile/web experience | Approved client repository, routes, design system, deployment owner and supported device targets. | Owner confirmation and route inventory; no assumption based on repository name. |
+
+## 6. Immediate next engineering work
+
+1. Inspect the EmpireHermes source at a pinned commit and compare only relevant subsystems: API/session lifecycle, streaming, conversation storage, memory UX, model adapters, tool execution, dependency tree and security controls.
+2. Locate the canonical EIF and MEMOS repositories/interfaces through the actual repository inventory and owner records; do not infer them from names.
+3. Verify the existing Empire app's route tree and deployment ownership before selecting the UI surface.
+4. Produce a minimal reuse/adapt/reject matrix with exact files, licences, security findings and owner overlaps.
+5. Only then implement the first isolated vertical slice inside the existing owner components.
+
+## 7. Non-actions
+
+No repository was cloned or vendored; no third-party code was copied; no dependency was installed; no model was downloaded; no data was ingested; no model was trained; no service, database, identity policy, mobile app or production setting was changed; no paid resource or provider was used; no deployment or publication occurred.
