@@ -84,3 +84,59 @@ The repository README identifies it as a Git-backed EmpireOS “Second Brain” 
 ## 7. Non-actions
 
 No repository was cloned or vendored; no third-party code was copied; no dependency was installed; no model was downloaded; no data was ingested; no model was trained; no service, database, identity policy, mobile app or production setting was changed; no paid resource or provider was used; no deployment or publication occurred.
+
+
+## 8. EIF / IFOS source verification — 13 December 2026
+
+Repository: `empireaipredictiverevenue-coder/IFOS`, branch `founder/ifos-private-launch-prep-20261212`.
+
+Verified source evidence:
+- IFOS README identifies IFOS as the product identity for Empire AI's Empire Inference Fabric (EIF) programme.
+- README reports EIF-001–015 reference milestones, including execution contracts, a bounded CPU reference path, resource admission, fair queuing and poll-driven lifecycle dispatch, with a 141-test suite across Python 3.11, 3.12 and 3.13.
+- README explicitly limits the implementation to an in-memory, process-local reference implementation. It is not a production inference runtime, supported SDK, hosted service, customer deployment or benchmarked commercial product.
+- `docs/RUNTIME_AND_EXECUTION.md` states that EIF-001 is in-memory/single-process and does not provide durable storage, distributed consensus, authenticated tenant identity, process-safe locking, hardware execution, network cancellation or crash recovery across process loss.
+- `docs/SECURITY_AND_ISOLATION.md` defines the required identity, authorisation, tenant isolation, runtime, data-protection and audit domains, but explicitly does not claim completed security certification or audit.
+- `docs/MEMORY_INTELLIGENCE.md` defines EIF runtime memory tiers and safety invariants. This is runtime memory management, not proof of MEMOS conversation/history persistence.
+- `src/ifos_runtime/ir.py` contains a bounded, hardware-independent EIF-IR structural schema and validation implementation.
+- `pyproject.toml` identifies the package as `ifos-runtime-contract`, version `0.1.0`, proprietary internal evaluation only.
+
+Disposition:
+- IFOS/EIF is the canonical long-term inference owner and must remain the target integration boundary.
+- Do not claim that EIF currently serves the assistant's text-generation requests or supports production streaming/local-model inference.
+- Do not route the first assistant slice through EIF until the actual inference runtime, supported model execution path, authenticated request boundary and streaming API are implemented and independently verified.
+- No IFOS code was changed by this workstream.
+
+## 9. Existing EmpireOS LLM gateway — immediate execution candidate, not yet approved as final EIF path
+
+Inspected `empire_os/llm_gateway.py` on ref `fix/search-fabric-atomic-archive-reconciled-20261207`.
+
+Verified source evidence:
+- The existing gateway executes routes selected by the existing `ModelRouter` and `ModelRegistry`; it does not own business/tool authority.
+- It has provider adapters for Ollama, llama.cpp, OpenRouter, OpenCode Zen, OpenAI-compatible APIs and Gemini.
+- Its exposed `chat()` path is synchronous and returns a complete string. The inspected Gemini adapter uses `generateContent`, not a streaming response.
+- Provider adapter definitions and local endpoint defaults do not prove that Ollama/llama.cpp is currently installed, healthy, loaded with a model, private-network reachable or suitable for production use.
+- No authenticated assistant API or end-to-end client-to-gateway request path was established by the inspected source.
+
+Disposition:
+- Reuse the existing registry/router/gateway ownership; do not add a competing model router.
+- The gateway may support a bounded non-streaming internal prototype after its runtime, identity and privacy conditions are verified.
+- Streaming must be added at the existing gateway/provider owner or via its supported upstream interface; do not fake streaming by chunking a completed response.
+- Reconcile the gateway with EIF's longer-term ownership before any production route change.
+
+## 10. MEMOS — canonical owner identified, implementation contract still missing
+
+The canonical architecture documents identify MEMOS as the owner of durable user memory, while `agi_memory.py` is only a typed retrieval-query contract and explicitly does not persist memory. IFOS Unified Memory Intelligence describes execution/runtime memory tiers, which are a different concern. The accessible repository inventory and inspected G-Brain codebase map did not identify a verified Empire-owned MEMOS service/API/schema or its tenant-bound lifecycle.
+
+Required before durable assistant history can be implemented:
+- Find the actual MEMOS owner and deployed source/API.
+- Verify server-enforced user/tenant scope, conversation and message persistence, explicit durable-memory write policy, retention, export and deletion.
+- Verify the deletion/export receipt path and cross-tenant negative tests.
+- Do not substitute G-Brain, IFOS runtime memory, Hermes memory files or a new database for MEMOS.
+
+## 11. Updated integration decision and blocker
+
+**Current source-level conclusion:** the architecture and routing foundations exist, and local-model provider adapters are present in the existing EmpireOS gateway. However, the inspected EIF is still a reference runtime, the existing gateway is synchronous, and the MEMOS persistence contract is not yet located or verified. Identity/session integration and an approved chat/mobile client surface are also not established.
+
+Therefore, a truthful end-to-end assistant vertical slice cannot yet be completed without inventing or bypassing canonical owners. The next bounded engineering task is to retrieve the actual MEMOS owner/interface and identity/client contracts, then implement the smallest supported streaming extension in the existing gateway/EIF owner. Until then, keep the work at source-contract level; do not create a duplicate persistence store or claim an operational assistant.
+
+No production deployment, migration, restart, model download, training, paid provider use, external pilot or app publication has occurred.
