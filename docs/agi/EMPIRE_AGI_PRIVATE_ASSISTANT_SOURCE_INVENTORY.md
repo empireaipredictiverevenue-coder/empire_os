@@ -1,0 +1,159 @@
+# Empire AGI Private Assistant — Source Inventory and Phase A Findings
+
+**Status:** Read-only repository inventory; findings captured 13 December 2026. This document makes no runtime or production claims beyond the exact source evidence listed below.
+
+## Executive decision
+
+Do not clone the YouTube demonstration as a new platform. Empire already has a candidate upstream agent codebase, an existing Next.js product repository and an established EmpireOS intelligence architecture. The correct direction is a controlled integration assessment, not a fresh chatbot stack.
+
+**Candidate reuse:** `empireaipredictiverevenue-coder/EmpireHermes` contains the Nous Research Hermes Agent codebase. Its README describes persistent memory, cross-session search, a skill/learning loop, CLI/TUI and a messaging gateway. Its checked-in `pyproject.toml` identifies package `hermes-agent`, version `0.18.0`, Python `>=3.11,<3.14`, and MIT licensing. This makes it a potentially useful reference or selectively reusable component, not an approved replacement for Empire's canonical owners.
+
+## 1. Existing EmpireOS cognitive and inference components
+
+Inspected on `empireaipredictiverevenue-coder/empire_os`, ref `fix/search-fabric-atomic-archive-reconciled-20261207`:
+
+| File | Verified source responsibility | Limitation |
+|---|---|---|
+| `empire_os/model_router.py` | Cost- and capability-aware model selection; execution remains in the existing LLM gateway. | Does not by itself prove EIF runtime availability or local-model readiness. |
+| `empire_os/intelligence_router.py` | Capability-level routing; quantitative tasks route to deterministic Quant Brain; execution authority remains none. | Route preview is not proof of a complete end-to-end assistant path. |
+| `empire_os/agi_memory.py` | Typed memory query contract for working, episodic, semantic, procedural and outcome-conditioned memory. | The module explicitly says it does not persist memory. |
+| `empire_os/agi_orchestrator.py` | Composes specialist outputs, evidence gaps, memory routing and verification requirements. | Explicitly does not execute tools or persist private chain-of-thought. |
+| `empire_os/agi_control_plane.py` | Typed cognitive packets, memory references, authority modes and readiness analysis. | Explicitly does not execute tools or mutate production state. |
+| `docs/AGI_INTELLIGENCE_ARCHITECTURE.md` | Canonical agentic-intelligence architecture and separation of intelligence from authority. | Architecture document is not runtime proof. |
+
+These components are to be reused. No second router, orchestrator, memory service, tool bus or governance plane should be introduced.
+
+## 2. EmpireHermes candidate
+
+Repository: https://github.com/empireaipredictiverevenue-coder/EmpireHermes
+
+Verified source evidence:
+- `README.md` identifies the project as Hermes Agent by Nous Research and describes it as a self-improving agent.
+- `pyproject.toml` declares package `hermes-agent`, version `0.18.0`, MIT licence and Python `>=3.11,<3.14`.
+- README describes persistent memory, user profile files, full-text search of prior sessions, autonomous skill creation/improvement, CLI/TUI and a single messaging gateway supporting Telegram, Discord, Slack, WhatsApp, Signal and email.
+- README also describes multiple model providers and configurable tools/terminal backends.
+- The inspected README does not describe a native iOS/Android app or an Empire-branded conversational web client.
+
+Assessment:
+- Strong candidate for a focused technical comparison of conversation/session handling, gateway protocol, streaming, memory UX, provider adapters and operational packaging.
+- Its autonomous skill loop and memory behaviour overlap with Empire's Skills Forge/Library and MEMOS ownership. These features must not be imported wholesale or allowed to create competing stores, learning loops or trust/authority mechanisms.
+- Its tool/terminal execution features must not bypass Empire AgentOS, Decision & Governance, tenant isolation or founder approval gates.
+- MIT licensing is permissive but still requires preserving licence and copyright notices. Each dependency, model and bundled asset retains its own licence and usage terms; MIT code licensing does not grant model weights, provider access or training-data rights.
+- **Disposition:** inspect and selectively adapt only after interface, dependency, security and owner-overlap review. No adoption, vendoring, fork sync or runtime installation has occurred.
+
+## 3. Existing Empire app candidate
+
+Repository: https://github.com/empireaipredictiverevenue-coder/empire-ai-app
+
+Verified source evidence on `main`:
+- `package.json`: Next.js `16.2.4`, React/React DOM `19.2.4`, Supabase JS `^2.45.0`; scripts include dev/build/start/lint.
+- `app/page.tsx`: current root page renders an Empire AI ROI Calculator focused on storm-triggered outreach and predictive revenue.
+- `app/layout.tsx`: metadata still says “Create Next App” and “Generated by create next app”; uses Geist fonts.
+
+Assessment:
+- This is an existing Empire web application and could be a client integration candidate, but its current root page is an ROI calculator, not a chat application.
+- No chat API, assistant conversation UI, mobile app shell, or EIF/MEMOS integration was established by the inspected files.
+- Do not overwrite the ROI calculator or assume this repository is the approved mobile client. Inspect route structure, deployment ownership and product boundaries before any UI change.
+- **Disposition:** candidate client surface only; no edits made.
+
+## 4. G-Brain repository
+
+Repository: https://github.com/empireaipredictiverevenue-coder/g-brain
+
+The repository README identifies it as a Git-backed EmpireOS “Second Brain” knowledge store and warns against creating duplicate hubs. This supports its role as an existing knowledge/state source, but does not prove a supported assistant query API, production availability, or MEMOS persistence semantics. Verify the actual interface and owner before integration. Do not treat G-Brain as a substitute for MEMOS.
+
+## 5. Unverified integration owners and required evidence
+
+| Owner | What remains to verify | Required proof |
+|---|---|---|
+| EIF | Actual inference runtime, local model support, streaming protocol, supported model catalogue, resource/cost telemetry and data handling. | Exact source paths and owner contract; isolated authenticated streaming canary; route provenance. |
+| MEMOS | Canonical persistence API, tenant/user keying, conversation history, explicit memory writes, retention, export and deletion. | API/schema contract and owner-confirmed isolated round-trip plus cross-tenant negative tests. |
+| G-Brain | Read-only knowledge/retrieval interface and evidence provenance. | Exact API/adapter and source-linked retrieval canary. |
+| AgentOS / Decision & Governance | Tool-call handoff, capability grants, approvals, revocation and audit receipts. | Existing contract plus denied/allowed side-effect tests. |
+| Identity / tenant security | Session issuance, revocation, tenant binding and device controls. | Authenticated positive/negative integration tests. |
+| Mobile/web experience | Approved client repository, routes, design system, deployment owner and supported device targets. | Owner confirmation and route inventory; no assumption based on repository name. |
+
+## 6. Immediate next engineering work
+
+1. Inspect the EmpireHermes source at a pinned commit and compare only relevant subsystems: API/session lifecycle, streaming, conversation storage, memory UX, model adapters, tool execution, dependency tree and security controls.
+2. Locate the canonical EIF and MEMOS repositories/interfaces through the actual repository inventory and owner records; do not infer them from names.
+3. Verify the existing Empire app's route tree and deployment ownership before selecting the UI surface.
+4. Produce a minimal reuse/adapt/reject matrix with exact files, licences, security findings and owner overlaps.
+5. Only then implement the first isolated vertical slice inside the existing owner components.
+
+## 7. Non-actions
+
+No repository was cloned or vendored; no third-party code was copied; no dependency was installed; no model was downloaded; no data was ingested; no model was trained; no service, database, identity policy, mobile app or production setting was changed; no paid resource or provider was used; no deployment or publication occurred.
+
+
+## 8. EIF / IFOS source verification — 13 December 2026
+
+Repository: `empireaipredictiverevenue-coder/IFOS`, branch `founder/ifos-private-launch-prep-20261212`.
+
+Verified source evidence:
+- IFOS README identifies IFOS as the product identity for Empire AI's Empire Inference Fabric (EIF) programme.
+- README reports EIF-001–015 reference milestones, including execution contracts, a bounded CPU reference path, resource admission, fair queuing and poll-driven lifecycle dispatch, with a 141-test suite across Python 3.11, 3.12 and 3.13.
+- README explicitly limits the implementation to an in-memory, process-local reference implementation. It is not a production inference runtime, supported SDK, hosted service, customer deployment or benchmarked commercial product.
+- `docs/RUNTIME_AND_EXECUTION.md` states that EIF-001 is in-memory/single-process and does not provide durable storage, distributed consensus, authenticated tenant identity, process-safe locking, hardware execution, network cancellation or crash recovery across process loss.
+- `docs/SECURITY_AND_ISOLATION.md` defines the required identity, authorisation, tenant isolation, runtime, data-protection and audit domains, but explicitly does not claim completed security certification or audit.
+- `docs/MEMORY_INTELLIGENCE.md` defines EIF runtime memory tiers and safety invariants. This is runtime memory management, not proof of MEMOS conversation/history persistence.
+- `src/ifos_runtime/ir.py` contains a bounded, hardware-independent EIF-IR structural schema and validation implementation.
+- `pyproject.toml` identifies the package as `ifos-runtime-contract`, version `0.1.0`, proprietary internal evaluation only.
+
+Disposition:
+- IFOS/EIF is the canonical long-term inference owner and must remain the target integration boundary.
+- Do not claim that EIF currently serves the assistant's text-generation requests or supports production streaming/local-model inference.
+- Do not route the first assistant slice through EIF until the actual inference runtime, supported model execution path, authenticated request boundary and streaming API are implemented and independently verified.
+- No IFOS code was changed by this workstream.
+
+## 9. Existing EmpireOS LLM gateway — immediate execution candidate, not yet approved as final EIF path
+
+Inspected `empire_os/llm_gateway.py` on ref `fix/search-fabric-atomic-archive-reconciled-20261207`.
+
+Verified source evidence:
+- The existing gateway executes routes selected by the existing `ModelRouter` and `ModelRegistry`; it does not own business/tool authority.
+- It has provider adapters for Ollama, llama.cpp, OpenRouter, OpenCode Zen, OpenAI-compatible APIs and Gemini.
+- Its exposed `chat()` path is synchronous and returns a complete string. The inspected Gemini adapter uses `generateContent`, not a streaming response.
+- Provider adapter definitions and local endpoint defaults do not prove that Ollama/llama.cpp is currently installed, healthy, loaded with a model, private-network reachable or suitable for production use.
+- No authenticated assistant API or end-to-end client-to-gateway request path was established by the inspected source.
+
+Disposition:
+- Reuse the existing registry/router/gateway ownership; do not add a competing model router.
+- The gateway may support a bounded non-streaming internal prototype after its runtime, identity and privacy conditions are verified.
+- Streaming must be added at the existing gateway/provider owner or via its supported upstream interface; do not fake streaming by chunking a completed response.
+- Reconcile the gateway with EIF's longer-term ownership before any production route change.
+
+## 10. MEMOS — canonical owner identified, implementation contract still missing
+
+The canonical architecture documents identify MEMOS as the owner of durable user memory, while `agi_memory.py` is only a typed retrieval-query contract and explicitly does not persist memory. IFOS Unified Memory Intelligence describes execution/runtime memory tiers, which are a different concern. The accessible repository inventory and inspected G-Brain codebase map did not identify a verified Empire-owned MEMOS service/API/schema or its tenant-bound lifecycle.
+
+Required before durable assistant history can be implemented:
+- Find the actual MEMOS owner and deployed source/API.
+- Verify server-enforced user/tenant scope, conversation and message persistence, explicit durable-memory write policy, retention, export and deletion.
+- Verify the deletion/export receipt path and cross-tenant negative tests.
+- Do not substitute G-Brain, IFOS runtime memory, Hermes memory files or a new database for MEMOS.
+
+## 11. Updated integration decision and blocker
+
+**Current source-level conclusion:** the architecture and routing foundations exist, and local-model provider adapters are present in the existing EmpireOS gateway. However, the inspected EIF is still a reference runtime, the existing gateway is synchronous, and the MEMOS persistence contract is not yet located or verified. Identity/session integration and an approved chat/mobile client surface are also not established.
+
+Therefore, a truthful end-to-end assistant vertical slice cannot yet be completed without inventing or bypassing canonical owners. The next bounded engineering task is to retrieve the actual MEMOS owner/interface and identity/client contracts, then implement the smallest supported streaming extension in the existing gateway/EIF owner. Until then, keep the work at source-contract level; do not create a duplicate persistence store or claim an operational assistant.
+
+No production deployment, migration, restart, model download, training, paid provider use, external pilot or app publication has occurred.
+
+
+## 12. Existing Conversation OS / continuity workstream cross-check
+
+Existing issue #169, “Recover email and ChatGPT conversation continuity in EmpireOS” (opened 5 December 2026), is directly relevant and must be treated as an existing owner workstream, not duplicated.
+
+Verified issue scope and baseline:
+- Reuse existing EmpireOS Conversation OS, Founder Mailbox, Smart CRM, Memory V3, Knowledge Factory, Graphify and MEMOS owners. No duplicate conversation ledger or memory store.
+- Conversation OS provider normalizer was inspected and supports Vonage, ElevenLabs, email and A2A; no ChatGPT conversation provider is declared there.
+- The recorded baseline states Conversation OS reads lacked demonstrated authenticated tenant enforcement and were scoped by conversation ID rather than tenant. Cross-project recovery was disabled.
+- The issue explicitly requires permission-trimmed retrieval and tenant isolation at an authenticated API boundary, and says not to assume ChatGPT history is already available to EmpireOS.
+- Issue #169 is governed as read-only discovery until designated owners provide implementation handoff and approval. Its prohibitions on mailbox writes, OAuth changes, database writes/migrations, deployment and spend remain in force for that workstream.
+
+Disposition:
+- Reuse Conversation OS only after its current authenticated tenant boundary and owner handoff are verified.
+- Do not use conversation-ID-only reads as the assistant's private history API.
+- The assistant workstream must coordinate with issue #169 and the canonical MEMOS/Conversation OS owners; it must not create a parallel conversation ledger or bypass the existing continuity controls.
