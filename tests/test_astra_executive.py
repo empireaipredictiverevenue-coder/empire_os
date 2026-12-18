@@ -5,6 +5,8 @@ from empire_os.astra_executive import (
     build_ventureforge_profile,
 )
 
+from empire_os.departments import default_departments
+
 
 def status(*, unavailable=(), stale=()):
     return {
@@ -239,8 +241,13 @@ def test_ventureforge_profile_is_native_to_existing_agent_workforce():
     assert profile["profile_status"] == "DEFINED_NOT_ACTIVATED"
     assert profile["operating_principles"]["one_validated_opportunity_at_a_time"] is True
     assert profile["existing_orchestration"]["coordinator"] == "astra_executive"
-    assert profile["existing_orchestration"]["department_count"] == 14
-    assert len(profile["existing_orchestration"]["department_keys"]) == 14
+    expected_departments = default_departments()
+    expected_count = len(expected_departments)
+    assert expected_count >= 15
+    assert profile["existing_orchestration"]["department_count"] == expected_count
+    assert profile["existing_orchestration"]["department_keys"] == sorted(
+        department.key for department in expected_departments
+    )
     assert profile["existing_orchestration"]["new_worker_registered"] is False
     assert profile["existing_orchestration"]["new_orchestrator_created"] is False
 
