@@ -127,7 +127,7 @@ class OpportunityWorldProjectionTests(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertEqual(first["schema_version"], WORLD_SCHEMA)
         self.assertEqual(first["entity_count"], 1)
-        self.assertEqual(first["relationship_count"], 2)
+        self.assertEqual(first["relationship_count"], 3)
         self.assertEqual(first["entities"][0]["entity_type"], "commercial_opportunity")
         self.assertEqual(first["entities"][0]["state"]["current_stage"], "DISCOVER")
         self.assertEqual(first["entities"][0]["temporal_history"]["observation_count"], 1)
