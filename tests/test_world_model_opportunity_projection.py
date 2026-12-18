@@ -133,7 +133,7 @@ class OpportunityWorldProjectionTests(unittest.TestCase):
         self.assertEqual(first["entities"][0]["temporal_history"]["observation_count"], 1)
         self.assertEqual(first["entities"][0]["evidence_status"], "EVIDENCED")
         self.assertFalse(first["actual_revenue_created"])
-        self.assertFalse(first["prediction_created"] if "prediction_created" in first else False)
+        self.assertFalse(first["entities"][0]["prediction_created"])
         self.assertFalse(first["writes_performed"])
         self.assertEqual(first["execution_authority"], "none")
         self.assertEqual(first["predictions"], [])
