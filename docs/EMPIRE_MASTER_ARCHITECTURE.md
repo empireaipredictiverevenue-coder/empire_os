@@ -463,6 +463,8 @@ Canonical departments:
 - Finance & Capital
 - Risk, Legal & Compliance
 - Partnerships & Distribution
+- Outbound (existing canonical department)
+- Business Transformation & Managed Intelligence (new founder-approved department; department 15)
 
 Agents are replaceable workers; departments are durable operating systems.
 
