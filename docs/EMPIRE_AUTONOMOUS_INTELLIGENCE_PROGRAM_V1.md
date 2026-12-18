@@ -388,13 +388,14 @@ Success requires a real customer, completed fulfilment, independently verified c
 
 ## 15. Immediate work queue
 
-1. Complete cross-repository inventory and assign canonical owners for every interface.
-2. Reconcile this programme with the existing Empire master architecture and Predictive Cloud / Revenue contracts.
-3. Read and map the private IFOS architecture, research, roadmap and EIF-001 implementation before specifying integration changes.
-4. Establish the World Model state/evidence contract and the first bounded domain.
-5. Define JEPA experiment one, its baseline, dataset rights and acceptance metrics.
-6. Map the current Predictive Revenue workflow from source evidence through forecast to verified outcome.
-7. Select the first commercial proof using evidence and existing Empire capabilities.
+1. Use docs/EMPIRE_WORLD_MODEL_AND_INTELLIGENCE_INTEGRATION_V1.md as the detailed reconciliation contract. It preserves the full Empire architecture, spatial/physical intelligence, Scientific Agent, IFOR, IFOS, Quant Brain, Omega/Cortex, Quantum Optimisation, sensor mesh, Opportunity Radar/Factory and commercial systems.
+2. Complete cross-repository inventory and assign canonical owners for every interface.
+3. Reconcile this programme with the existing Empire master architecture and Predictive Cloud / Revenue contracts.
+4. Read and map the private IFOS architecture, research, roadmap and current review branch before specifying integration changes.
+5. Establish the World Model state/evidence contract and select the first bounded domain from real evidence coverage.
+6. Define JEPA experiment one, its baseline, dataset rights and acceptance metrics.
+7. Map the current Predictive Revenue workflow from source evidence through forecast to verified outcome.
+8. Select the first commercial proof using evidence and existing Empire capabilities.
 
 ## 16. Non-goals
 
