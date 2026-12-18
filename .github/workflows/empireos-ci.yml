@@ -71,3 +71,95 @@ jobs:
             tests/test_ops_mcp_auth.py \
             tests/test_hermes_ops_bridge.py \
             tests/test_resend_webhook_app.py
+
+
+  search-fabric-cache-gate:
+    name: Search Fabric Cache Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout tested PR revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Verify tested revision
+        shell: bash
+        run: |
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          actual="$(git rev-parse HEAD)"
+          echo "Expected revision: $expected"
+          echo "Tested revision: $actual"
+          test "$actual" = "$expected"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,ops-mcp,outbound-email]"
+          python -m pip check
+
+      - name: Compile canonical Python
+        run: |
+          python -m compileall -q empire_os tests
+
+      - name: Cache write-control regression
+        env:
+          EMPIRE_SEARCH_CACHE: ${{ runner.temp }}/cache-write-control-cache
+          EMPIRE_SEARCH_HEALTH_PATH: ${{ runner.temp }}/cache-write-control-health.json
+        run: |
+          python -m pytest -q tests/test_search_fabric_cache_write_control.py
+
+      - name: Cache opt-out and Search Fabric regressions
+        env:
+          EMPIRE_SEARCH_CACHE: ${{ runner.temp }}/search-fabric-cache
+          EMPIRE_SEARCH_HEALTH_PATH: ${{ runner.temp }}/provider-health.json
+        run: |
+          python --version
+          python -m pytest -q \
+            tests/test_search_fabric.py \
+            tests/test_search_fabric_recovery.py \
+            tests/test_search_fabric_decoder_email.py \
+            tests/test_search_fabric_name_corroboration_20261111.py \
+            tests/test_reliable_search.py \
+            tests/test_search_public_fallback.py \
+            tests/test_search_serp_product.py \
+            tests/test_icp_intent_source_atlas.py \
+            tests/test_business_identity_actor.py
+
+      - name: Search Intelligence SERP, API and symlink regressions
+        env:
+          EMPIRE_SEARCH_CACHE: ${{ runner.temp }}/search-fabric-cache
+          EMPIRE_SEARCH_HEALTH_PATH: ${{ runner.temp }}/provider-health.json
+        run: |
+          python -m pytest -q \
+            tests/search_intelligence/test_serp.py \
+            tests/search_intelligence/test_serp_cache_inventory_20261018.py \
+            tests/search_intelligence/test_competitor_gap.py \
+            tests/search_intelligence/test_search_health_truth.py \
+            tests/search_intelligence/test_search_console.py \
+            tests/search_intelligence/test_attribution_api.py \
+            tests/search_intelligence/test_attribution_review.py \
+            tests/search_intelligence/test_citation_gap.py \
+            tests/search_intelligence/test_commander_api.py \
+            tests/search_intelligence/test_department_snapshot_dashboard_20261018.py \
+            tests/search_intelligence/test_owned_gsc_indexed_version_api_20261026.py \
+            tests/search_intelligence/test_quora_intelligence.py \
+            tests/search_intelligence/test_quora_broad_discovery_20261021.py \
+            tests/search_intelligence/test_recommendation_intelligence.py \
+            tests/search_intelligence/test_service.py \
+            tests/test_search_crawler_product.py \
+            tests/test_search_local_visibility.py \
+            tests/test_search_performance.py \
+            tests/test_search_products.py \
+            tests/test_search_rank_history.py \
+            tests/test_search_reports.py \
+            tests/test_public_intent_serp_evidence_bridge_20261025.py \
+            tests/test_public_intent_offer_method_bridge_20261025.py

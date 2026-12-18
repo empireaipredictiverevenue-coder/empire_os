@@ -1026,7 +1026,8 @@ def search(query: str, num: int = 10, engine: Optional[str] = None, *, use_cache
             "credits_left": 999999,
         }
 
-        _set_cache(eng["name"], query, num, response)
+        if use_cache:
+            _set_cache(eng["name"], query, num, response)
         return response
 
     # All engines failed
@@ -1177,13 +1178,21 @@ def _last_known_good_cache(
 
     for path in CACHE_DIR.glob("*.json"):
         try:
-            payload = json.loads(
+            raw_payload = json.loads(
                 path.read_text(
                     encoding="utf-8"
                 )
             )
         except Exception:
             continue
+
+        if not isinstance(raw_payload, dict):
+            continue
+
+        payload = raw_payload
+        wrapped = raw_payload.get("data")
+        if isinstance(wrapped, dict):
+            payload = wrapped
 
         params = payload.get(
             "searchParameters",
@@ -1339,13 +1348,14 @@ def search_resilient(
         return primary
 
     if not raw_rows:
-        stale = _last_known_good_cache(
-            query,
-            num,
-        )
+        if use_cache:
+            stale = _last_known_good_cache(
+                query,
+                num,
+            )
 
-        if stale:
-            return stale
+            if stale:
+                return stale
 
         degraded = dict(primary)
 
@@ -1420,13 +1430,14 @@ def search_resilient(
 
         return response
 
-    stale = _last_known_good_cache(
-        query,
-        num,
-    )
+    if use_cache:
+        stale = _last_known_good_cache(
+            query,
+            num,
+        )
 
-    if stale:
-        return stale
+        if stale:
+            return stale
 
     degraded = dict(primary)
 

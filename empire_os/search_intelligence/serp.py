@@ -63,23 +63,19 @@ class SearchFabricSerpAdapter:
         *,
         num: int = 10,
         engine: str | None = None,
+        use_cache: bool = True,
     ) -> SerpSnapshot:
         clean_query = str(query or "").strip()
         if not clean_query:
             raise SerpSnapshotError("SERP query required")
 
         requested = max(1, min(int(num), 20))
-        if engine is None:
-            response = self._search(
-                clean_query,
-                num=requested,
-            )
-        else:
-            response = self._search(
-                clean_query,
-                num=requested,
-                engine=engine,
-            )
+        search_kwargs: dict[str, Any] = {"num": requested}
+        if engine is not None:
+            search_kwargs["engine"] = engine
+        if not use_cache:
+            search_kwargs["use_cache"] = False
+        response = self._search(clean_query, **search_kwargs)
         if not isinstance(response, Mapping):
             raise SerpSnapshotError(
                 "Search Fabric returned invalid payload"

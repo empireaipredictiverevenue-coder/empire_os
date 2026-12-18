@@ -15,7 +15,8 @@ from empire_os.search_intelligence.serp import (
 
 
 class FakeSerpAdapter:
-    def snapshot(self, query, *, num=10, engine=None):
+    def snapshot(self, query, *, num=10, engine=None, use_cache=True):
+        assert use_cache is False
         return SerpSnapshot(
             query=query,
             observed_at=datetime(

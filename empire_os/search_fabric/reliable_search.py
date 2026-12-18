@@ -5,7 +5,10 @@ Production contract:
 - never fans out through every legacy provider;
 - last-known-good search evidence is discovery-only;
 - maximum two public recovery failures before persistent cooldown;
-- memoizes repeated queries inside a process;
+- memoizes repeated queries inside a process as a provider-budget guard;
+- use_cache=False disables persistent cache reads and writes only; the
+  in-process memo stays active and marks responses with
+  searchParameters.memory_cache=True for freshness-sensitive callers;
 - provider failure is operational UNKNOWN, never semantic no-business;
 - reserved test/documentation domains can never become evidence.
 """
@@ -483,7 +486,20 @@ def search_reliable(
     *,
     use_cache: bool = True,
 ) -> dict[str, Any]:
-    """Perform at most one bounded public provider attempt."""
+    """Perform at most one bounded public provider attempt.
+
+    Args:
+        query: Search query.
+        num: Result count, clamped to 1..20.
+        use_cache: When True (default), reuse historical persistent cache
+            entries and write successful public recovery results. When
+            False, skip persistent cache reads and writes. The per-process
+            memo in ``_MEMO`` is a separate duplicate-call and
+            provider-budget guard. It stays active for both modes and
+            marks memoized responses with
+            ``searchParameters.memory_cache=True`` so freshness-sensitive
+            callers can reject them.
+    """
 
     query = _clean(
         query

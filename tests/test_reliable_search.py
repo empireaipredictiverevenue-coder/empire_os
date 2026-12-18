@@ -295,3 +295,176 @@ def test_search_shell_without_provider_proof_fails_closed(monkeypatch,tmp_path):
                         PublicSearchRows([],provider_available=False))
     r=module.search_reliable("shell-query",use_cache=False)
     assert r["search_operational_status"]=="DEGRADED"
+
+
+def test_use_cache_false_bypasses_persistent_cache_but_keeps_memory_guard(
+    monkeypatch,
+    tmp_path,
+):
+    module = _module(monkeypatch, tmp_path)
+    search_module = importlib.import_module(
+        "empire_os.search_fabric.search"
+    )
+    cache_dir = tmp_path / "search-cache"
+    monkeypatch.setattr(search_module, "CACHE_DIR", cache_dir)
+
+    calls = {"count": 0}
+    persistent_reads = []
+
+    def public(query, num=10):
+        calls["count"] += 1
+        return [{
+            "title": "Jane Founder Real Company",
+            "link": "https://real-company.com/team/jane-founder",
+            "snippet": "Jane Founder Real Company",
+            "position": 1,
+            "engine": "brave_web",
+        }]
+
+    def forbidden_read(*args, **kwargs):
+        persistent_reads.append(args)
+        raise AssertionError("persistent cache read with use_cache=False")
+
+    monkeypatch.setattr(module, "search_public_web", public)
+    monkeypatch.setattr(module, "_last_known_good", forbidden_read)
+
+    first = module.search_reliable(
+        '"Jane Founder"', num=8, use_cache=False,
+    )
+    second = module.search_reliable(
+        '"Jane Founder"', num=8, use_cache=False,
+    )
+
+    assert first["organic"]
+    assert first["searchParameters"]["cache"] is False
+    assert "memory_cache" not in first["searchParameters"]
+    assert second["searchParameters"]["memory_cache"] is True
+    assert calls["count"] == 1
+    assert persistent_reads == []
+    assert not cache_dir.exists()
+
+
+def test_use_cache_true_writes_and_reuses_persistent_cache(
+    monkeypatch,
+    tmp_path,
+):
+    module = _module(monkeypatch, tmp_path)
+    search_module = importlib.import_module(
+        "empire_os.search_fabric.search"
+    )
+    cache_dir = tmp_path / "search-cache"
+    monkeypatch.setattr(search_module, "CACHE_DIR", cache_dir)
+
+    calls = {"count": 0}
+
+    def public(query, num=10):
+        calls["count"] += 1
+        return [{
+            "title": "Jane Founder Real Company",
+            "link": "https://real-company.com/team/jane-founder",
+            "snippet": "Jane Founder Real Company",
+            "position": 1,
+            "engine": "brave_web",
+        }]
+
+    monkeypatch.setattr(module, "search_public_web", public)
+
+    first = module.search_reliable('"Jane Founder"', num=8)
+    cache_files = sorted(cache_dir.glob("*.json"))
+
+    assert first["organic"]
+    assert first["searchParameters"]["cache"] is False
+    assert len(cache_files) == 1
+
+    module._MEMO.clear()
+    second = module.search_reliable('"Jane Founder"', num=8)
+
+    assert second["organic"]
+    assert second["searchParameters"]["cache"] is True
+    assert second["searchParameters"]["stale_cache"] is True
+    assert second["searchParameters"]["search_state"] == "STALE_RESULTS"
+    assert calls["count"] == 1
+
+
+def test_use_cache_false_ignores_and_preserves_existing_persistent_cache(
+    monkeypatch,
+    tmp_path,
+):
+    module = _module(monkeypatch, tmp_path)
+    search_module = importlib.import_module(
+        "empire_os.search_fabric.search"
+    )
+    cache_dir = tmp_path / "search-cache"
+    monkeypatch.setattr(search_module, "CACHE_DIR", cache_dir)
+
+    cached = {
+        "organic": [{
+            "title": "Cached Jane Founder Real Company",
+            "link": "https://cached.example.test/jane-founder",
+            "snippet": "Cached Jane Founder Real Company",
+            "position": 1,
+            "engine": "brave_web",
+        }],
+        "searchParameters": {
+            "q": '"Jane Founder"',
+            "num": 8,
+            "engine": "brave_web",
+            "cache": True,
+        },
+    }
+    search_module._set_cache("brave_web", '"Jane Founder"', 8, cached)
+    cache_file = search_module._cache_key("brave_web", '"Jane Founder"', 8)
+    before = cache_file.read_bytes()
+
+    calls = {"count": 0}
+
+    def public(query, num=10):
+        calls["count"] += 1
+        return [{
+            "title": "Jane Founder Real Company",
+            "link": "https://real-company.com/team/jane-founder",
+            "snippet": "Jane Founder Real Company",
+            "position": 1,
+            "engine": "brave_web",
+        }]
+
+    monkeypatch.setattr(module, "search_public_web", public)
+
+    result = module.search_reliable(
+        '"Jane Founder"', num=8, use_cache=False,
+    )
+
+    assert (
+        result["organic"][0]["link"]
+        == "https://real-company.com/team/jane-founder"
+    )
+    assert result["searchParameters"]["cache"] is False
+    assert calls["count"] == 1
+    assert cache_file.read_bytes() == before
+    assert sorted(item.name for item in cache_dir.iterdir()) == [
+        cache_file.name
+    ]
+
+
+def test_use_cache_false_degraded_fallback_does_not_read_cache(
+    monkeypatch,
+    tmp_path,
+):
+    module = _module(monkeypatch, tmp_path)
+    persistent_reads = []
+
+    def forbidden_read(*args, **kwargs):
+        persistent_reads.append(args)
+        raise AssertionError("use_cache=False read persistent cache")
+
+    monkeypatch.setattr(module, "_last_known_good", forbidden_read)
+    monkeypatch.setattr(module, "search_public_web", lambda *a, **k: [])
+
+    result = module.search_reliable(
+        '"Jane Founder"', num=8, use_cache=False,
+    )
+
+    assert result["organic"] == []
+    assert result["searchParameters"]["search_state"] == "PROVIDER_DEGRADED"
+    assert result["search_operational_status"] == "DEGRADED"
+    assert persistent_reads == []
