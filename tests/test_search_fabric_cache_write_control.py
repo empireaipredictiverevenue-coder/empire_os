@@ -2,7 +2,6 @@
 
 from importlib import import_module
 
-import pytest
 
 
 search_module = import_module("empire_os.search_fabric.search")
