@@ -86,7 +86,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
+          # The job checks out one exact PR head SHA and does not inspect history.
+          fetch-depth: 1
 
       - name: Verify tested revision
         shell: bash
