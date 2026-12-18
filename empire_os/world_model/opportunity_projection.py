@@ -189,15 +189,28 @@ def build_opportunity_world_state(
                 or intake_item.get("tenant_id") != tenant
                 or route_item.get("tenant_id") != tenant):
             raise WorldModelInputHeld("WORLD_MODEL_CROSS_SOURCE_IDENTITY_MISMATCH")
+        if (candidate.get("execution_authority") != "none"
+                or intake_item.get("execution_authority") != "none"
+                or route_item.get("execution_authority") != "none"
+                or route_item.get("automatic_external_execution_allowed") is not False):
+            raise WorldModelInputHeld("WORLD_MODEL_ITEM_AUTHORITY_INVALID")
 
         lifecycle = _mapping(
             route_item.get("lifecycle"),
             "WORLD_MODEL_LIFECYCLE_MISSING",
         )
         stage = lifecycle.get("current_stage")
+        next_stage = lifecycle.get("next_stage")
         if (stage not in STAGES
-                or lifecycle.get("execution_authority") != "none"):
+                or next_stage is not None and next_stage not in STAGES
+                or lifecycle.get("execution_authority") != "none"
+                or not isinstance(lifecycle.get("stage_reason"), str)):
             raise WorldModelInputHeld("WORLD_MODEL_LIFECYCLE_UNTRUSTED")
+        for flag in ("discovered", "qualified", "validated", "experiment_ready",
+                     "proved", "scale_ready", "commercial_validation_observed",
+                     "factory_ready"):
+            if type(lifecycle.get(flag)) is not bool:
+                raise WorldModelInputHeld("WORLD_MODEL_LIFECYCLE_FLAG_INVALID")
 
         raw_routes = route_item.get("routes")
         if not isinstance(raw_routes, list) or len(raw_routes) > 100:
@@ -213,11 +226,14 @@ def build_opportunity_world_state(
         for name in (
             "title", "niche", "metro", "country_code", "trigger",
             "source", "offer_key", "evidence_strength",
-            "observed_priority_score",
         ):
             value = candidate.get(name)
-            if value is not None and isinstance(value, (str, int, float)):
+            if isinstance(value, str) and value.strip():
                 attributes[name] = value
+        priority = candidate.get("observed_priority_score")
+        if (type(priority) in (int, float)
+                and priority == priority and abs(priority) != float("inf")):
+            attributes["observed_priority_score"] = priority
 
         targets: list[str] = []
         for item in raw_routes:
@@ -243,7 +259,7 @@ def build_opportunity_world_state(
 
         lifecycle_state = {
             "current_stage": stage,
-            "next_stage": lifecycle.get("next_stage"),
+            "next_stage": next_stage,
             "stage_reason": lifecycle.get("stage_reason"),
             "discovered": lifecycle.get("discovered") is True,
             "qualified": lifecycle.get("qualified") is True,
