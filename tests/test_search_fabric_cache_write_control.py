@@ -3,7 +3,6 @@
 from importlib import import_module
 
 
-
 search_module = import_module("empire_os.search_fabric.search")
 
 
