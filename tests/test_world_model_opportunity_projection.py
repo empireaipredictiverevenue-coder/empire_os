@@ -196,6 +196,19 @@ class OpportunityWorldProjectionTests(unittest.TestCase):
         with self.assertRaisesRegex(WorldModelInputHeld, "TIMESTAMP_INVALID"):
             build_opportunity_world_state(radar, intake, routes)
 
+
+    def test_rejects_item_level_execution_authority(self):
+        radar, intake, routes = fixtures()
+        routes["items"][0]["execution_authority"] = "GUARDED_EXECUTE"
+        with self.assertRaisesRegex(WorldModelInputHeld, "ITEM_AUTHORITY_INVALID"):
+            build_opportunity_world_state(radar, intake, routes)
+
+    def test_rejects_malformed_lifecycle_flag(self):
+        radar, intake, routes = fixtures()
+        routes["items"][0]["lifecycle"]["validated"] = "false"
+        with self.assertRaisesRegex(WorldModelInputHeld, "LIFECYCLE_FLAG_INVALID"):
+            build_opportunity_world_state(radar, intake, routes)
+
     def test_does_not_invent_buyer_or_revenue_entities(self):
         radar, intake, routes = fixtures()
         result = build_opportunity_world_state(radar, intake, routes)
