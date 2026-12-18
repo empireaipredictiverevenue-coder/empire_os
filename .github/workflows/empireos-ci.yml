@@ -70,7 +70,7 @@ jobs:
             tests/test_remote_commander.py \
             tests/test_ops_mcp_auth.py \
             tests/test_hermes_ops_bridge.py \
-            tests/test_resend_webhook_app.py
+            tests/test_resend_webhook_app.py \
             tests/test_world_model_opportunity_projection.py
 
 
