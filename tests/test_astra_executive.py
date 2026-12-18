@@ -2,6 +2,7 @@ from empire_os.astra_executive import (
     build_executive_snapshot,
     build_world_state,
     derive_goals,
+    build_ventureforge_profile,
 )
 
 
@@ -230,3 +231,53 @@ def test_executive_routes_missing_quant_inputs_to_data_quant_department():
     assert probability["auto_dispatch_eligible"] is True
     goal_keys = {row["key"] for row in result["goals"]}
     assert "complete_quantitative_evidence" in goal_keys
+
+
+def test_ventureforge_profile_is_native_to_existing_agent_workforce():
+    profile = build_ventureforge_profile()
+    assert profile["agent_id"] == "empire_ventureforge"
+    assert profile["profile_status"] == "DEFINED_NOT_ACTIVATED"
+    assert profile["operating_principles"]["one_validated_opportunity_at_a_time"] is True
+    assert profile["existing_orchestration"]["coordinator"] == "astra_executive"
+    assert profile["existing_orchestration"]["department_count"] == 14
+    assert len(profile["existing_orchestration"]["department_keys"]) == 14
+    assert profile["existing_orchestration"]["new_worker_registered"] is False
+    assert profile["existing_orchestration"]["new_orchestrator_created"] is False
+
+
+def test_ai_agency_is_one_ventureforge_business_model_not_a_separate_agent():
+    profile = build_ventureforge_profile()
+    agency = profile["agency_model"]
+    assert agency["key"] == "ai_powered_agency"
+    assert agency["position"] == "one_business_model_within_ventureforge"
+    assert agency["is_default_business_model"] is False
+    assert agency["is_separate_agent"] is False
+    assert agency["is_separate_platform"] is False
+    assert agency["selection_requires_verified_buyer_demand"] is True
+    assert agency["selection_requires_unit_economics"] is True
+
+
+def test_ventureforge_profile_preserves_model_and_authority_gates():
+    profile = build_ventureforge_profile()
+    assert profile["model_strategy"]["provider_pinned"] is False
+    assert profile["model_strategy"]["model_pinned"] is False
+    assert profile["model_strategy"]["qwen4_future_candidate"] is True
+    assert profile["model_strategy"]["grok_integration"] is False
+    assert profile["runtime_readiness"]["active"] is False
+    assert profile["runtime_readiness"]["managed_worker_identity_verified"] is False
+    assert profile["external_execution_performed"] is False
+    assert profile["commercial_authority"] == "none"
+    assert profile["payment_authority"] == "none"
+    assert profile["execution_authority"] == "none"
+
+
+def test_executive_snapshot_exposes_ventureforge_profile_without_activation():
+    result = build_executive_snapshot(
+        predictive_status=status(),
+        evidence_routes=routes(),
+        next_best_action=nba(),
+        revenue_pulse=pulse(),
+    )
+    assert result["ventureforge_profile"]["agent_id"] == "empire_ventureforge"
+    assert result["ventureforge_profile"]["runtime_readiness"]["active"] is False
+    assert result["execution_authority"] == "none"
