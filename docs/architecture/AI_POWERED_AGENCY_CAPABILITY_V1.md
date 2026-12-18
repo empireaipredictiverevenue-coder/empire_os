@@ -15,7 +15,7 @@ The capability is not another agent platform, orchestration layer, CRM, database
 
 The capability must reuse, not replace:
 
-- **EmpireOS / AgentOS / Astra Executive:** operating environment, governance, 14 canonical departments, agent workforce, task assignment, lifecycle and workflow orchestration. The existing departments remain the owners; the agency is a cross-department business objective, not a new department.
+- **EmpireOS / AgentOS / Astra Executive:** operating environment, governance, 15 canonical department definitions including BTMI, existing agent workforce definitions, task assignment, lifecycle and workflow orchestration. The existing departments remain the owners; the agency is a cross-department business objective, not a new department.
 - **Existing `marketing_agency.py`:** a bounded Marketing & Growth OBSERVE orchestrator without external executors. Reuse it for marketing-specific work; it is not the complete end-to-end agency operator and must not be replaced or duplicated.
 - **IFOR:** the wider intelligence system/product; the Empire Decision Engine remains one component within IFOR.
 - **RAZOR:** existing intelligence/orchestration and governed business-operator capabilities.
