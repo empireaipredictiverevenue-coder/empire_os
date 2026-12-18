@@ -1340,13 +1340,14 @@ def search_resilient(
         return primary
 
     if not raw_rows:
-        stale = _last_known_good_cache(
-            query,
-            num,
-        )
+        if use_cache:
+            stale = _last_known_good_cache(
+                query,
+                num,
+            )
 
-        if stale:
-            return stale
+            if stale:
+                return stale
 
         degraded = dict(primary)
 
@@ -1421,13 +1422,14 @@ def search_resilient(
 
         return response
 
-    stale = _last_known_good_cache(
-        query,
-        num,
-    )
+    if use_cache:
+        stale = _last_known_good_cache(
+            query,
+            num,
+        )
 
-    if stale:
-        return stale
+        if stale:
+            return stale
 
     degraded = dict(primary)
 
