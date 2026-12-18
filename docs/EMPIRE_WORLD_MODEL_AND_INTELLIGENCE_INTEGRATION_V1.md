@@ -1,9 +1,9 @@
 # Empire World Model & Intelligence Integration V1
 
-**Date:** 2026-12-18  
-**Status:** Architecture reconciliation and implementation contract; documentation only  
-**Parent:** Empire Autonomous Intelligence Programme V1  
-**Canonical operating architecture:** EmpireOS  
+**Date:** 2026-12-18
+**Status:** Architecture reconciliation and implementation contract; documentation only
+**Parent:** Empire Autonomous Intelligence Programme V1
+**Canonical operating architecture:** EmpireOS
 **Canonical inference programme:** IFOS / Empire Inference Fabric (EIF)
 
 ## 1. Purpose
