@@ -452,3 +452,15 @@ Candidate service areas remain research hypotheses, not approved offerings: reve
 No fabricated case studies or results; no unapproved outbound, paid traffic, publishing, price commitments, contracts or payments. Human review remains required for material customer deliverables until the workflow is validated and separately authorised.
 
 Detailed capability and validation contract: `docs/architecture/AI_POWERED_AGENCY_CAPABILITY_V1.md`.
+
+
+## 18. Intelligence Forge, Data Foundry, Data Brokerage and scientific-evidence readiness
+
+**Evidence scope:** code inspection of the existing `agent/data-cloud-wave4` EmpireOS branch on 18 December 2026. These are implementation boundaries, not production runtime results; the production host identity is currently under a security hold.
+
+- **Intelligence Forge:** `intelligence_forge_capsule.py` is an internal read-only compiler. Its default output is `runtime_status=NOT_INDEPENDENTLY_VERIFIED`, `forecast_execution=NOT_RUN` and `prospective_validation=false`. Source-byte integrity does not establish redistribution rights, buyer intent, customer delivery or commercial utility.
+- **Predictive adapter:** `intelligence_forge_predictive_adapter.py` validates existing source lineage and frozen research artifacts. Its current contract keeps model execution, calibration, prospective outcome validation, customer delivery and verified-memory eligibility false unless independently authenticated evidence is supplied. The adapter does not itself run the production model or create customer forecasts.
+- **Data Brokerage:** `data_brokerage_enterprise_feed.py` contains five governed source feeds; `data_brokerage_enterprise_packaging.py` defines four internal research views. The packaging path explicitly keeps customer delivery, sales and resale-licence clearance false. Four internal views are not four commercially authorised products.
+- **Data Exchange rights:** `data_exchange_canonical_rights_docket.py` returns `REVIEW_DOCKET_READY_NOT_LICENSE_APPROVAL` for its specific Brownfield planning-data sample. Independent source-licence and field-rights review remain incomplete; commercial distribution, customer delivery, resale and revenue are false. Do not generalise this one docket to every dataset.
+- **Scientific evidence:** `data_brokerage_scientific_evidence.py` normalises source-backed research metadata from registered sources. Its contract does not prove cross-source identity, employment, buyer intent or automatic resale rights. No connected standalone Scientific Agent runtime has been verified; preserve and reconcile the existing research agents and experiment registry rather than creating a duplicate.
+- **Current conclusion:** the historical `FORGE_SOURCE_OR_CLOUD_HOLD` must be rechecked against fresh source receipts and canonical Predictive Cloud status. The inspected code still enforces source, cloud, model, calibration, rights and customer-delivery gates; code presence or passing tests do not clear them.
