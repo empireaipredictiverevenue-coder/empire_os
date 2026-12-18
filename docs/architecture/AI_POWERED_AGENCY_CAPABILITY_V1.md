@@ -1,12 +1,13 @@
-# AI-Powered Agency — Autonomous Agent Capability V1
+# Empire VentureForge — AI-Powered Agency Business-Model Capability V1
 
-**Status:** Capability specification within the existing Empire autonomous agent; not a standalone venture platform or independent operating system.
+**Parent agent:** Empire VentureForge (working name), the existing autonomous microbusiness / entrepreneur agent.
+**Status:** AI-powered agency is one business model and operating capability inside VentureForge; not a standalone venture platform, separate agent or independent operating system.
 
 ## 1. Purpose
 
-Give the existing autonomous agent the ability to operate an AI-powered service business using Empire's existing intelligence, workforce, commercial and delivery infrastructure.
+Give Empire VentureForge the ability to operate an AI-powered service agency as one of several possible microbusiness models, using Empire's existing intelligence, workforce, commercial and delivery infrastructure.
 
-The agency is an operating mode and commercial capability of the agent. It is not another agent platform, orchestration layer, CRM, database, inference system or separate ecosystem.
+VentureForge remains the general autonomous entrepreneur agent: it discovers, validates, builds, monetises, acquires customers for, sells, operates, optimises and expands microbusinesses. The agency capability must not narrow VentureForge to agency services. It is not another agent platform, orchestration layer, CRM, database, inference system or separate ecosystem.
 
 ## 2. Existing system ownership
 
@@ -53,7 +54,7 @@ A task may involve multiple departments, but it must have one accountable owner,
 
 ## 4. Agency operating capabilities
 
-The existing agent should be able to perform these functions through existing skills, departments and specialist agents:
+VentureForge should perform these functions through existing skills, departments and specialist agents:
 
 1. **Market sensing:** identify market changes, customer pain, buyer segments and competitive conditions using source-backed evidence.
 2. **Opportunity validation:** verify that a real buyer has the problem, that it matters, and that willingness to pay is credible.
@@ -91,7 +92,7 @@ The first service must be selected using real buyer evidence, existing relations
 
 Over time, the same autonomous agent may operate multiple specialist service lines or agency businesses using shared Empire infrastructure, with distinct customer scopes, offers, workflows and financial reporting where required.
 
-This is a capability of the existing agent and existing commercial execution workflows—not a new Agency Factory platform or parallel orchestration system. Expand only after a service has demonstrated accepted delivery, verified payment, positive contribution and repeatable acquisition.
+This is a capability of Empire VentureForge and existing commercial execution workflows—not a new Agency Factory platform or parallel orchestration system. VentureForge may also build other microbusiness models using the same ecosystem. Expand only after a service has demonstrated accepted delivery, verified payment, positive contribution and repeatable acquisition.
 
 ## 8. Controls and acceptance
 
