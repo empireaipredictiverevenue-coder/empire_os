@@ -25,7 +25,7 @@ class WorkstreamSpec:
 
 
 WORKSTREAMS: tuple[WorkstreamSpec, ...] = (
-    WorkstreamSpec("control_plane", "Control Plane / Astra / Execution Plane", "engineering", ("Astra Executive", "Agent & Tool Execution Plane", "Architecture-first engineering doctrine", "Reconciliation / anti-loss controls"), ("astra*.py", "*execution_plane*.py", "control_fabric*.py", "department_*.py", "agent_web.py", "agent_web_runtime.py", "agent_web_snapshot.py")),
+    WorkstreamSpec("control_plane", "Control Plane / Astra / Execution Plane", "engineering", ("Astra Executive", "Agent & Tool Execution Plane", "Architecture-first engineering doctrine", "Reconciliation / anti-loss controls"), ("astra*.py", "*execution_plane*.py", "control_fabric*.py", "department_*.py", "departments.py", "agent_web.py", "agent_web_runtime.py", "agent_web_snapshot.py")),
     WorkstreamSpec("data_cloud", "Data Cloud / EmpireDB / Data Fabric", "data_quant", ("Production cleanup / infrastructure", "Reconciliation / anti-loss controls"), ("data_cloud*.py", "data_fabric*.py", "*_repository.py", "data_brokerage_enterprise_feed.py", "data_brokerage_source_mining.py")),
     WorkstreamSpec("signal_sensor_mesh", "Signal & Sensor Mesh", "market_intelligence", ("Automate recurring intelligence", "Market Sweeps / Revenue GPS"), ("signal_*.py", "source_*.py", "crawler_*.py", "site_crawler.py"), "observe"),
     WorkstreamSpec("identity_graph", "Identity / Entity / Contact Graph", "sales_revenue", ("Buyer acquisition / commercial loop", "TAM / Market Intelligence"), ("identity_*.py", "enterprise_contact*.py", "companies_house_identity.py", "official_license_identity.py", "prospect_enrichment.py")),

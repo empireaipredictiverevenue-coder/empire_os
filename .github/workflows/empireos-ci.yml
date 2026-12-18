@@ -5,10 +5,12 @@ on:
     branches:
       - main
       - agent/data-cloud-wave4
+      - founder/autonomous-intelligence-program-v1-20261218
   push:
     branches:
       - main
       - agent/data-cloud-wave4
+      - founder/business-transformation-managed-intelligence-v1-20261218
   workflow_dispatch:
 
 permissions:
@@ -72,6 +74,7 @@ jobs:
             tests/test_hermes_ops_bridge.py \
             tests/test_resend_webhook_app.py \
             tests/test_astra_executive.py \
+            tests/test_departments.py \
             tests/test_completion_capability_registry.py \
             tests/test_world_model_opportunity_projection.py
 

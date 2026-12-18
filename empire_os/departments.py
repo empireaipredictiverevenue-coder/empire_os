@@ -555,6 +555,76 @@ def default_departments() -> tuple[DepartmentSpec, ...]:
             authority="governed_external",
             blueprint_refs=(),
         ),
+        DepartmentSpec(
+            key="business_transformation_managed_intelligence",
+            name="Business Transformation & Managed Intelligence",
+            mission=(
+                "Diagnose business problems, coordinate cross-department "
+                "transformation, deliver managed intelligent services and "
+                "measure accepted customer outcomes and service economics."
+            ),
+            components=(
+                "astra_executive",
+                "commercial_product_catalog",
+                "opportunity_factory",
+                "identity_enrichment",
+                "conversation_os",
+                "commercial_terms",
+                "revenue_pulse",
+                "media_os",
+                "search_fabric",
+                "fulfilment_readiness",
+                "revenue_crm",
+                "ops_sentinel",
+            ),
+            agent_roles=(
+                "business_diagnostics",
+                "transformation_programme",
+                "managed_services",
+                "ai_workforce_supervision",
+                "customer_outcomes",
+                "service_quality",
+                "service_economics",
+            ),
+            kpis=(
+                "qualified_service_opportunities",
+                "diagnostic_to_paid_conversion",
+                "implementation_revenue",
+                "managed_recurring_revenue",
+                "customer_accepted_deliverables",
+                "time_to_first_value",
+                "service_level_attainment",
+                "delivery_cost_to_serve",
+                "realized_gross_profit",
+                "customer_retention",
+                "repeatable_delivery_rate",
+            ),
+            inputs=(
+                "verified_customer_problem",
+                "market_and_buyer_evidence",
+                "customer_baseline",
+                "approved_service_scope",
+                "product_and_platform_capabilities",
+                "delivery_capacity",
+                "data_rights_and_tenant_context",
+                "verified_costs",
+            ),
+            outputs=(
+                "diagnostic_findings",
+                "transformation_blueprint",
+                "approved_service_offer",
+                "delivery_programme",
+                "customer_acceptance_evidence",
+                "service_performance",
+                "department_p_and_l_snapshot",
+                "productisation_candidates",
+                "verified_customer_outcomes",
+            ),
+            authority="internal_write",
+            blueprint_refs=(
+                "docs/architecture/BUSINESS_TRANSFORMATION_MANAGED_INTELLIGENCE_DEPARTMENT_V1.md",
+            ),
+        ),
     )
 
 
