@@ -2,8 +2,10 @@
 
 **Date:** 2026-12-18
 **Status:** Architecture reconciliation and implementation contract; documentation only
-**Parent:** Empire Autonomous Intelligence Programme V1
-**Canonical operating architecture:** EmpireOS
+**Parent:** Qwen-directed Master Executive Completion, Product Development, Intelligence & Revenue Activation Directive (18 parts, 56 sections; 24 November 2026)
+**Purpose:** Bounded World Model / JEPA integration note; not a new platform or master architecture
+**Canonical operating architecture:** EmpireOS → Predictive Cloud → Intelligence Forge → Predictive Revenue → Commercial Execution → Customer Fulfilment → Verified Financial Outcomes → Economic Memory → Continuous Learning
+**Canonical intelligence system:** IFOR (Empire Decision Engine is a component)
 **Canonical inference programme:** IFOS / Empire Inference Fabric (EIF)
 
 ## 1. Purpose
@@ -14,9 +16,11 @@ It is not a new operating system, inference engine, database, agent platform, sc
 
 ## 2. Architecture inheritance — preserve the full Empire system
 
-The canonical hierarchy remains:
+The master directive's canonical operating flow remains:
 
-**Empire AI → EmpireOS → Predictive Cloud → Predictive Revenue and the wider intelligence, opportunity, product and autonomous operating systems.**
+**EmpireOS → Predictive Cloud → Intelligence Forge → Predictive Revenue → Commercial Execution → Customer Fulfilment → Verified Financial Outcomes → Economic Memory → Continuous Learning.**
+
+The World Model and JEPA are integrated intelligence capabilities within this architecture. IFOR owns the wider intelligence system/product; IFOS owns inference execution; neither replaces the full ecosystem.
 
 The following established architecture and components are inherited, not replaced.
 
@@ -40,6 +44,8 @@ The following established architecture and components are inherited, not replace
 ### Predictive Cloud and decision intelligence
 - Predictive Cloud as the umbrella intelligence architecture and multi-tenant intelligence/execution fabric.
 - Predictive Cloud Fabric: tenant, data, intelligence, agent/workflow, economic, trust/authority, distribution, observability and bounded self-healing.
+- Intelligence Forge and governed Intelligence Capsules, converting verified source data and scientific evidence into reusable decision-ready intelligence.
+- Data Foundry, Data Brokerage and Data Exchange, retaining existing dataset, rights, packaging, custody and distribution ownership.
 - Predictive Revenue Fabric as the commercial intelligence and revenue-truth loop.
 - Omega / Cortex, Quant Brain, Digital Twins, Risk Intelligence, Capital / Portfolio Intelligence, Opportunity Radar, Opportunity Factory and Economic Memory.
 - Descriptive, diagnostic, predictive, prescriptive and causal analysis; forecasting, calibration, anomaly and regime detection.
