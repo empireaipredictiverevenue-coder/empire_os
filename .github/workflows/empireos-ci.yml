@@ -5,10 +5,12 @@ on:
     branches:
       - main
       - agent/data-cloud-wave4
+      - founder/autonomous-intelligence-program-v1-20261218
   push:
     branches:
       - main
       - agent/data-cloud-wave4
+      - founder/business-transformation-managed-intelligence-v1-20261218
   workflow_dispatch:
 
 permissions:
