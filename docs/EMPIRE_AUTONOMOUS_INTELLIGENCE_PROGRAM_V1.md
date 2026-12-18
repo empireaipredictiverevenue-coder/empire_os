@@ -190,7 +190,7 @@ Do not claim a model understands or predicts the world generally from a narrow b
 
 ## 6. Inference Fabric and Qwen4
 
-The existing private IFOS repository is the dedicated home for Empire Inference Fabric (EIF) research and implementation. Its current README records an initial in-memory EIF-001 execution-contract reference implementation and explicitly does not claim a persistent or production runtime. This programme consumes IFOS through versioned contracts; it does not rebuild the inference system.
+The private `empireaipredictiverevenue-coder/IFOS` repository is the dedicated home for IFOS / Empire Inference Fabric (EIF). Its `main` README is dated 12 December and describes only EIF-001, so it is not a current summary of the advanced review work. The separate `review/eif-021` branch is 420 commits ahead of `main` and its roadmap records milestones through EIF-077. The open draft PR #1 remains on `founder/ifos-private-launch-prep-20261212`, 371 commits ahead of `main`; `review/eif-021` is 49 commits ahead of that PR branch. Preserve both branches and the existing PR; do not merge, reset, overwrite or duplicate them. EIF-032 durable execution recovery is specification-only. Later milestones are recorded as locally verified or implemented locally, not as a persistent production runtime or customer-ready inference service. The current IFOS README explicitly makes no production runtime, supported SDK, hosted service, customer deployment, benchmark-result or revenue claim. This programme consumes IFOS through versioned contracts; it does not rebuild the inference system.
 
 Qwen4 is a planned model candidate, not an architectural dependency or an assumption about capability. When a usable release and suitable licence are available:
 
