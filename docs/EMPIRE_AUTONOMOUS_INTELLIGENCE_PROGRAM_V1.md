@@ -411,3 +411,18 @@ Success requires a real customer, completed fulfilment, independently verified c
 ---
 
 **Programme principle:** Understand the world with evidence. Learn to predict it. Use prediction to make better decisions. Convert validated decisions into useful products and businesses. Measure what really happens. Learn from reality.
+
+
+## 17. AI-powered agency — first-class venture capability
+
+The programme includes an AI-native service agency as a first-class commercial capability of Autonomous Ventures and a candidate first operating venture. It is not a separate operating system.
+
+The agency will use the existing World Model, JEPA research, Predictive Cloud, Predictive Revenue, IFOS / Inference Fabric, Search Fabric, Smart CRM, MediaOS / DesignOS, Economic Memory and WARDEN controls. It must not introduce a competing CRM, inference router, database or agent platform.
+
+The operating lifecycle is: discover a buyer problem → validate demand and willingness to pay → define a measurable offer → model full unit economics → acquire through approved processes → onboard with tenant and data controls → deliver through specialist AI roles → quality-review → obtain customer acceptance → verify payment and costs → learn from outcomes.
+
+Candidate service areas (not approved offerings) include revenue leakage/conversion, search and AI visibility, lead/sales operations, customer support/reception and commercial intelligence/automation. The first offer must be selected using genuine buyer evidence, a measurable result, lawful data access, repeatable delivery and positive gross contribution.
+
+No invented case studies or results; no unapproved outbound, paid traffic, publishing, price commitments, contracts or payments. Human review remains required for material deliverables until each workflow is validated and explicitly authorised.
+
+Detailed design and validation gates: `docs/ventures/AI_POWERED_AGENCY_CONCEPT_V1.md`.
