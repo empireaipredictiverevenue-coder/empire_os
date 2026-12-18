@@ -1,0 +1,231 @@
+# Empire AI — Business Transformation & Managed Intelligence Department V1
+
+**Status:** Founder-approved department; architecture design in progress.
+**Parent:** Empire AI.
+**Canonical engineering home:** `empireaipredictiverevenue-coder/empire_os`.
+**Organisational position:** A permanent department reporting through Astra Executive.
+**Department key (proposed):** `business_transformation_managed_intelligence`.
+**Department count:** 15, including the existing Outbound department omitted from the older top-level list.
+
+## 1. Executive mandate
+
+The Business Transformation & Managed Intelligence Department (BTMI) turns business problems into measurable improvements by diagnosing, designing, implementing and operating software-enabled services and managed AI capabilities.
+
+It is the customer-facing transformation and managed-services delivery owner inside Empire AI. It sells outcomes rather than abstract AI features, combines Empire's existing capabilities into accountable customer solutions, and develops repeatable service lines that may later be productised as software.
+
+**Promise:** Diagnose. Transform. Operate. Accelerate.
+
+The department is a permanent part of Empire AI—not a separate company, operating system, CRM, agent platform or competing ecosystem.
+
+## 2. Strategic position and boundaries
+
+BTMI is the accountable owner for the department's customer-facing service portfolio, service delivery programmes, customer outcomes, delivery quality, service-line economics and department P&L reporting.
+
+It does not absorb or replace the existing functional departments. Existing departments retain their specialist authority and canonical systems:
+
+- Strategy & Executive / Astra: company priorities, cross-department allocation and founder gates.
+- Market & Opportunity Intelligence: market evidence, buyer problems, competitive research and opportunity qualification.
+- Product: offer definition, packaging, product requirements and product catalogue governance.
+- Marketing & Growth: positioning, demand generation, content, campaigns, search and attribution.
+- Sales & Revenue: pipeline, buyer qualification, sales conversations and commercial progression.
+- Outbound: contact governance, suppression, deliverability and authorised outreach.
+- Engineering & Platform: architecture, software implementation, integration and reliability.
+- Data, Quant & Predictive Intelligence: evidence, forecasting, unit-economics analysis and calibration.
+- Operations & Fulfilment: onboarding operations, capacity, service delivery and fulfilment evidence.
+- Customer & Revenue Operations: adoption, support, retention and expansion.
+- Finance & Capital: cash, costs, recognised revenue and realised gross profit.
+- Risk, Legal & Compliance: data rights, privacy, security, contractual and authority controls.
+- Partnerships & Distribution: channel, reseller, affiliate and strategic distribution.
+- Research & Development: validated research, experiments and technical uncertainty.
+
+BTMI coordinates these owners around a customer outcome. It may request and orchestrate their capabilities through existing contracts; it must not duplicate their systems, agents, records or authority.
+
+## 3. Relationship to Empire VentureForge
+
+Empire VentureForge remains the broader autonomous entrepreneur / microbusiness-building agent. It can discover, validate, build, monetise and operate multiple justified business models.
+
+BTMI is a permanent Empire AI department that delivers transformation and managed-intelligence services to Empire customers.
+
+The AI-powered agency is therefore:
+1. A commercial service model delivered and governed through BTMI.
+2. A capability VentureForge may use when evaluating or operating a service-business venture.
+3. Not a separate platform, standalone agent, fifteenth agent registry or independent company.
+
+VentureForge does not own BTMI, and BTMI does not narrow VentureForge to agency services. Both reuse the same Empire infrastructure and functional departments.
+
+## 4. Department structure
+
+The department has ten service and capability portfolios. These are workstreams within one department, not ten new departments or ten mandatory agent fleets.
+
+1. **Business Intelligence & Diagnostics** — baseline business performance, identify operational constraints, revenue leakage and improvement opportunities.
+2. **Business Transformation** — design and coordinate process, technology and operating-model change.
+3. **AI Agency Services** — package and deliver specialist AI-enabled services against defined customer outcomes.
+4. **AI Workforce & Agents** — configure and supervise permission-bounded digital roles using the existing AgentOS workforce.
+5. **Managed Business Operations** — operate agreed workflows and service functions under measurable service levels.
+6. **Growth & Revenue Acceleration** — coordinate approved lead, marketing, sales and conversion improvement programmes.
+7. **Custom Software & Integrations** — commission and coordinate customer-specific software and integrations through Engineering & Platform.
+8. **Industry Solutions** — create repeatable vertical service packages from validated buyer demand and reusable capabilities.
+9. **Customer Success & Optimisation** — ensure adoption, service quality, measurable outcomes, retention and expansion.
+10. **Enterprise Partnerships** — coordinate complex enterprise programmes and partner-led delivery with Partnerships & Distribution.
+
+Each workstream has one accountable BTMI owner, a defined service catalogue, named functional contributors, evidence requirements and measurable acceptance criteria. Do not create a new agent merely to mirror each title.
+
+## 5. Customer lifecycle and operating model
+
+**DISCOVER → DIAGNOSE → QUANTIFY → DESIGN → APPROVE → IMPLEMENT → ONBOARD → OPERATE → MEASURE → OPTIMISE → EXPAND**
+
+- Discover: source-backed market/customer evidence and a qualified customer problem.
+- Diagnose: establish a customer-approved baseline and distinguish observed facts from assumptions.
+- Quantify: estimate opportunity, implementation effort, delivery costs, risk and downside.
+- Design: define scope, exclusions, deliverables, service levels, dependencies and acceptance criteria.
+- Approve: obtain required founder/customer approvals for price, contract, data access and consequential actions.
+- Implement: coordinate existing product, engineering, marketing, sales and operations capabilities.
+- Onboard: verify customer identity, tenant isolation, lawful purpose, consent, data rights and access.
+- Operate: deliver within the agreed scope, service levels and permission boundaries.
+- Measure: compare outcomes against the baseline; retain provenance and customer acceptance.
+- Optimise: improve only from verified evidence and controlled change.
+- Expand: extend scope or productise only when value, economics and repeatability are demonstrated.
+
+## 6. Service portfolio and validation status
+
+The following are candidate service families for validation, not claims of current production readiness or an approved public catalogue:
+
+- Revenue leakage and conversion improvement.
+- Lead generation, qualification and sales operations.
+- Search visibility and AI discovery optimisation.
+- Customer service and AI receptionist workflows.
+- Marketing and campaign operations.
+- Business process automation and managed operations.
+- Custom workflow software and systems integration.
+- Industry-specific intelligence and transformation programmes.
+- Managed AI workforce and operational support.
+
+The first offer must be selected from real buyer evidence, existing commercial relationships, willingness to pay, customer value, lawful data access, delivery capacity and positive contribution economics. Do not choose merely because a capability exists in code.
+
+## 7. Reuse map — no duplicate platforms
+
+| BTMI requirement | Existing owner / capability to reuse |
+|---|---|
+| Executive priorities and delegation | Astra Executive / EmpireOS |
+| Opportunity and buyer discovery | Search Fabric, JEV, Opportunity Radar, Market & Opportunity Intelligence |
+| Customer and pipeline records | Smart CRM, Sales & Revenue, Customer & Revenue Operations |
+| Offer and product packaging | Product and canonical commercial product catalogue |
+| Marketing and content delivery | Marketing & Growth, MediaOS, DesignOS, SEO/Search systems |
+| AI workforce and task lifecycle | AgentOS and existing department workforce |
+| Decision and intelligence | IFOR, Predictive Cloud, Predictive Revenue, RAZOR and existing intelligence contracts |
+| Inference execution | IFOS / EIF, through its existing versioned contracts |
+| Software and integrations | Engineering & Platform, Empire Coder, Open Commander where approved |
+| Delivery and service quality | Operations & Fulfilment and existing fulfilment workflows |
+| Finance and profitability | Finance & Capital, payment verification, revenue truth and Economic Memory |
+| Security, data rights and approvals | WARDEN / Trust + Authority, Risk, Legal & Compliance, Control Fabric |
+
+IFOR remains the wider intelligence system; the Empire Decision Engine is one component within IFOR. IFOS / EIF remains the separate inference execution system. No ownership boundaries change through this department.
+
+## 8. Commercial model and P&L
+
+BTMI is accountable for department-level commercial performance and transparent P&L reporting. Finance & Capital remains the independent owner of canonical financial truth and reconciliation.
+
+Revenue models may include:
+- Fixed-fee diagnostics.
+- Transformation and implementation projects.
+- Monthly managed-service retainers.
+- Per-seat or per-workforce subscriptions where usage is verifiable.
+- Software licences and recurring subscriptions.
+- Enterprise service agreements.
+- Outcome-linked fees only where attribution, baselines, risk allocation and contract terms are explicit.
+
+Every service line must track:
+- Qualified demand and conversion.
+- Contracted scope and delivery acceptance.
+- Quoted, invoiced and collected cash as separate states.
+- Implementation and recurring revenue.
+- Human labour and review cost.
+- Model, inference, data, API and infrastructure cost.
+- Partner and fulfilment cost.
+- Gross contribution and realised gross profit.
+- Retention, renewal, expansion and customer value.
+- Delivery capacity, quality and service-level performance.
+
+Forecast revenue is not actual revenue. A proposal is not a contract. An invoice is not payment. Payment is not recognised revenue until the canonical accounting evidence supports it. Department P&L reporting must reconcile to Finance's canonical records.
+
+## 9. Governance and customer protection
+
+- Tenant isolation, purpose limitation, consent, lawful data access and least privilege are mandatory.
+- No cross-customer data leakage; shared benchmarking requires lawful, permissioned and appropriately aggregated data.
+- No fabricated leads, customers, testimonials, case studies, performance claims or revenue.
+- Customer deliverables require provenance, quality review and acceptance evidence.
+- Human review remains required for consequential work until a specific workflow is validated and separately authorised.
+- No autonomous binding price commitments, contract acceptance, refunds, payments, material scope changes or authority expansion.
+- External outreach, publishing, paid spend, production releases and destructive actions retain their existing approval gates.
+- AI employees are permission-bounded workflow roles, not claims of unrestricted autonomous human-equivalent employees.
+- All material actions are attributable to an authorised identity, customer scope, tool/model version and audit record.
+
+## 10. Department scorecard
+
+**Commercial:** qualified opportunities, win rate, implementation revenue, recurring revenue, collected cash, realised gross profit, contribution margin, customer acquisition cost and payback.
+
+**Customer:** time to first value, accepted deliverables, outcome attainment, adoption, retention, renewal, expansion and customer satisfaction.
+
+**Delivery:** on-time completion, service-level attainment, rework, defect rate, quality-review pass rate, delivery capacity and cost-to-serve.
+
+**Productisation:** repeatable delivery percentage, reusable components, time-to-deploy, software attach rate and service-to-software conversion.
+
+**Trust:** tenant-isolation tests, rights/consent completeness, approval compliance, provenance coverage, security incidents and audit completeness.
+
+No vanity metric (agent count, task count, generated content volume or forecast pipeline) substitutes for accepted customer value and verified economics.
+
+## 11. Implementation plan
+
+### Phase 0 — Architecture and ownership (current)
+- Record the founder-approved department mandate.
+- Reconcile the canonical 14-department registry and add BTMI as department 15.
+- Update master architecture, department operating architecture and VentureForge/agency boundaries.
+- Define department contract, functional ownership, service lifecycle, P&L and scorecard.
+- Preserve PR #185 and all existing work; do not merge or activate production.
+
+### Phase 1 — Registry and governance integration
+- Add one canonical DepartmentSpec and map it only to already-registered components.
+- Verify Control Fabric component registration and department routing.
+- Add registry, routing, count, schema and compatibility tests.
+- Do not create worker identities, credentials, message delivery, service units or new orchestration.
+
+### Phase 2 — Commercial operating surface
+- Reuse Smart CRM, product catalogue, existing pipeline and customer workflows.
+- Define service-line records, customer scope, baseline, offer, acceptance, delivery evidence and P&L views using existing canonical stores.
+- No new CRM, database, tracker or billing platform.
+
+### Phase 3 — First paid service
+- Select one service using genuine buyer evidence and full unit economics.
+- Secure founder-approved scope, pricing and customer terms.
+- Deliver a bounded paid pilot with human quality review.
+- Verify customer acceptance, collected payment, delivery costs and positive contribution.
+
+### Phase 4 — Managed operations and productisation
+- Convert repeatable delivery steps into governed workflows.
+- Introduce managed-service subscriptions only after operational capacity and service levels are proven.
+- Productise repeated capabilities into software using existing EmpireOS infrastructure.
+- Expand to additional industries only after repeatability and retention evidence.
+
+### Phase 5 — Scale
+- Expand distribution and enterprise partnerships.
+- Automate only validated, low-risk steps within separately granted authority.
+- Use verified outcome evidence to improve offers, delivery economics and product roadmap.
+
+## 12. Acceptance gates
+
+1. **Architecture accepted:** master documents and department registry agree on 15 departments and ownership boundaries.
+2. **Engineering accepted:** registry and routing tests pass; no unregistered components or duplicate infrastructure.
+3. **Runtime accepted:** department is visible through the real Astra/AgentOS path; runtime identity and delivery are independently verified.
+4. **Commercial accepted:** first buyer, paid scope, customer acceptance, collected cash and delivery costs are evidenced.
+5. **Managed-service accepted:** service levels, capacity, retention and positive contribution are demonstrated.
+6. **Scale accepted:** repeatable acquisition and delivery are proven without hidden founder heroics.
+
+Code presence, passing tests, a draft PR or a department definition does not establish live runtime, customer readiness, revenue or production activation.
+
+## 13. Founder control and release status
+
+Founder-approved: department creation, mandate, design and bounded implementation in the existing EmpireOS repository and Freebuff project workspace.
+
+Not authorised by this approval: merging PRs, production deployment/activation, migrations, provisioning identities or credentials, external outreach, publishing, paid spend, binding contracts, payments or authority expansion.
+
+**Completion principle:** one department, one accountable customer-delivery owner, shared Empire infrastructure, verified customer outcomes and reconciled economics.
