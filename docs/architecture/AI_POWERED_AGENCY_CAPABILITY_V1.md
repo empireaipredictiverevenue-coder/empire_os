@@ -28,7 +28,30 @@ The capability must reuse, not replace:
 
 Each component retains its existing owner and source of truth. The agent coordinates them through supported interfaces. No system is reimplemented inside the agency capability.
 
-## 3. Agency operating capabilities
+## 3. Existing department ownership
+
+The agency is a cross-department business objective assigned by Astra Executive and managed through the existing AgentOS workforce. The 14 existing departments retain ownership; this does not create a fifteenth department.
+
+| Agency responsibility | Existing department owner | Existing capabilities to reuse |
+|---|---|---|
+| Business priorities, venture selection, resource allocation and founder gates | Strategy & Executive | Astra Executive, Founder Console, Control Fabric |
+| Market research, customer problems, competitor intelligence and opportunity qualification | Market & Opportunity Intelligence | Opportunity Radar, Search Fabric, market opportunity intelligence |
+| Forecasting, pricing analysis, unit economics, scenario analysis and outcome measurement | Data, Quant & Predictive Intelligence | Quant Brain, Predictive Revenue, Digital Twins, Economic Memory |
+| Scientific research, methodology, experiments and validation | Research & Development | Scientific Agent, research agents, experiment registry and evidence governance |
+| Offer design, service packaging, scope and deliverable definition | Product | Product catalogue, Opportunity Factory and existing product workflows |
+| Positioning, content, SEO, campaigns, conversion and attribution | Marketing & Growth | SEO Command Centre, MediaOS, DesignOS, conversion intelligence and existing `marketing_agency.py` observer |
+| Buyer qualification, CRM, sales conversations, proposals and commercial terms | Sales & Revenue | Smart CRM, buyer intelligence, Conversation OS and commercial terms |
+| Approved contact, suppression, deliverability and outreach governance | Outbound | Outbound Governor, suppression and deliverability controls |
+| Delivery tooling, integrations, automation and technical reliability | Engineering & Platform | Empire Coder, Control Fabric, existing execution and reliability infrastructure |
+| Customer onboarding, service delivery, quality assurance and fulfilment | Operations & Fulfilment | Existing fulfilment, tenant and operational workflows |
+| Customer support, adoption, retention and renewal | Customer & Revenue Operations | Smart CRM, customer success and retention workflows |
+| Cash, payment evidence, delivery costs, gross contribution and financial controls | Finance & Capital | Existing finance, checkout, payment verification and capital allocation |
+| Data rights, privacy, contractual review, security and audit | Risk, Legal & Compliance | Empire Verify, Data Exchange rights docket, security and governance controls |
+| Channel partners, institutional distribution and strategic relationships | Partnerships & Distribution | Existing partnerships, buyer capacity and distribution workflows |
+
+A task may involve multiple departments, but it must have one accountable owner, one canonical record and a clear handoff. Do not create duplicate departments or specialist agents merely to mirror an agency org chart.
+
+## 4. Agency operating capabilities
 
 The existing agent should be able to perform these functions through existing skills, departments and specialist agents:
 
@@ -46,13 +69,13 @@ The existing agent should be able to perform these functions through existing sk
 
 These are capabilities and task roles, not a mandate to create a new agent for every function.
 
-## 4. Operating loop
+## 5. Operating loop
 
 **SENSE → DISCOVER → VALIDATE → DESIGN OFFER → MODEL ECONOMICS → APPROVE → ACQUIRE → ONBOARD → DELIVER → QUALITY-REVIEW → CUSTOMER ACCEPTANCE → RECONCILE CASH/COSTS → LEARN → IMPROVE**
 
 The autonomous agent should progress reversible internal work within its existing authority. External communications, publication, paid traffic, price commitments, contracts, payments, material scope changes and authority expansion remain subject to their existing approval gates.
 
-## 5. Service-line hypotheses
+## 6. Service-line hypotheses
 
 These are research candidates, not an approved service catalogue:
 
@@ -64,13 +87,13 @@ These are research candidates, not an approved service catalogue:
 
 The first service must be selected using real buyer evidence, existing relationships and commercial opportunities, measurable customer value, lawful data access, delivery capacity and positive contribution economics. Do not select an offer merely because the agent can technically deliver it.
 
-## 6. Multi-agency and portfolio capability
+## 7. Multi-agency and portfolio capability
 
 Over time, the same autonomous agent may operate multiple specialist service lines or agency businesses using shared Empire infrastructure, with distinct customer scopes, offers, workflows and financial reporting where required.
 
 This is a capability of the existing agent and existing commercial execution workflows—not a new Agency Factory platform or parallel orchestration system. Expand only after a service has demonstrated accepted delivery, verified payment, positive contribution and repeatable acquisition.
 
-## 7. Controls and acceptance
+## 8. Controls and acceptance
 
 - No fabricated case studies, testimonials, leads, performance claims or customer outcomes.
 - No unlicensed data or unauthorised customer-material use.
