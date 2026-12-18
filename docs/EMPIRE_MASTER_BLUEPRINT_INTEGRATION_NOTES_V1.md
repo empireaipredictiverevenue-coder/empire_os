@@ -62,7 +62,7 @@ Canonical references to preserve and extend:
 | Predictive Cloud Fabric | Existing EmpireOS implementation and architecture | Shared intelligence, data, execution, tenant, distribution and observability substrate |
 | Predictive Revenue Fabric | Existing EmpireOS implementation and architecture | Commercial intelligence, forecasting, opportunity economics and verified revenue loop |
 | World Model and JEPA research | Existing EmpireOS World Model design brief, Scientific Agent and experiment registry | Cross-cutting research and prediction capabilities within Predictive Cloud / Intelligence Forge; use IFOS for inference execution; no competing runtime or memory store |
-| Autonomous Ventures | EmpireOS opportunity, product, agent, CRM, commerce and economic workflows | Governed business creation, acquisition, operation and improvement |
+| Business creation and operation capability | Existing agent plus opportunity, product, CRM, commerce, finance and fulfilment workflows | Cross-department commercial objective; not a standalone platform or new orchestration layer |
 
 EmpireDB remains the canonical data authority. Existing Economic Memory remains the outcome-learning foundation. Search Fabric, JEV, IFOR, Decision Engine, Quant Brain, Omega/Cortex, Opportunity Radar, Opportunity Factory, Smart CRM, CommerceOS and other established capabilities must be inspected and reused according to their actual ownership and readiness.
 
@@ -433,7 +433,7 @@ Do not create another roadmap, checklist, dashboard or project-management system
 
 ## 17. AI-powered agency — native capability of the existing autonomous agent
 
-The AI-powered agency is a **business-operating capability of the existing autonomous agent and Autonomous Ventures workflow**. It is not a separate platform, operating system, agent orchestrator, CRM, venture-management product or competing workforce.
+The AI-powered agency is a **business-operating capability of the existing autonomous agent and commercial execution workflow**. It is not a separate platform, operating system, agent orchestrator, CRM, venture-management product or competing workforce.
 
 The existing agent must be able to use the established Empire ecosystem to research a market, identify and validate a customer problem, design an offer, model unit economics, coordinate the appropriate existing specialist agents, acquire customers through approved processes, onboard tenants safely, deliver contracted services, assure quality, measure customer outcomes and reconcile collected revenue and fulfilment costs.
 
