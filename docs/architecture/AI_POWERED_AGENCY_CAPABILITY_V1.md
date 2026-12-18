@@ -49,6 +49,7 @@ BTMI is the fifteenth permanent department, approved by the founder. It is accou
 
 | Agency responsibility | Existing department owner | Existing capabilities to reuse |
 |---|---|---|
+| Customer-facing transformation portfolio, managed-service delivery accountability, service quality, customer outcomes and department P&L reporting | Business Transformation & Managed Intelligence | BTMI department contract, Smart CRM and existing delivery/finance evidence; functional departments retain their specialist systems |
 | Business priorities, venture selection, resource allocation and founder gates | Strategy & Executive | Astra Executive, Founder Console, Control Fabric |
 | Market research, customer problems, competitor intelligence and opportunity qualification | Market & Opportunity Intelligence | Opportunity Radar, Search Fabric, market opportunity intelligence |
 | Forecasting, pricing analysis, unit economics, scenario analysis and outcome measurement | Data, Quant & Predictive Intelligence | Quant Brain, Predictive Revenue, Digital Twins, Economic Memory |
