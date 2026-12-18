@@ -1,8 +1,8 @@
 # Empire Autonomous Intelligence — Programme Charter V1
 
-**Date:** 2026-12-18  
-**Status:** Founder-directed programme baseline; architecture proposal for review  
-**Canonical home:** `empireaipredictiverevenue-coder/empire_os`  
+**Date:** 2026-12-18
+**Status:** Founder-directed programme baseline; architecture proposal for review
+**Canonical home:** `empireaipredictiverevenue-coder/empire_os`
 **Parent architecture:** `docs/EMPIRE_MASTER_ARCHITECTURE.md`
 
 ## 1. Mission
