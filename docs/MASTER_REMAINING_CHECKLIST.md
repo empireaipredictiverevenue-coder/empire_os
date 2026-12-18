@@ -4,6 +4,28 @@ _Last reviewed: 2026-10-17 (revenue-first, scoped production reconciliation; old
 
 This is the canonical execution checklist for the remaining EmpireOS build.
 
+## 18 December 2026 — Qwen Blueprint V7 execution crosswalk
+
+The founder-approved Qwen Blueprint V7 / Master Executive Completion, Product Development, Intelligence & Revenue Activation Directive contains 18 parts and 56 sections. Its six executive execution workstreams below are mapped to the **existing 31-workstream** `empire_os/completion_capability_registry.py`. This is an index into the existing checklist and registry, not a second project tracker. No existing checkbox is changed or marked complete by this mapping.
+
+| Qwen execution workstream | Existing capability-registry keys | Execution boundary |
+|---|---|---|
+| **A — Restore operational truth** | `control_plane`, `founder_console`, `observability_reliability`, `data_cloud`, `revenue_truth` | Reconcile blueprint, product/agent inventory, production and staging evidence, blocked/failed work, disconnected capabilities, approvals, accountable owners and existing queues. Revalidate historical findings against current runtime evidence. |
+| **B — Restore and enhance intelligence** | `data_cloud`, `signal_sensor_mesh`, `intelligence_fabric`, `predictive_cloud_quant`, `search_intelligence`, `vertical_intelligence`, `digital_twin`, `experiment_causal`, `model_agent_intelligence`, `economic_memory`, `observability_reliability` | Complete Predictive Cloud, source freshness, Search Fabric, JEV, scientific intelligence, RAZOR, Data Foundry, Intelligence Graph, Intelligence Forge, memory, model routing, predictive validation and reliability using existing owners. |
+| **C — Finish commercial products** | `commercial_exchange`, `product_factory`, `saas_network`, `a2a_commerce`, `fulfilment_outcomes`, `payments_settlement`, `revenue_truth` | Finish existing product functionality, customer experience, documentation, pricing, rights, fulfilment and product-specific acceptance. No duplicate catalogue, exchange or checkout. |
+| **D — Activate revenue** | `buyer_acquisition`, `outreach_deliverability`, `conversation_closer`, `voice_calls`, `marketplace_auction`, `revenue_exchange`, `revenue_crm`, `payments_settlement`, `fulfilment_outcomes`, `revenue_truth` | Progress qualified buyers, eligible data distribution, diagnostics, subscriptions and approved campaigns through onboarding, payment, fulfilment and customer-outcome verification. Run legitimate revenue work alongside engineering. |
+| **E — Close the learning loop** | `economic_memory`, `experiment_causal`, `revenue_truth`, `digital_twin`, `predictive_cloud_quant`, `revenue_crm` | Verify authenticated outcomes, delivery evidence, financial reconciliation, Economic Memory, forecast calibration, attribution, model/product improvement, retention and profitability. |
+| **F — Scale proven capabilities** | `product_factory`, `saas_network`, `marketing_media`, `search_intelligence`, `buyer_acquisition`, `fulfilment_outcomes`, `capital_allocator`, `observability_reliability` | Expand only products and acquisition/delivery processes with legitimate demand, accepted delivery, verified economics, repeatability and operational capacity. |
+
+### Revalidation rules
+
+- The Qwen directive's reported AgentOS counts (1,463 blocked jobs and 227 failed jobs), inactive orchestrator and non-operational live Engineering bridge are historical findings through 23 November 2026, not current counts. Revalidate against the live runtime before acting or reporting.
+- The historical Intelligence Forge `FORGE_SOURCE_OR_CLOUD_HOLD`, four compiled Data Foundry products, 97 tests, outstanding forecast validation, customer-value evidence, commercial data rights and restricted distribution must likewise be rechecked against current source, cloud, rights and customer evidence.
+- Preserve the existing 31 registry workstreams and canonical owners. Add no duplicate department, agent platform, database, model router, marketplace, CRM, memory store or project tracker.
+- A code path, checkbox, test pass, simulation or forecast is not production proof, customer acceptance, collected revenue or verified gross contribution.
+- Keep founder approval gates for external communications, publishing, paid spend, payments, contracts, migrations, destructive changes, production activation and authority expansion.
+
+
 ## 17 October 2026 — Revenue-first founder checkpoint (work from here)
 
 **Operating instruction:** `docs/FOUNDER_DIRECTIVE_OS.md`, commit `2058fcac`. Finish and reuse working systems before starting more infrastructure; remove unjustified internal bureaucracy; respect previous approvals, real privacy/security/financial responsibilities, and truthful production evidence. Work by commercial outcome, not checklist volume. The 595 historically checked and 285 historically open tasks are a backlog, **not** a direction to launch 285 new projects.
