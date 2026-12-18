@@ -3,11 +3,13 @@
 **Parent agent:** Empire VentureForge (working name), the existing autonomous microbusiness / entrepreneur agent.
 **Status:** AI-powered agency is one business model and operating capability inside VentureForge; not a standalone venture platform, separate agent or independent operating system.
 
-## 1. Purpose
+## 1. Purpose and updated department boundary
 
-Give Empire VentureForge the ability to operate an AI-powered service agency as one of several possible microbusiness models, using Empire's existing intelligence, workforce, commercial and delivery infrastructure.
+Empire AI now has a founder-approved permanent department: **Business Transformation & Managed Intelligence (BTMI)**. BTMI owns the customer-facing transformation and managed-services portfolio, delivery programme accountability, service quality and department P&L reporting. It coordinates the existing functional departments and shared platforms; it does not replace their ownership.
 
-VentureForge remains the general autonomous entrepreneur agent: it discovers, validates, builds, monetises, acquires customers for, sells, operates, optimises and expands microbusinesses. The agency capability must not narrow VentureForge to agency services. It is not another agent platform, orchestration layer, CRM, database, inference system or separate ecosystem.
+Empire VentureForge remains the broader autonomous entrepreneur agent: it discovers, validates, builds, monetises, acquires customers for, sells, operates, optimises and expands multiple justified microbusiness models. The AI-powered agency remains one business model VentureForge may use, but customer-facing Empire AI agency and transformation delivery is organised through BTMI. VentureForge does not own BTMI, and BTMI does not narrow VentureForge to agency services.
+
+The capability is not another agent platform, orchestration layer, CRM, database, inference system or separate ecosystem.
 
 ## 2. Existing system ownership
 
@@ -43,7 +45,7 @@ Therefore VentureForge and its AI-agency business model are specified, and Astra
 
 ## 4. Existing department ownership
 
-The agency is a cross-department business objective assigned by Astra Executive and managed through the existing AgentOS workforce. The 14 existing departments retain ownership; this does not create a fifteenth department.
+BTMI is the fifteenth permanent department, approved by the founder. It is accountable for the customer-facing service portfolio and end-to-end delivery programme, while the existing 14 departments retain their functional systems and specialist ownership. Astra Executive delegates cross-department work through the existing AgentOS workforce. BTMI does not create duplicate functional departments or specialist agents.
 
 | Agency responsibility | Existing department owner | Existing capabilities to reuse |
 |---|---|---|
