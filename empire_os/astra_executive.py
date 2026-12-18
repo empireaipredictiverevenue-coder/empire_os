@@ -61,6 +61,9 @@ def build_ventureforge_profile() -> dict[str, Any]:
     credentials, activate messaging, create a new orchestrator or grant authority.
     """
     departments = default_departments()
+    department_keys = sorted(department.key for department in departments)
+    btmi_key = "business_transformation_managed_intelligence"
+    agency_delivery_owner = btmi_key if btmi_key in department_keys else None
     return {
         "schema_version": "empire.ventureforge.profile.v1",
         "agent_id": "empire_ventureforge",
@@ -96,12 +99,13 @@ def build_ventureforge_profile() -> dict[str, Any]:
             "selection_requires_verified_buyer_demand": True,
             "selection_requires_unit_economics": True,
             "selection_requires_delivery_capacity": True,
+            "delivery_owner_department_key": agency_delivery_owner,
         },
         "existing_orchestration": {
             "coordinator": "astra_executive",
             "workforce": "existing_agentos_department_workforce",
             "department_count": len(departments),
-            "department_keys": sorted(department.key for department in departments),
+            "department_keys": department_keys,
             "new_worker_registered": False,
             "new_orchestrator_created": False,
         },
