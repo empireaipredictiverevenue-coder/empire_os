@@ -1026,7 +1026,8 @@ def search(query: str, num: int = 10, engine: Optional[str] = None, *, use_cache
             "credits_left": 999999,
         }
 
-        _set_cache(eng["name"], query, num, response)
+        if use_cache:
+            _set_cache(eng["name"], query, num, response)
         return response
 
     # All engines failed
