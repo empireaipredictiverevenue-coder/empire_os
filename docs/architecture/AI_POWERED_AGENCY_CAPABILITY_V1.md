@@ -29,7 +29,19 @@ The capability must reuse, not replace:
 
 Each component retains its existing owner and source of truth. The agent coordinates them through supported interfaces. No system is reimplemented inside the agency capability.
 
-## 3. Existing department ownership
+## 3. Current agent-runtime readiness
+
+The current EmpireOS code must not be mistaken for a fully connected autonomous agent workforce:
+
+- `agent_collaboration_readiness.py` reports `CODE_INTEGRATED_CREDENTIAL_AND_RUNTIME_BINDING_HELD`. Department and role definitions do not prove connected agent instances.
+- Trusted per-agent credentials, process identity, runtime message delivery and collaboration-triggered model/tool execution are not verified.
+- `agent_runtime_identity_evidence.py` currently inventories only `empire_coder` and `department_executive` as managed workers. JEV/TypeSafe is a provider binding, not a proven local agent process.
+- The existing department worker supports a limited set of internal handlers and safe commands; unsupported targets remain blocked as `specialist_adapter_required`.
+- `marketing_agency.py` is an OBSERVE-only Marketing & Growth workflow, not an end-to-end agency operator.
+
+Therefore VentureForge and its AI-agency business model are specified but are not yet independently verified as an active managed worker or live service operator. Keep execution within existing authority; do not create signing credentials, new service units, message transport or external execution rights without the required approval and runtime verification.
+
+## 4. Existing department ownership
 
 The agency is a cross-department business objective assigned by Astra Executive and managed through the existing AgentOS workforce. The 14 existing departments retain ownership; this does not create a fifteenth department.
 
@@ -52,7 +64,7 @@ The agency is a cross-department business objective assigned by Astra Executive 
 
 A task may involve multiple departments, but it must have one accountable owner, one canonical record and a clear handoff. Do not create duplicate departments or specialist agents merely to mirror an agency org chart.
 
-## 4. Agency operating capabilities
+## 5. Agency operating capabilities
 
 VentureForge should perform these functions through existing skills, departments and specialist agents:
 
@@ -70,13 +82,13 @@ VentureForge should perform these functions through existing skills, departments
 
 These are capabilities and task roles, not a mandate to create a new agent for every function.
 
-## 5. Operating loop
+## 6. Operating loop
 
 **SENSE → DISCOVER → VALIDATE → DESIGN OFFER → MODEL ECONOMICS → APPROVE → ACQUIRE → ONBOARD → DELIVER → QUALITY-REVIEW → CUSTOMER ACCEPTANCE → RECONCILE CASH/COSTS → LEARN → IMPROVE**
 
 The autonomous agent should progress reversible internal work within its existing authority. External communications, publication, paid traffic, price commitments, contracts, payments, material scope changes and authority expansion remain subject to their existing approval gates.
 
-## 6. Service-line hypotheses
+## 7. Service-line hypotheses
 
 These are research candidates, not an approved service catalogue:
 
@@ -88,13 +100,13 @@ These are research candidates, not an approved service catalogue:
 
 The first service must be selected using real buyer evidence, existing relationships and commercial opportunities, measurable customer value, lawful data access, delivery capacity and positive contribution economics. Do not select an offer merely because the agent can technically deliver it.
 
-## 7. Multi-agency and portfolio capability
+## 8. Multi-agency and portfolio capability
 
 Over time, the same autonomous agent may operate multiple specialist service lines or agency businesses using shared Empire infrastructure, with distinct customer scopes, offers, workflows and financial reporting where required.
 
 This is a capability of Empire VentureForge and existing commercial execution workflows—not a new Agency Factory platform or parallel orchestration system. VentureForge may also build other microbusiness models using the same ecosystem. Expand only after a service has demonstrated accepted delivery, verified payment, positive contribution and repeatable acquisition.
 
-## 8. Controls and acceptance
+## 9. Controls and acceptance
 
 - No fabricated case studies, testimonials, leads, performance claims or customer outcomes.
 - No unlicensed data or unauthorised customer-material use.
