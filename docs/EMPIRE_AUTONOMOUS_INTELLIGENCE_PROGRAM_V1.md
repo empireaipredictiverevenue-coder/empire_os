@@ -1,11 +1,13 @@
-# Empire Autonomous Intelligence — Programme Charter V1
+# Empire AI — Master Blueprint Integration Notes V1
 
 **Date:** 2026-12-18
-**Status:** Founder-directed programme baseline; architecture proposal for review
+**Status:** Bounded integration and implementation note; subordinate to the founder-approved Qwen-directed Master Executive Completion, Product Development, Intelligence & Revenue Activation Directive (18 parts, 56 sections; 24 November 2026). This is not a replacement blueprint, new programme, platform or authority grant.
 **Canonical home:** `empireaipredictiverevenue-coder/empire_os`
-**Parent architecture:** `docs/EMPIRE_MASTER_ARCHITECTURE.md`
+**Parent architecture:** the full Qwen-directed master directive and `docs/EMPIRE_MASTER_ARCHITECTURE.md`
 
-## 1. Mission
+## 1. Purpose
+
+This note records the bounded implementation and integration work required to advance the existing master directive. The full 18-part, 56-section directive remains authoritative and is not reproduced or narrowed here. This note does not create a competing architecture or programme.
 
 Build one connected Empire intelligence ecosystem that can:
 
@@ -25,9 +27,11 @@ Empire does not claim human-level AGI, ASI, a complete world model or autonomous
 
 This programme is a first-class programme within EmpireOS. It extends the existing canonical Empire architecture; it does not replace it.
 
-The existing hierarchy remains:
+The master directive's canonical operating architecture remains:
 
-**Empire AI → EmpireOS → Predictive Cloud → Predictive Revenue and the wider intelligence, opportunity, product and autonomous operating systems.**
+**EmpireOS → Predictive Cloud → Intelligence Forge → Predictive Revenue → Commercial Execution → Customer Fulfilment → Verified Financial Outcomes → Economic Memory → Continuous Learning.**
+
+World Model, JEPA, IFOR, IFOS, RAZOR, JEV, Data Foundry, Scientific Agent, Intelligence Capsules, Data Brokerage and the existing agent organisation are connected capabilities within this architecture. They do not replace its operating sequence or become competing platforms.
 
 Canonical references to preserve and extend:
 
@@ -47,9 +51,14 @@ Canonical references to preserve and extend:
 | Agent workforce and task lifecycle | Existing AgentOS within the Empire environment | Owns agent identity, assignment, lifecycle, state and workforce orchestration; no parallel agent platform |
 | IFOR | Existing Empire intelligence system/product | Wider intelligence capability; preserve its existing architecture and ownership. IFOR is not IFOS |
 | Empire Decision Engine | Existing component within IFOR | Decision capability within IFOR; do not elevate it into a competing overall intelligence system |
-| RAZOR | Existing Empire intelligence/orchestration and governed business-operator capability | Reuse its established responsibilities and interfaces; do not recreate them in this programme |
+| RAZOR | Existing Empire intelligence/orchestration and governed business-operator capability | Reuse its existing Empire Verify, Intelligence Graph, Market Signals, Revenue Autopsy and Data Foundry relationships; do not recreate them |
+| Intelligence Forge and Intelligence Capsules | Existing EmpireOS implementation and governed capsule architecture | Transform source-backed data, research and scientific evidence into reusable decision-ready intelligence; reuse existing capsule and Predictive Cloud contracts, no new service/store/scheduler |
+| Data Foundry | Existing Data Foundry receipt and dataset ownership | Preserve dataset intake, schema, lineage and source receipts; no parallel data lake |
+| Data Brokerage and Data Exchange | Existing EmpireOS brokerage, packaging, rights, custody and distribution workflows | Reuse existing product, rights, buyer-matching and distribution capabilities; no competing marketplace or rights system |
+| Scientific Agent and experiment registry | Existing Scientific Agent / R&D owner | Own research questions, source diligence, experiment design, registry and interpretation; IFOS supplies inference execution only |
+| Search Fabric and JEV | Existing Search Fabric and JEV | Own discovery, research and governed browser execution; no replacement browser or crawler platform |
 | Inference Fabric / IFOS (EIF) | Existing private `empireaipredictiverevenue-coder/IFOS` repository | Owns inference execution, EIF-IR, runtime and execution evidence; integrate through versioned contracts, do not duplicate it inside EmpireOS |
-| Knowledge and memory | Existing MEMOS, G-Brain and Economic Memory owners | Preserve their distinct knowledge, continuity and verified commercial-outcome learning responsibilities; no competing memory store |
+| Knowledge and memory | Existing Honcho, MEMOS, G-Brain and Economic Memory owners | Preserve distinct agent/operational knowledge, continuity and verified commercial-outcome learning responsibilities; no competing memory store |
 | Predictive Cloud Fabric | Existing EmpireOS implementation and architecture | Shared intelligence, data, execution, tenant, distribution and observability substrate |
 | Predictive Revenue Fabric | Existing EmpireOS implementation and architecture | Commercial intelligence, forecasting, opportunity economics and verified revenue loop |
 | World Model and JEPA research | This programme, reusing existing EmpireOS world-model foundations and IFOS inference capabilities | Research and integration; no competing runtime or memory store |
@@ -64,39 +73,35 @@ Do not create a new operating system, duplicate inference fabric, parallel reven
 The programme is organised into connected capabilities, not independent products that create their own sources of truth.
 
 ```text
-REAL WORLD
-  └─ physical, natural, human, social, scientific, digital, business and economic systems
-       ↓
-WORLD OBSERVATION & EVIDENCE
-  └─ sensors, APIs, documents, transactions, events, agents and verified outcomes
-       ↓
-WORLD MODEL
-  └─ entities, relationships, spatial state, temporal state, causal hypotheses,
-     latent representations, dynamics, uncertainty and provenance
-       ↓
-JEPA & OTHER PREDICTIVE LEARNING
-  └─ predictive representations, action/state-conditioned prediction,
-     temporal and multimodal learning, evaluation
-       ↓
-EMPIRE INFERENCE FABRIC (IFOS / EIF)
-  └─ model registry, routing, runtime, scheduling, memory interfaces,
-     evaluation, resource and execution controls
+EMPIREOS
+  └─ existing operating environment, AgentOS workforce, governance and control
        ↓
 PREDICTIVE CLOUD
-  └─ intelligence services, digital twins, simulation, forecasting,
-     scenario analysis, optimisation, APIs and governed distribution
+  ├─ world observation, signal mesh, canonical data and World Model
+  ├─ JEPA / predictive and scientific intelligence research
+  ├─ IFOR and its decision capabilities; IFOS / EIF inference execution
+  ├─ RAZOR, JEV, Empire Verify, Intelligence Graph and existing digital twins
+  └─ tenant-aware intelligence, execution, simulation and distribution
+       ↓
+INTELLIGENCE FORGE
+  └─ source evidence → Data Foundry → Intelligence Capsules → verification
+     → decision-ready intelligence products (existing governed architecture)
        ↓
 PREDICTIVE REVENUE
-  └─ demand, buyer, market, product, pricing, conversion, pipeline,
+  └─ demand, market, buyer, product, offer, pricing, pipeline, conversion,
      revenue and contribution intelligence
        ↓
-AUTONOMOUS VENTURES
-  └─ discover → validate → build / buy / partner / license / operate / improve
+COMMERCIAL EXECUTION
+  └─ existing Smart CRM, sales, marketing, Data Brokerage, exchanges,
+     checkout, finance and approved distribution workflows
        ↓
-REAL-WORLD EXECUTION & VERIFIED ECONOMIC OUTCOMES
+CUSTOMER FULFILMENT
        ↓
-ECONOMIC MEMORY, CALIBRATION & WORLD-MODEL UPDATES
-       └────────────────────────────── feedback to the relevant layers
+VERIFIED FINANCIAL / CUSTOMER OUTCOMES
+       ↓
+ECONOMIC MEMORY & CONTINUOUS LEARNING
+  └─ verified outcomes, calibration, customer value and cost feedback
+       └────────────────────────────── feedback to the relevant owners
 ```
 
 IFOR is the wider Empire intelligence system/product; the Empire Decision Engine is one of its components. It must not be conflated with IFOS, which owns inference execution. The diagram is a connected capability flow, not a claim that IFOR is a single pipeline stage or that any one platform replaces the others.
@@ -420,6 +425,12 @@ Success requires a real customer, completed fulfilment, independently verified c
 **Programme principle:** Understand the world with evidence. Learn to predict it. Use prediction to make better decisions. Convert validated decisions into useful products and businesses. Measure what really happens. Learn from reality.
 
 
+
+
+## Canonical completion and evidence tracking
+
+Do not create another roadmap, checklist, dashboard or project-management system. Use the existing EmpireOS completion mechanisms: `docs/MASTER_REMAINING_CHECKLIST.md`, `empire_os/completion_capability_registry.py`, `empire_os/completion_progress.py`, `empire_os/completion_closure_reconciler.py`, `empire_os/completion_live_proof.py` and the existing completion checkpoints. The current checklist snapshot was last reviewed 17 October 2026 (598 checked and 291 pending at that historical point); these counts and statuses are not current proof. Reconcile the 18-part / 56-section master directive against the existing 31-workstream registry, preserving existing owners and only adding explicit coverage where a real gap is demonstrated. A checked box, code presence or passing tests alone do not establish completion.
+
 ## 17. AI-powered agency — native capability of the existing autonomous agent
 
 The AI-powered agency is a **business-operating capability of the existing autonomous agent and Autonomous Ventures workflow**. It is not a separate platform, operating system, agent orchestrator, CRM, venture-management product or competing workforce.
@@ -436,4 +447,4 @@ Candidate service areas remain research hypotheses, not approved offerings: reve
 
 No fabricated case studies or results; no unapproved outbound, paid traffic, publishing, price commitments, contracts or payments. Human review remains required for material customer deliverables until the workflow is validated and separately authorised.
 
-Detailed capability and validation contract: `docs/ventures/AI_POWERED_AGENCY_CONCEPT_V1.md`.
+Detailed capability and validation contract: `docs/architecture/AI_POWERED_AGENCY_CAPABILITY_V1.md`.
