@@ -1127,6 +1127,7 @@ def create_search_router(
                 req.query,
                 num=req.num,
                 engine=req.engine,
+                use_cache=False,
             )
         except Exception as exc:
             raise HTTPException(
