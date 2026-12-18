@@ -130,3 +130,54 @@ def test_commercial_observations_reject_stale_future_malformed_and_authorized_sn
     assert _commercial_runtime_evidence(tmp_path)[0] == {}
     path.unlink()
     assert _commercial_runtime_evidence(tmp_path)[0] == {}
+
+
+def test_qwen_blueprint_components_are_inventory_mapped_to_existing_workstreams():
+    payload = build_completion_capability_registry(ROOT)
+    rows = {row["key"]: row for row in payload["workstreams"]}
+    assert payload["workstream_count"] == 31
+
+    expected = {
+        "control_plane": [
+            "empire_os/astra_executive.py",
+            "empire_os/agent_web_runtime.py",
+        ],
+        "data_cloud": [
+            "empire_os/data_brokerage_enterprise_feed.py",
+            "empire_os/data_brokerage_source_mining.py",
+        ],
+        "commercial_exchange": [
+            "empire_os/data_brokerage_enterprise_packaging.py",
+            "empire_os/data_brokerage_product_catalog.py",
+            "empire_os/data_exchange_canonical_rights_docket.py",
+        ],
+        "experiment_causal": [
+            "empire_os/data_brokerage_scientific_evidence.py",
+            "empire_os/data_brokerage_scientific_source_contracts.py",
+        ],
+        "search_intelligence": [
+            "empire_os/acquisition_search_jev_bridge.py",
+            "empire_os/intent_jev.py",
+            "empire_os/jev_strategy.py",
+        ],
+        "model_agent_intelligence": [
+            "empire_os/agi_orchestrator.py",
+            "empire_os/agent_collaboration_readiness.py",
+            "empire_os/agent_identity_root_adapter.py",
+            "empire_os/agent_runtime_identity_evidence.py",
+            "empire_os/agent_tool_runtime.py",
+        ],
+        "intelligence_fabric": [
+            "empire_os/intelligence_forge_capsule.py",
+            "empire_os/intelligence_forge_predictive_adapter.py",
+        ],
+        "marketing_media": [
+            "empire_os/marketing_agency.py",
+        ],
+    }
+    for key, paths in expected.items():
+        evidence = set(rows[key]["module_evidence"])
+        for path in paths:
+            assert path in evidence, (key, path)
+        assert rows[key]["code_presence_is_not_completion"] is True
+        assert rows[key]["runtime_reconciliation_required"] is True
