@@ -382,3 +382,107 @@ def test_concurrent_provider_block_is_rechecked_under_lock(monkeypatch, public_t
     with ThreadPoolExecutor(max_workers=5) as executor:
         assert list(executor.map(lambda i: search_module._fetch(engine, str(i), 5), range(10))) == [None] * 10
     assert request.call_count == 1
+
+
+# Free-LLM-generated archive atomicity regression tests
+archive_store_module = importlib.import_module("empire_os.search_fabric.source_evidence_store_v61")
+
+import json
+
+
+def test_immutable_private_writes_valid_json_exact_mode_no_temp(tmp_path):
+    target = tmp_path / "evidence.json"
+    payload = {"alpha": 1, "beta": "x"}
+    archive_store_module.immutable_private(target, payload)
+
+    assert json.loads(target.read_text()) == payload
+    assert target.stat().st_mode & 0o777 == 0o600
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["evidence.json"]
+
+
+@pytest.mark.parametrize("existing", [b"", b"sentinel-content"])
+def test_immutable_private_existing_target_raises_and_unchanged(tmp_path, existing):
+    target = tmp_path / "existing.json"
+    target.write_bytes(existing)
+    before = target.read_bytes()
+
+    with pytest.raises(FileExistsError):
+        archive_store_module.immutable_private(target, {"new": True})
+
+    assert target.read_bytes() == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["existing.json"]
+
+
+def test_immutable_private_fsync_failure(tmp_path, monkeypatch):
+    target = tmp_path / "fsync.json"
+
+    def boom(fd):
+        raise OSError("boom")
+
+    monkeypatch.setattr(archive_store_module.os, "fsync", boom)
+
+    with pytest.raises(OSError):
+        archive_store_module.immutable_private(target, {"x": 1})
+
+    assert not target.exists()
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("data", [b"", b"{bad json", b"[]"])
+def test_recover_invalid_next_cycle_archive(tmp_path, data):
+    archive_dir = tmp_path / archive_store_module.ARCHIVE
+    archive_dir.mkdir()
+    (archive_dir / "cycle_00000001.json").write_bytes(data)
+
+    sentinel_path = tmp_path / "source_recovery_state_v60.json"
+    sentinel = b"recovery-state-sentinel"
+    sentinel_path.write_bytes(sentinel)
+
+    with pytest.raises(ValueError) as exc:
+        archive_store_module.recover(tmp_path, {"cycles": 0})
+
+    assert str(exc.value) == "V61_ARCHIVE_EMPTY_OR_CORRUPT"
+    assert not (tmp_path / archive_store_module.CATALOG).exists()
+    assert sentinel_path.read_bytes() == sentinel
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(
+        [archive_store_module.ARCHIVE, "source_recovery_state_v60.json"]
+    )
+    assert sorted(p.name for p in archive_dir.iterdir()) == ["cycle_00000001.json"]
+
+
+def test_recover_replays_valid_archive_and_advances_only_after_validation(tmp_path):
+    report = {
+        "schema_version": "empire.search_fabric.original_automated_source_recovery.v60",
+        "mode": "AUTONOMOUS_ORIGINAL_SEARCH_FABRIC_EVIDENCE_RECOVERY_OBSERVE",
+        "database_writes": False,
+        "new_outbound_sent": 0,
+        "observed_at_utc": "2026-12-07T00:00:00+00:00",
+        "review_only_prospect_evidence": [],
+        "official_sites_attempted": 0,
+    }
+    current_state = {"cycles": 0}
+    initial_catalog = archive_store_module.bootstrap(tmp_path, current_state)
+    future_state = {"cycles": 1}
+    future_catalog = archive_store_module.reconcile(
+        history=initial_catalog, report=report, cycle=1
+    )
+    archive_path = archive_store_module._archive(tmp_path, 1)
+    archive_store_module.immutable_private(
+        archive_path,
+        {
+            "schema_version": archive_store_module.SCHEMA,
+            "cycle": 1,
+            "report": report,
+            "state": future_state,
+            "catalog_sha256": archive_store_module.digest(future_catalog),
+        },
+    )
+
+    recovered_state, recovered_catalog = archive_store_module.recover(
+        tmp_path, current_state
+    )
+
+    assert recovered_state == future_state
+    assert recovered_catalog == future_catalog
+    assert (tmp_path / "source_recovery_state_v60.json").exists()
+    assert (tmp_path / "source_recovery_latest.json").exists()
