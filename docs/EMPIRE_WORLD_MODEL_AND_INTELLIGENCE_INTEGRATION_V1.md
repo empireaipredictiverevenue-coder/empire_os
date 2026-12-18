@@ -230,3 +230,37 @@ Choose the highest-scoring domain with sufficient evidence. If no domain has ade
 A bounded first proof is complete only when canonical evidence and entity references are traceable; the model predicts a defined target at a defined horizon; baseline comparison and calibration are independently checked; uncertainty and out-of-scope cases are handled safely; the decision is linked to an existing Predictive Revenue/opportunity workflow; external action is separately authorised; a real customer outcome is recorded by its canonical owner; payment and fulfilment are independently verified where applicable; forecast-versus-actual and economic contribution are measured; and the result enters the existing approved Economic Memory/learning path.
 
 **Architecture principle:** reuse the Empire brain, data, scientific agents, sensors, decision systems, cloud, revenue systems and operating workflows already built. Add only the missing world-state, predictive-learning and integration capabilities, then prove them against reality.
+
+
+## 15. First implemented slice — commercial opportunity world state
+
+The first code slice is deliberately narrow and reuses the existing commercial evidence pipeline.
+
+### Existing owners reused
+- Opportunity Radar: existing source aggregation and observed opportunity candidates.
+- Opportunity Factory Intake: existing evidence, score semantics and readiness blockers.
+- Evidence Router: existing evidence routing and canonical lifecycle derivation.
+- Opportunity History: existing temporal observation and stage-history contract.
+- Predictive Revenue, Quant Brain and Economic Memory remain downstream owners; this projection does not replace or recalculate them.
+
+### New read-only projection
+- Module: empire_os/world_model/opportunity_projection.py
+- Public function: build_opportunity_world_state(radar, intake, routes)
+- Tests: tests/test_world_model_opportunity_projection.py
+
+The projection:
+- joins exact opportunity key, class and tenant identity across the three existing snapshots;
+- rejects duplicate, missing, mismatched or over-authorised source records;
+- exposes opportunity entities, evidence-support relationships and missing-evidence targets;
+- preserves the existing deterministic lifecycle and existing observation history;
+- labels lifecycle state as derived, with source and snapshot time;
+- keeps missing evidence missing;
+- creates no buyer, prediction, outcome or revenue facts;
+- performs no scoring, lifecycle promotion, persistence, network call or side effect.
+
+This is a projection, not a new canonical store or a replacement Opportunity Radar. It creates no new timer, worker, database table or migration.
+
+### Acceptance boundary
+The initial tests cover deterministic output, evidence preservation, missing evidence, source authority, duplicate identities, cross-source identity joins, lifecycle validation, history consistency and the prohibition on invented buyer/revenue entities.
+
+The GitHub CI run is the acceptance gate. Until it completes successfully, this code is committed but not yet verified. The next extension is not a broad rewrite: first confirm the CI result, then map one additional domain only after its canonical owner and evidence contract are retrieved.
