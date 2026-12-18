@@ -262,6 +262,9 @@ def test_ai_agency_is_one_ventureforge_business_model_not_a_separate_agent():
     assert agency["is_separate_platform"] is False
     assert agency["selection_requires_verified_buyer_demand"] is True
     assert agency["selection_requires_unit_economics"] is True
+    assert agency["delivery_owner_department_key"] == (
+        "business_transformation_managed_intelligence"
+    )
 
 
 def test_ventureforge_profile_preserves_model_and_authority_gates():
