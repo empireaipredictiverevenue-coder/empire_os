@@ -68,7 +68,7 @@ The first service must be selected using real buyer evidence, existing relations
 
 Over time, the same autonomous agent may operate multiple specialist service lines or agency businesses using shared Empire infrastructure, with distinct customer scopes, offers, workflows and financial reporting where required.
 
-This is a capability of the existing agent and Autonomous Ventures—not a new Agency Factory platform or parallel orchestration system. Expand only after a service has demonstrated accepted delivery, verified payment, positive contribution and repeatable acquisition.
+This is a capability of the existing agent and existing commercial execution workflows—not a new Agency Factory platform or parallel orchestration system. Expand only after a service has demonstrated accepted delivery, verified payment, positive contribution and repeatable acquisition.
 
 ## 7. Controls and acceptance
 
