@@ -33,6 +33,7 @@ def fixtures():
             "observed_priority_score": 42.0,
             "evidence_refs": ["source:market-sweep-1"],
             "offer_key": None,
+            "execution_authority": "none",
         }],
         "automatic_external_execution_allowed": False,
         "execution_authority": "none",
