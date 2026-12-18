@@ -1,96 +1,91 @@
-# AI-Powered Agency — Empire Venture Concept V1
+# AI-Powered Agency — Autonomous Agent Capability V1
 
-**Status:** Strategic concept for validation. This is not yet an approved service catalogue, operating entity, price list or live agency.
+**Status:** Capability specification within the existing Empire autonomous agent; not a standalone venture platform or independent operating system.
 
-## 1. Proposition
+## 1. Purpose
 
-An AI-native service business that identifies valuable customer problems, packages measurable offers, acquires customers, delivers contracted work through coordinated specialist AI roles, assures quality, and learns from verified customer and financial outcomes.
+Give the existing autonomous agent the ability to operate an AI-powered service business using Empire's existing intelligence, workforce, commercial and delivery infrastructure.
 
-It must operate like a disciplined service company—not a chatbot directory or a disconnected collection of agents.
+The agency is an operating mode and commercial capability of the agent. It is not another agent platform, orchestration layer, CRM, database, inference system or separate ecosystem.
 
-## 2. Position in Empire
+## 2. Existing system ownership
 
-The agency is a first-class commercial capability of Autonomous Ventures and a candidate first operating venture.
+The capability must reuse, not replace:
 
-It reuses:
-- **World Model:** market, customer, competitor, technology and operating context.
-- **JEPA / predictive learning:** experimentally evaluated forecasts of demand, delivery risk, time-to-value and outcomes.
-- **Predictive Cloud:** tenant-isolated data, agent execution, workflows, tools, observability and recovery.
-- **Predictive Revenue:** buyer identification, opportunity sizing, pipeline, pricing, contribution and outcome measurement.
-- **IFOS / Inference Fabric:** provider-independent model and compute execution through existing routing and policy.
-- **Search Fabric / Market Intelligence:** demand, competitor and buyer research.
-- **Smart CRM / Sales:** consented prospects, qualification, proposals and customer history.
-- **MediaOS / DesignOS:** approved creative and campaign production.
-- **Economic Memory:** verified delivery, quality, cost, margin, retention and outcome data.
+- **EmpireOS / AgentOS:** operating environment, governance, agent workforce, task assignment, lifecycle and workflow orchestration.
+- **IFOR:** the wider intelligence system/product; the Empire Decision Engine remains one component within IFOR.
+- **RAZOR:** existing intelligence/orchestration and governed business-operator capabilities.
+- **IFOS / EIF:** model inference and execution runtime, with its own execution identity and evidence.
+- **Predictive Cloud:** shared tenant-aware intelligence, data, execution, distribution and observability fabric.
+- **Predictive Revenue:** market, buyer, opportunity, offer, pipeline, conversion, pricing and commercial economics.
+- **World Model / JEPA research:** evidence-grounded context and experimentally validated prediction; no unsupported general-world capability claims.
+- **Search Fabric / JEV:** market discovery, source research and governed browser execution.
+- **Smart CRM and existing sales workflows:** canonical prospect, buyer, customer and engagement records.
+- **MediaOS / DesignOS:** approved content, campaign and creative production.
+- **Finance, checkout, fulfilment and Economic Memory:** payment evidence, delivery, cost reconciliation and verified outcome learning.
+- **WARDEN / Trust + Authority controls:** permissions, tenant boundaries, approvals, audit and safety.
 
-Do not create a new CRM, inference router, database, agent orchestration platform or standalone agency OS.
+Each component retains its existing owner and source of truth. The agent coordinates them through supported interfaces. No system is reimplemented inside the agency capability.
 
-## 3. Engagement lifecycle
+## 3. Agency operating capabilities
 
-1. Discover a customer problem and source-backed demand.
-2. Validate with genuine buyer conversations and willingness to pay.
-3. Define the offer, scope, exclusions, service levels and acceptance criteria.
-4. Model price, acquisition cost, inference/tool cost, human review, fulfilment cost, gross contribution and cash timing.
-5. Acquire the customer through approved sales processes.
-6. Onboard with explicit scope, permissions, data rights and tenant isolation.
-7. Allocate work to specialist roles through existing workflows and authority controls.
-8. Produce traceable work with provenance and quality checks.
-9. Human-review high-impact or externally consequential outputs.
-10. Deliver, collect payment through approved finance workflows and verify acceptance.
-11. Measure outcomes, true costs, margin, retention and referrals.
-12. Feed verified results into Economic Memory.
+The existing agent should be able to perform these functions through existing skills, departments and specialist agents:
 
-## 4. Agent roles
+1. **Market sensing:** identify market changes, customer pain, buyer segments and competitive conditions using source-backed evidence.
+2. **Opportunity validation:** verify that a real buyer has the problem, that it matters, and that willingness to pay is credible.
+3. **Offer design:** define a specific service, target customer, scope, exclusions, deliverables, acceptance criteria and measurable outcome.
+4. **Unit economics:** calculate price, acquisition cost, inference/tooling cost, data cost, human review, fulfilment cost, gross contribution, cash timing and downside.
+5. **Customer acquisition:** prepare and progress approved demand-generation and sales workflows using existing CRM, Search, Media and communication capabilities.
+6. **Onboarding:** establish customer identity, tenant isolation, purpose, data rights, access and agreed scope.
+7. **Service delivery:** delegate bounded work to the existing specialist workforce and use the approved models, tools and systems.
+8. **Quality assurance:** verify accuracy, provenance, completeness, rights, security and contractual acceptance criteria; retain human review where required.
+9. **Customer success:** deliver the work, record acceptance, support the customer and identify evidence-backed retention or expansion opportunities.
+10. **Financial reconciliation:** distinguish quoted, contracted, invoiced, paid, fulfilled, recognised revenue, delivery cost and realised gross contribution.
+11. **Learning:** feed only independently verified customer and financial outcomes into the existing Economic Memory and relevant calibration systems.
 
-Roles are capabilities, not a mandate to create one agent per bullet. Consolidate where practical and reuse existing agents.
+These are capabilities and task roles, not a mandate to create a new agent for every function.
 
-- Agency Director / Engagement Manager — scope, workflow, status and escalation.
-- Market Researcher — market evidence, buyer needs and competitor analysis.
-- Offer Strategist — positioning, service design and acceptance criteria.
-- Growth and Acquisition — approved campaigns, content, SEO and prospect research.
-- Sales / Account Manager — qualification, proposals and CRM.
-- Delivery Specialists — contracted service execution using approved tools.
-- Quality and Evidence Reviewer — factual checks, rights, security, provenance and acceptance.
-- Finance / Unit Economics — price, costs, contribution and cash.
-- Customer Success — onboarding, results, retention and expansion.
-- WARDEN / policy controls — permissions, tenant boundaries, audit and approvals.
+## 4. Operating loop
 
-## 5. Candidate service areas for evidence-led research
+**SENSE → DISCOVER → VALIDATE → DESIGN OFFER → MODEL ECONOMICS → APPROVE → ACQUIRE → ONBOARD → DELIVER → QUALITY-REVIEW → CUSTOMER ACCEPTANCE → RECONCILE CASH/COSTS → LEARN → IMPROVE**
 
-These are hypotheses, not approved offerings:
+The autonomous agent should progress reversible internal work within its existing authority. External communications, publication, paid traffic, price commitments, contracts, payments, material scope changes and authority expansion remain subject to their existing approval gates.
+
+## 5. Service-line hypotheses
+
+These are research candidates, not an approved service catalogue:
+
 - Revenue leakage and conversion improvement.
 - Search visibility and AI discovery optimisation.
 - Lead acquisition, qualification and sales operations.
 - Customer support and AI receptionist workflows.
 - Commercial intelligence, forecasting and operational automation.
 
-Select the first offer using evidence of a real buyer, urgent problem, existing spend, measurable outcome, repeatable delivery, acceptable permissions and positive gross contribution after AI, data, tooling, labour and acquisition costs.
+The first service must be selected using real buyer evidence, existing relationships and commercial opportunities, measurable customer value, lawful data access, delivery capacity and positive contribution economics. Do not select an offer merely because the agent can technically deliver it.
 
-## 6. Commercial and safety controls
+## 6. Multi-agency and portfolio capability
 
-- No fabricated case studies, testimonials, performance claims, leads or customer results.
-- No external sending, paid traffic or publishing without existing approvals.
+Over time, the same autonomous agent may operate multiple specialist service lines or agency businesses using shared Empire infrastructure, with distinct customer scopes, offers, workflows and financial reporting where required.
+
+This is a capability of the existing agent and Autonomous Ventures—not a new Agency Factory platform or parallel orchestration system. Expand only after a service has demonstrated accepted delivery, verified payment, positive contribution and repeatable acquisition.
+
+## 7. Controls and acceptance
+
+- No fabricated case studies, testimonials, leads, performance claims or customer outcomes.
 - No unlicensed data or unauthorised customer-material use.
-- Tenant isolation must be tested; no cross-tenant leakage.
+- Enforce tenant isolation, purpose limitation, consent, source rights and least privilege.
 - No autonomous price commitments, contract acceptance, refunds, payments or material scope changes.
-- Agent outputs must be traceable to inputs, tools, models, versions and evidence.
-- Human review remains required for material customer deliverables until workflows are explicitly validated and authorised.
-- Measure gross contribution and collected cash, not vanity metrics or forecast revenue.
+- Every material output must be traceable to inputs, sources, tools, models, versions and review evidence.
+- Human review remains required for consequential customer deliverables until the specific workflow is validated and separately authorised.
+- Measure collected cash, accepted delivery, true fulfilment cost, gross contribution, retention and repeatability—not agent activity or forecast revenue.
 
-## 7. Validation gates
+Promotion gates:
 
-- **Market proof:** one buyer segment, one painful problem and approved discovery.
-- **Offer proof:** a real paid pilot with narrow scope and explicit acceptance criteria.
-- **Delivery proof:** accepted work with verified quality and true delivery cost.
-- **Repeatability:** more than one successful acquisition and fulfilment cycle without hidden founder heroics.
-- **Scale:** automate bounded steps and expand only when quality, permissions and margins support it.
+1. **Demand proof:** one buyer segment, one painful problem and credible willingness to pay.
+2. **Offer proof:** a founder-approved paid pilot with defined scope and acceptance criteria.
+3. **Delivery proof:** customer-accepted work with verified quality and full delivery cost.
+4. **Economic proof:** payment reconciled and positive contribution measured.
+5. **Repeatability:** repeated acquisition and delivery without hidden founder heroics.
+6. **Controlled automation:** only validated steps are automated within separately granted authority.
 
-## 8. Decisions still open
-
-- First buyer segment and first service.
-- Which evidence-backed wedge is strongest: revenue growth, search/AI visibility, lead operations, support automation or another problem.
-- Human work retained in the first pilot.
-- Measurable customer outcome and acceptance criteria.
-- Pricing and delivery economics supported by actual buyer evidence.
-
-**Principle:** choose the first agency offer from real demand and unit economics—not from the number of agents we can build.
+**Principle:** the agency is what the existing autonomous agent can do with Empire's ecosystem—not another platform we have to build.
