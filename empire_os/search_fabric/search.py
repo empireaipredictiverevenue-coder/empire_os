@@ -1178,13 +1178,21 @@ def _last_known_good_cache(
 
     for path in CACHE_DIR.glob("*.json"):
         try:
-            payload = json.loads(
+            raw_payload = json.loads(
                 path.read_text(
                     encoding="utf-8"
                 )
             )
         except Exception:
             continue
+
+        if not isinstance(raw_payload, dict):
+            continue
+
+        payload = raw_payload
+        wrapped = raw_payload.get("data")
+        if isinstance(wrapped, dict):
+            payload = wrapped
 
         params = payload.get(
             "searchParameters",
