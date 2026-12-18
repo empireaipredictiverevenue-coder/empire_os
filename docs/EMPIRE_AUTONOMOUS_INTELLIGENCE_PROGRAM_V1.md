@@ -43,8 +43,13 @@ Canonical references to preserve and extend:
 
 | Capability | Canonical owner / home | Programme relationship |
 |---|---|---|
-| Operating system, governance, orchestration and programme integration | EmpireOS | Overall integration and authority boundary |
-| Inference Fabric / IFOS (EIF) | Existing private `IFOS` repository | Dedicated inference product and technical research programme; integrate through explicit contracts, do not duplicate it inside EmpireOS |
+| EmpireOS | Overarching operating environment, governance, Control Fabric and programme integration | System-wide operating and authority boundary; preserves existing platforms and their owners |
+| Agent workforce and task lifecycle | Existing AgentOS within the Empire environment | Owns agent identity, assignment, lifecycle, state and workforce orchestration; no parallel agent platform |
+| IFOR | Existing Empire intelligence system/product | Wider intelligence capability; preserve its existing architecture and ownership. IFOR is not IFOS |
+| Empire Decision Engine | Existing component within IFOR | Decision capability within IFOR; do not elevate it into a competing overall intelligence system |
+| RAZOR | Existing Empire intelligence/orchestration and governed business-operator capability | Reuse its established responsibilities and interfaces; do not recreate them in this programme |
+| Inference Fabric / IFOS (EIF) | Existing private `empireaipredictiverevenue-coder/IFOS` repository | Owns inference execution, EIF-IR, runtime and execution evidence; integrate through versioned contracts, do not duplicate it inside EmpireOS |
+| Knowledge and memory | Existing MEMOS, G-Brain and Economic Memory owners | Preserve their distinct knowledge, continuity and verified commercial-outcome learning responsibilities; no competing memory store |
 | Predictive Cloud Fabric | Existing EmpireOS implementation and architecture | Shared intelligence, data, execution, tenant, distribution and observability substrate |
 | Predictive Revenue Fabric | Existing EmpireOS implementation and architecture | Commercial intelligence, forecasting, opportunity economics and verified revenue loop |
 | World Model and JEPA research | This programme, reusing existing EmpireOS world-model foundations and IFOS inference capabilities | Research and integration; no competing runtime or memory store |
@@ -93,6 +98,8 @@ REAL-WORLD EXECUTION & VERIFIED ECONOMIC OUTCOMES
 ECONOMIC MEMORY, CALIBRATION & WORLD-MODEL UPDATES
        └────────────────────────────── feedback to the relevant layers
 ```
+
+IFOR is the wider Empire intelligence system/product; the Empire Decision Engine is one of its components. It must not be conflated with IFOS, which owns inference execution. The diagram is a connected capability flow, not a claim that IFOR is a single pipeline stage or that any one platform replaces the others.
 
 The loop is continuous, but information and authority remain separate. A prediction is not a fact; a recommendation is not permission; a simulated outcome is not a real outcome.
 
@@ -413,16 +420,20 @@ Success requires a real customer, completed fulfilment, independently verified c
 **Programme principle:** Understand the world with evidence. Learn to predict it. Use prediction to make better decisions. Convert validated decisions into useful products and businesses. Measure what really happens. Learn from reality.
 
 
-## 17. AI-powered agency — first-class venture capability
+## 17. AI-powered agency — native capability of the existing autonomous agent
 
-The programme includes an AI-native service agency as a first-class commercial capability of Autonomous Ventures and a candidate first operating venture. It is not a separate operating system.
+The AI-powered agency is a **business-operating capability of the existing autonomous agent and Autonomous Ventures workflow**. It is not a separate platform, operating system, agent orchestrator, CRM, venture-management product or competing workforce.
 
-The agency will use the existing World Model, JEPA research, Predictive Cloud, Predictive Revenue, IFOS / Inference Fabric, Search Fabric, Smart CRM, MediaOS / DesignOS, Economic Memory and WARDEN controls. It must not introduce a competing CRM, inference router, database or agent platform.
+The existing agent must be able to use the established Empire ecosystem to research a market, identify and validate a customer problem, design an offer, model unit economics, coordinate the appropriate existing specialist agents, acquire customers through approved processes, onboard tenants safely, deliver contracted services, assure quality, measure customer outcomes and reconcile collected revenue and fulfilment costs.
 
-The operating lifecycle is: discover a buyer problem → validate demand and willingness to pay → define a measurable offer → model full unit economics → acquire through approved processes → onboard with tenant and data controls → deliver through specialist AI roles → quality-review → obtain customer acceptance → verify payment and costs → learn from outcomes.
+This capability reuses the existing AgentOS workforce and task lifecycle, RAZOR and IFOR intelligence/decision capabilities, IFOS inference execution, Predictive Cloud, Predictive Revenue, World Model, JEPA research, Search Fabric, Smart CRM, MediaOS / DesignOS, finance and fulfilment workflows, Economic Memory and WARDEN / Trust + Authority controls. Each system retains its canonical ownership. The autonomous agent coordinates through supported contracts; it does not absorb or replace these platforms.
 
-Candidate service areas (not approved offerings) include revenue leakage/conversion, search and AI visibility, lead/sales operations, customer support/reception and commercial intelligence/automation. The first offer must be selected using genuine buyer evidence, a measurable result, lawful data access, repeatable delivery and positive gross contribution.
+Specialist agency functions are task roles and skills assigned through the existing workforce, not a requirement to create a new agent for every role. The same capability may operate more than one service line or specialist agency over time, but expansion follows proof of customer demand, accepted delivery, positive contribution and repeatability. No separate Agency Factory platform is created.
 
-No invented case studies or results; no unapproved outbound, paid traffic, publishing, price commitments, contracts or payments. Human review remains required for material deliverables until each workflow is validated and explicitly authorised.
+The operating lifecycle is: detect buyer need → validate demand and willingness to pay → define a measurable offer → calculate full unit economics → obtain required commercial approval → onboard with tenant, consent and data-rights controls → coordinate delivery → quality-review → obtain customer acceptance → reconcile payment and costs → record verified outcomes → improve the next cycle.
 
-Detailed design and validation gates: `docs/ventures/AI_POWERED_AGENCY_CONCEPT_V1.md`.
+Candidate service areas remain research hypotheses, not approved offerings: revenue leakage/conversion, search and AI visibility, lead/sales operations, customer support/reception and commercial intelligence/automation. Select the first offer from genuine buyer evidence and existing commercial opportunities.
+
+No fabricated case studies or results; no unapproved outbound, paid traffic, publishing, price commitments, contracts or payments. Human review remains required for material customer deliverables until the workflow is validated and separately authorised.
+
+Detailed capability and validation contract: `docs/ventures/AI_POWERED_AGENCY_CONCEPT_V1.md`.
