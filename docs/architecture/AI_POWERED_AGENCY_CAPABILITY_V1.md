@@ -39,7 +39,7 @@ The current EmpireOS code must not be mistaken for a fully connected autonomous 
 - The existing department worker supports a limited set of internal handlers and safe commands; unsupported targets remain blocked as `specialist_adapter_required`.
 - `marketing_agency.py` is an OBSERVE-only Marketing & Growth workflow, not an end-to-end agency operator.
 
-Therefore VentureForge and its AI-agency business model are specified but are not yet independently verified as an active managed worker or live service operator. Keep execution within existing authority; do not create signing credentials, new service units, message transport or external execution rights without the required approval and runtime verification.
+Therefore VentureForge and its AI-agency business model are specified, and Astra Executive now exposes a declarative `ventureforge_profile` with status `DEFINED_NOT_ACTIVATED`. It is not an active managed worker or live service operator: no VentureForge process identity, trusted signing credential or runtime message delivery is verified. Keep execution within existing authority; do not create signing credentials, new service units, message transport or external execution rights without the required approval and runtime verification.
 
 ## 4. Existing department ownership
 
