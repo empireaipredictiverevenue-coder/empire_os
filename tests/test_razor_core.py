@@ -14,12 +14,12 @@ from empire_os.razor.core import (
 
 
 class AllowGovernance:
-    def authorize(self, *, tenant_id, actor_id, action, approval_ref):
-        return action != ActionKind.PURCHASE or approval_ref == "approved-purchase"
+    def authorize(self, *, request):
+        return request.kind != ActionKind.PURCHASE or request.approval_ref == "approved-purchase"
 
 
 class DenyGovernance:
-    def authorize(self, **kwargs):
+    def authorize(self, *, request):
         return False
 
 
