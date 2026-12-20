@@ -46,113 +46,120 @@ class CamofoxAdapter:
             return self._execute_locked(session=session, request=request)
 
     def _execute_locked(
-        self, *, session: BrowserSession, request: ActionRequest
-    ) -> Mapping[str, Any]:
-            if session.backend != self.name:
-                raise ValueError("Session backend does not match Camofox adapter")
-            kind = request.kind
-            if kind == ActionKind.NAVIGATE:
-                if not request.url:
-                    raise ValueError("navigate requires url")
-                self._validate_target_url(request.url)
-                tab_id = self._tabs.get(session.session_id)
-                if not tab_id:
-                    data = self._request(
-                        "POST", "/tabs",
-                        body={
-                            "userId": session.backend_user_id,
-                            "listItemId": session.backend_session_key,
-                            "url": request.url,
-                        },
-                    )
-                    tab_id = data.get("tabId")
-                    if not isinstance(tab_id, str) or not tab_id:
-                        raise RuntimeError("Camofox did not return a tabId")
-                    self._tabs[session.session_id] = tab_id
-                    return {"url": data.get("url", request.url), "tab_id": tab_id}
-                data = self._request(
-                    "POST", f"/tabs/{tab_id}/navigate",
-                    body={"userId": session.backend_user_id, "url": request.url},
-                )
-                return {"url": data.get("url", request.url), "title": data.get("title", "")}
-    
+    self, *, session: BrowserSession, request: ActionRequest
+) -> Mapping[str, Any]:
+        if request.kind not in {
+            ActionKind.NAVIGATE, ActionKind.OBSERVE, ActionKind.CLICK,
+            ActionKind.TYPE, ActionKind.SCROLL, ActionKind.PRESS, ActionKind.BACK,
+        }:
+            raise NotImplementedError(
+                f"Camofox adapter does not implement {request.kind.value}; no fallback is attempted"
+            )
+        if session.backend != self.name:
+            raise ValueError("Session backend does not match Camofox adapter")
+        kind = request.kind
+        if kind == ActionKind.NAVIGATE:
+            if not request.url:
+                raise ValueError("navigate requires url")
+            self._validate_target_url(request.url)
             tab_id = self._tabs.get(session.session_id)
             if not tab_id:
-                if kind == ActionKind.OBSERVE:
-                    data = self._request(
-                        "POST", "/tabs",
-                        body={
-                            "userId": session.backend_user_id,
-                            "listItemId": session.backend_session_key,
-                            "url": "about:blank",
-                        },
-                    )
-                    tab_id = data.get("tabId")
-                    if not isinstance(tab_id, str) or not tab_id:
-                        raise RuntimeError("Camofox did not return a tabId")
-                    self._tabs[session.session_id] = tab_id
-                else:
-                    raise RuntimeError("No active browser tab; navigate first")
-    
+                data = self._request(
+                    "POST", "/tabs",
+                    body={
+                        "userId": session.backend_user_id,
+                        "listItemId": session.backend_session_key,
+                        "url": request.url,
+                    },
+                )
+                tab_id = data.get("tabId")
+                if not isinstance(tab_id, str) or not tab_id:
+                    raise RuntimeError("Camofox did not return a tabId")
+                self._tabs[session.session_id] = tab_id
+                return {"url": data.get("url", request.url), "tab_id": tab_id}
+            data = self._request(
+                "POST", f"/tabs/{tab_id}/navigate",
+                body={"userId": session.backend_user_id, "url": request.url},
+            )
+            return {"url": data.get("url", request.url), "title": data.get("title", "")}
+
+        tab_id = self._tabs.get(session.session_id)
+        if not tab_id:
             if kind == ActionKind.OBSERVE:
                 data = self._request(
-                    "GET", f"/tabs/{tab_id}/snapshot",
-                    params={"userId": session.backend_user_id},
-                )
-                return {
-                    "snapshot": data.get("snapshot", ""),
-                    "element_count": data.get("refsCount", 0),
-                }
-            if kind == ActionKind.CLICK:
-                if not request.element_ref:
-                    raise ValueError("click requires element_ref")
-                data = self._request(
-                    "POST", f"/tabs/{tab_id}/click",
+                    "POST", "/tabs",
                     body={
                         "userId": session.backend_user_id,
-                        "ref": request.element_ref.lstrip("@"),
+                        "listItemId": session.backend_session_key,
+                        "url": "about:blank",
                     },
                 )
-                return {"clicked": request.element_ref, "url": data.get("url", "")}
-            if kind == ActionKind.TYPE:
-                if not request.element_ref or request.text is None:
-                    raise ValueError("type requires element_ref and text")
-                self._request(
-                    "POST", f"/tabs/{tab_id}/type",
-                    body={
-                        "userId": session.backend_user_id,
-                        "ref": request.element_ref.lstrip("@"),
-                        "text": request.text,
-                    },
-                )
-                return {"typed": True, "element_ref": request.element_ref}
-            if kind == ActionKind.SCROLL:
-                if request.direction not in {"up", "down", "left", "right"}:
-                    raise ValueError("scroll direction must be up, down, left or right")
-                self._request(
-                    "POST", f"/tabs/{tab_id}/scroll",
-                    body={"userId": session.backend_user_id, "direction": request.direction},
-                )
-                return {"scrolled": request.direction}
-            if kind == ActionKind.PRESS:
-                if not request.key:
-                    raise ValueError("press requires key")
-                self._request(
-                    "POST", f"/tabs/{tab_id}/press",
-                    body={"userId": session.backend_user_id, "key": request.key},
-                )
-                return {"pressed": request.key}
-            if kind == ActionKind.BACK:
-                data = self._request(
-                    "POST", f"/tabs/{tab_id}/back",
-                    body={"userId": session.backend_user_id},
-                )
-                return {"url": data.get("url", "")}
-    
-            raise NotImplementedError(
-                f"Camofox adapter does not implement {kind.value}; no fallback is attempted"
+                tab_id = data.get("tabId")
+                if not isinstance(tab_id, str) or not tab_id:
+                    raise RuntimeError("Camofox did not return a tabId")
+                self._tabs[session.session_id] = tab_id
+            else:
+                raise RuntimeError("No active browser tab; navigate first")
+
+        if kind == ActionKind.OBSERVE:
+            data = self._request(
+                "GET", f"/tabs/{tab_id}/snapshot",
+                params={"userId": session.backend_user_id},
             )
-    
+            return {
+                "snapshot": data.get("snapshot", ""),
+                "element_count": data.get("refsCount", 0),
+            }
+        if kind == ActionKind.CLICK:
+            if not request.element_ref:
+                raise ValueError("click requires element_ref")
+            data = self._request(
+                "POST", f"/tabs/{tab_id}/click",
+                body={
+                    "userId": session.backend_user_id,
+                    "ref": request.element_ref.lstrip("@"),
+                },
+            )
+            return {"clicked": request.element_ref, "url": data.get("url", "")}
+        if kind == ActionKind.TYPE:
+            if not request.element_ref or request.text is None:
+                raise ValueError("type requires element_ref and text")
+            self._request(
+                "POST", f"/tabs/{tab_id}/type",
+                body={
+                    "userId": session.backend_user_id,
+                    "ref": request.element_ref.lstrip("@"),
+                    "text": request.text,
+                },
+            )
+            return {"typed": True, "element_ref": request.element_ref}
+        if kind == ActionKind.SCROLL:
+            if request.direction not in {"up", "down", "left", "right"}:
+                raise ValueError("scroll direction must be up, down, left or right")
+            self._request(
+                "POST", f"/tabs/{tab_id}/scroll",
+                body={"userId": session.backend_user_id, "direction": request.direction},
+            )
+            return {"scrolled": request.direction}
+        if kind == ActionKind.PRESS:
+            if not request.key:
+                raise ValueError("press requires key")
+            self._request(
+                "POST", f"/tabs/{tab_id}/press",
+                body={"userId": session.backend_user_id, "key": request.key},
+            )
+            return {"pressed": request.key}
+        if kind == ActionKind.BACK:
+            data = self._request(
+                "POST", f"/tabs/{tab_id}/back",
+                body={"userId": session.backend_user_id},
+            )
+            return {"url": data.get("url", "")}
+
+        raise NotImplementedError(
+            f"Camofox adapter does not implement {kind.value}; no fallback is attempted"
+        )
+
     def close(self, *, session: BrowserSession) -> None:
         with self._lock:
             try:
