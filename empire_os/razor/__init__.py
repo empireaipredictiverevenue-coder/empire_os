@@ -3,6 +3,7 @@
 RAZOR owns browser workflow orchestration, session scope, policy checks and
 operation evidence. Browser engines are replaceable execution adapters.
 """
+from .camofox import CamofoxAdapter
 from .core import (
     ActionKind,
     ActionRequest,
@@ -18,7 +19,7 @@ from .core import (
 )
 
 __all__ = [
-    "ActionKind", "ActionRequest", "ActionResult", "ApprovalRequiredError",
+    "CamofoxAdapter", "ActionKind", "ActionRequest", "ActionResult", "ApprovalRequiredError",
     "AuthorizationDeniedError", "BrowserAdapter", "BrowserSession",
     "BrowserSessionRegistry", "GovernancePort", "RazorOperator",
     "SessionIsolationError",
