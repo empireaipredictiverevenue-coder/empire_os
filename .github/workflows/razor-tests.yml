@@ -1,0 +1,24 @@
+name: RAZOR foundation tests
+
+on:
+  push:
+    branches:
+      - "razor/**"
+  pull_request:
+    paths:
+      - "empire_os/razor/**"
+      - "tests/test_razor_*.py"
+      - ".github/workflows/razor-tests.yml"
+
+jobs:
+  razor-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run RAZOR foundation tests
+        run: python -m pytest -q tests/test_razor_core.py tests/test_razor_camofox.py
