@@ -46,8 +46,8 @@ class CamofoxAdapter:
             return self._execute_locked(session=session, request=request)
 
     def _execute_locked(
-    self, *, session: BrowserSession, request: ActionRequest
-) -> Mapping[str, Any]:
+        self, *, session: BrowserSession, request: ActionRequest
+    ) -> Mapping[str, Any]:
         if request.kind not in {
             ActionKind.NAVIGATE, ActionKind.OBSERVE, ActionKind.CLICK,
             ActionKind.TYPE, ActionKind.SCROLL, ActionKind.PRESS, ActionKind.BACK,
