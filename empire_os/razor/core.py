@@ -11,7 +11,7 @@ import json
 import logging
 import secrets
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Mapping, Protocol, runtime_checkable
 
@@ -218,15 +218,27 @@ class RazorOperator:
 
     def execute(self, request: ActionRequest) -> ActionResult:
         action_id = secrets.token_urlsafe(16)
+        if not isinstance(request.kind, ActionKind):
+            raise ValueError("request.kind must be an ActionKind value")
         session = self.sessions.get(
             request.session_id, tenant_id=request.tenant_id,
             actor_id=request.actor_id,
         )
         if request.kind in _HIGH_IMPACT and not request.approval_ref:
+            self._audit("action_blocked", {
+                "action_id": action_id, "session_id": session.session_id,
+                "tenant_id": request.tenant_id, "actor_id": request.actor_id,
+                "kind": request.kind.value, "reason": "approval_missing",
+            })
             raise ApprovalRequiredError(
                 f"{request.kind.value} requires an explicit EmpireOS approval"
             )
         if not self.governance.authorize(request=request):
+            self._audit("action_blocked", {
+                "action_id": action_id, "session_id": session.session_id,
+                "tenant_id": request.tenant_id, "actor_id": request.actor_id,
+                "kind": request.kind.value, "reason": "governance_denied",
+            })
             raise AuthorizationDeniedError(
                 f"EmpireOS denied browser action: {request.kind.value}"
             )
@@ -244,7 +256,14 @@ class RazorOperator:
                 kind=request.kind.value, backend=session.backend,
                 error=f"{type(exc).__name__}: {exc}",
             )
-        self._audit("action_completed", asdict(result))
+        # Never persist page contents, typed text, URLs, or raw adapter errors
+        # in the audit record. Those may contain customer data or credentials.
+        self._audit("action_completed", {
+            "action_id": result.action_id, "session_id": result.session_id,
+            "kind": result.kind, "backend": result.backend,
+            "success": result.success,
+            "error_type": result.error.split(":", 1)[0] if result.error else None,
+        })
         return result
 
     def close_session(self, *, session_id: str, tenant_id: str, actor_id: str) -> None:
