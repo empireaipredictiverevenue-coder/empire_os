@@ -32,7 +32,7 @@ class FakeAdapter:
 
     def execute(self, *, session, request):
         self.calls.append((session, request))
-        return {"observed": True, "tenant": session.tenant_id}
+        return {"observed": True, "tenant": session.tenant_id, "snapshot": "private page content"}
 
     def close(self, *, session):
         self.closed.append(session.session_id)
@@ -88,6 +88,8 @@ def test_authorized_action_executes_and_audits():
     assert result.success is True
     assert result.data["tenant"] == "t1"
     assert [event["event"] for event in events] == ["session_opened", "action_completed"]
+    assert "private page content" not in str(events)
+    assert "snapshot" not in events[-1]["payload"]
 
 
 def test_session_close_is_tenant_scoped():
