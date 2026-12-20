@@ -101,14 +101,7 @@ class GovernancePort(Protocol):
     against EmpireOS policy. RAZOR does not mint or infer approvals.
     """
 
-    def authorize(
-        self,
-        *,
-        tenant_id: str,
-        actor_id: str,
-        action: ActionKind,
-        approval_ref: str | None,
-    ) -> bool: ...
+    def authorize(self, *, request: ActionRequest) -> bool: ...
 
 
 @runtime_checkable
@@ -233,12 +226,7 @@ class RazorOperator:
             raise ApprovalRequiredError(
                 f"{request.kind.value} requires an explicit EmpireOS approval"
             )
-        if not self.governance.authorize(
-            tenant_id=request.tenant_id,
-            actor_id=request.actor_id,
-            action=request.kind,
-            approval_ref=request.approval_ref,
-        ):
+        if not self.governance.authorize(request=request):
             raise AuthorizationDeniedError(
                 f"EmpireOS denied browser action: {request.kind.value}"
             )
