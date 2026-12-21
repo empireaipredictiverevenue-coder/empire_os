@@ -32,7 +32,7 @@ def membership_pg():
         sock.mkdir(mode=0o700)
         data = root / "db"
         initialized = subprocess.run(
-            [str(BIN / "initdb"), "-D", str(data), "-A", "trust",
+            [str(BIN / "initdb"), "-D", str(data), "-U", "empire_test_superuser", "-A", "trust",
              "--no-locale", "-E", "UTF8"],
             capture_output=True, text=True, timeout=20,
         )
@@ -49,7 +49,7 @@ def membership_pg():
         )
         assert started.returncode == 0, started.stderr
 
-        def run(statement=None, *, user="ubuntu", database="crm_membership_fixture",
+        def run(statement=None, *, user="empire_test_superuser", database="crm_membership_fixture",
                 check=True, file=None):
             args = [str(BIN / "psql"), "-X", "-At",
                     "-v", "ON_ERROR_STOP=1", "-h", str(sock),
@@ -73,7 +73,7 @@ def membership_pg():
                 CREATE ROLE empire_crm_membership_login LOGIN NOINHERIT;
                 CREATE ROLE crm_unbound_fixture LOGIN NOINHERIT;
                 GRANT USAGE,CREATE ON SCHEMA public TO empiredb_migrator;
-                GRANT empiredb_migrator TO ubuntu;
+                GRANT empiredb_migrator TO empire_test_superuser;
             """)
             run(file=MIGRATION)
             yield run, str(sock), port
