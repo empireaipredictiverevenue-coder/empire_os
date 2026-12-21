@@ -38,7 +38,7 @@ No US or other jurisdiction-specific exact registry adapter has been established
 
 ### Independent reviewer attestation
 
-`SignedBuyerEntityReviewerVerifier` reuses the existing EmpireOS Ed25519 approach: pinned public keys, a pinned key-ID-to-reviewer identity map, strict compact signed-token parsing, exact audience/scope/digest binding, a short token lifetime and a unique attestation ID. `admit_buyer_entity_evidence_packet()` recomputes the packet digest and requires this verifier to validate an attestation over that exact digest. The verifier also rejects a reviewer who is the evidence collector. The verified result must establish:
+`SignedBuyerEntityReviewerVerifier` reuses the existing EmpireOS Ed25519 approach: pinned public keys, a pinned key-ID-to-reviewer identity map, strict compact signed-token parsing, exact audience/scope/digest binding, a short token lifetime and a unique attestation ID. `admit_buyer_entity_evidence_packet()` recomputes the packet digest and requires this verifier to validate an attestation over that exact digest. The verifier also performs a fresh trusted reviewer-authority lookup on every attestation, requiring the pinned reviewer identity to be active, hold the `legal_identity_reviewer` role and have the exact binding scope. It rejects a reviewer who is the evidence collector. The verified result must establish:
 
 - a valid signature;
 - an `APPROVE` decision for `buyer_entity_contracting_binding`;
@@ -46,7 +46,7 @@ No US or other jurisdiction-specific exact registry adapter has been established
 - an authorised and independent reviewer identity;
 - review timestamp and unique attestation reference.
 
-The Ed25519 verifier implementation exists, but no trusted reviewer public keys, reviewer key lifecycle, reviewer identity provisioning or production verifier instance is configured. The default result is `HOLD_TRUSTED_REVIEWER_NOT_CONFIGURED`. The verifier callback is an internal server-owned trust boundary and must never be supplied by a client or untrusted caller. Unit tests use ephemeral keys to prove signature verification mechanics, not production trust-anchor custody.
+The Ed25519 verifier and live-authority lookup contract exist, but no trusted reviewer public keys, reviewer key lifecycle, reviewer identity provisioning, authoritative reviewer directory or production verifier instance is configured. The default result is `HOLD_TRUSTED_REVIEWER_NOT_CONFIGURED`. The verifier callback is an internal server-owned trust boundary and must never be supplied by a client or untrusted caller. Unit tests use ephemeral keys to prove signature verification mechanics, not production trust-anchor custody.
 
 ## Tenant-safe read boundary
 
