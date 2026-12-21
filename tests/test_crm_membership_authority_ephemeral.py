@@ -1,4 +1,4 @@
-"""Empirically verify prepared CRM membership SQL 041 on disposable PG18.
+"""Empirically verify prepared CRM membership SQL on disposable PostgreSQL.
 
 No production connections, imports of production credentials, role changes,
 HTTP activation, or claims of live customer login.
@@ -14,7 +14,14 @@ import pytest
 
 from empire_os.revenue_crm_signed_auth import EmpireDbCrmMembershipReader
 
-BIN = Path("/usr/lib/postgresql/18/bin")
+POSTGRES_BINARIES = sorted(
+    Path("/usr/lib/postgresql").glob("*/bin"),
+    key=lambda path: tuple(int(part) for part in path.parent.name.split(".")
+                           if part.isdigit()),
+)
+BIN = next((path for path in reversed(POSTGRES_BINARIES)
+            if all((path / name).exists() for name in ("pg_ctl", "initdb", "psql"))),
+           Path("/usr/lib/postgresql/18/bin"))
 MIGRATION = (Path(__file__).resolve().parents[1]
              / "migrations/empiredb/041_crm_membership_authority.sql")
 MIGRATION_078 = (Path(__file__).resolve().parents[1]
@@ -25,8 +32,8 @@ B = "00000000-0000-0000-0000-000000000102"
 
 @pytest.fixture(scope="module")
 def membership_pg():
-    if not (BIN / "pg_ctl").exists():
-        pytest.skip("disposable PostgreSQL 18 not available")
+    if not all((BIN / name).exists() for name in ("pg_ctl", "initdb", "psql")):
+        pytest.skip("disposable PostgreSQL server binaries not available")
     with tempfile.TemporaryDirectory(prefix="empire-membership-041-",
                                      dir="/tmp") as temp:
         root = Path(temp)
@@ -35,7 +42,7 @@ def membership_pg():
         data = root / "db"
         initialized = subprocess.run(
             [str(BIN / "initdb"), "-D", str(data), "-A", "trust",
-             "--no-locale", "-E", "UTF8"],
+             "--no-locale", "-E", "UTF8", "-U", "fixture_admin"],
             capture_output=True, text=True, timeout=20,
         )
         assert initialized.returncode == 0, initialized.stderr
@@ -51,7 +58,7 @@ def membership_pg():
         )
         assert started.returncode == 0, started.stderr
 
-        def run(statement=None, *, user="ubuntu", database="crm_membership_fixture",
+        def run(statement=None, *, user="fixture_admin", database="crm_membership_fixture",
                 check=True, file=None):
             args = [str(BIN / "psql"), "-X", "-At",
                     "-v", "ON_ERROR_STOP=1", "-h", str(sock),
@@ -75,7 +82,7 @@ def membership_pg():
                 CREATE ROLE empire_crm_membership_login LOGIN NOINHERIT;
                 CREATE ROLE crm_unbound_fixture LOGIN NOINHERIT;
                 GRANT USAGE,CREATE ON SCHEMA public TO empiredb_migrator;
-                GRANT empiredb_migrator TO ubuntu;
+                GRANT empiredb_migrator TO fixture_admin;
             """)
             run(file=MIGRATION)
             yield run, str(sock), port
