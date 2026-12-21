@@ -500,7 +500,7 @@ class SignedBuyerEntityReviewerVerifier:
         trusted_public_keys: Mapping[str, bytes | Ed25519PublicKey],
         reviewer_ids: Mapping[str, str],
         load_reviewer_authority: Callable[[str, str], Mapping[str, Any] | None],
-        load_human_principal: Callable[[str, str], Mapping[str, Any] | None],
+        load_human_principal: Callable[[str, str], Mapping[str, Any] | None] | None = None,
         now: Callable[[], int] | None = None,
     ) -> None:
         if not trusted_public_keys or set(trusted_public_keys) != set(reviewer_ids):
