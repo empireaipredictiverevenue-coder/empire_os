@@ -163,3 +163,46 @@ jobs:
             tests/test_search_reports.py \
             tests/test_public_intent_serp_evidence_bridge_20261025.py \
             tests/test_public_intent_offer_method_bridge_20261025.py
+
+  crm-postgres18-probe-regression:
+    name: CRM PostgreSQL 18 Probe Regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout tested revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Install PostgreSQL 18
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl gnupg
+          sudo install -d /usr/share/keyrings
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc |
+            sudo gpg --dearmor --yes -o /usr/share/keyrings/postgresql.gpg
+          echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" |
+            sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-18
+          test -x /usr/lib/postgresql/18/bin/initdb
+          test -x /usr/lib/postgresql/18/bin/pg_ctl
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,ops-mcp,outbound-email]"
+          python -m pip check
+
+      - name: Run isolated CRM probe regression
+        run: |
+          python -m pytest -q tests/test_probe_crm_founder_tenant_candidates.py
