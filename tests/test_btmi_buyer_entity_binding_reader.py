@@ -177,4 +177,4 @@ def test_held_migration_is_narrow_and_has_no_writer_or_raw_reader_grants():
     assert "UPDATE public.buyer_entity_identity_bindings" not in migration
     assert "GRANT SELECT ON public.buyer_entity_identity_bindings" not in migration
     assert "GRANT INSERT" not in migration.upper()
-    assert "customer mandate" in migration
+    assert "customer mandate" in migration.lower()
