@@ -50,10 +50,13 @@ def assess_btmi_business_diagnostic(
     refs = raw.get("evidence_refs")
     if not isinstance(refs, (list, tuple)):
         raise ValueError("btmi_diagnostic_evidence_refs_required")
-    candidate_data = dict(raw)
-    candidate_data["evidence_refs"] = tuple(
+    evidence_refs = tuple(
         str(ref).strip() for ref in refs if str(ref).strip()
     )
+    if len(set(evidence_refs)) < 2:
+        raise ValueError("btmi_diagnostic_requires_two_independent_evidence_refs")
+    candidate_data = dict(raw)
+    candidate_data["evidence_refs"] = evidence_refs
     candidate = OpportunityCandidate(**candidate_data)
     assessment = assess_opportunity(candidate)
 
