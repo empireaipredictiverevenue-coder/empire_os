@@ -1,0 +1,179 @@
+"""BTMI customer evidence preview: tenant-authenticated, read-only and fail-closed."""
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+import pytest
+
+from empire_os.revenue_crm_api import (
+    AuthenticatedRevenueCrmRead,
+    create_revenue_crm_router,
+)
+from empire_os.revenue_crm_transport import (
+    PostgresRevenueCrmRepository,
+    RevenueCrmTransportError,
+)
+from empire_os.btmi_business_diagnostics import (
+    build_btmi_customer_diagnostic_preview,
+)
+
+TENANT_A = "00000000-0000-0000-0000-000000000101"
+TENANT_B = "00000000-0000-0000-0000-000000000102"
+PROSPECT = "00000000-0000-0000-0000-000000000003"
+
+
+def row(*, tenant=TENANT_A, prospect=PROSPECT):
+    return {
+        "tenant_id": tenant,
+        "prospect_id": prospect,
+        "business_name": "Example Roofing Ltd",
+        "niche": "roofing",
+        "metro": "Manchester",
+        "prospect_status": "qualified",
+    }
+
+
+class TenantRepository(PostgresRevenueCrmRepository):
+    def __init__(self, tenant_id, result):
+        self.tenant_id = tenant_id
+        self.result = result
+        self.calls = []
+
+    def prospect(self, prospect_id):
+        self.calls.append(prospect_id)
+        return self.result
+
+
+def client_for(repository, *, trusted_tenant):
+    app = FastAPI()
+    app.state.trusted_tenant = trusted_tenant
+
+    def resolve(request):
+        tenant = request.app.state.trusted_tenant
+        if tenant is None:
+            return None
+        return AuthenticatedRevenueCrmRead(
+            tenant_id=tenant,
+            repository=repository,
+        )
+
+    app.include_router(create_revenue_crm_router(
+        resolve_authenticated_read=resolve,
+    ))
+    return TestClient(app)
+
+
+def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
+    repository = TenantRepository(TENANT_A, row())
+    result = build_btmi_customer_diagnostic_preview(
+        repository,
+        authenticated_tenant_id=TENANT_A,
+        prospect_id=PROSPECT,
+    )
+
+    assert repository.calls == [PROSPECT]
+    assert result["status"] == "HOLD_CUSTOMER_RELATIONSHIP_AND_DIAGNOSTIC_EVIDENCE"
+    assert result["diagnostic_available"] is False
+    assert result["assessment"] is None
+    assert result["customer_record"]["business_name"] == "Example Roofing Ltd"
+    assert result["source_record"]["tenant_relationship"] == (
+        "authorised_by_existing_tenant_scoped_crm_view"
+    )
+    assert result["source_record"]["binding_kind"] == (
+        "not_exposed_by_existing_crm_projection"
+    )
+    assert result["source_record"]["binding_evidence_ref"] is None
+    assert result["evidence_assessment"]["source_record_count"] == 1
+    assert result["evidence_assessment"]["independent_sources_verified"] is False
+    assert result["evidence_assessment"]["customer_relationship_verified"] is False
+    assert result["evidence_assessment"]["financial_performance_verified"] is False
+    assert result["tenant_data_accessed"] is True
+    assert result["customer_data_mutated"] is False
+    assert result["external_execution_performed"] is False
+    assert result["model_invoked"] is False
+    assert result["execution_authority"] == "none"
+
+
+def test_customer_preview_rejects_cross_tenant_row():
+    repository = TenantRepository(TENANT_A, row(tenant=TENANT_B))
+    with pytest.raises(RevenueCrmTransportError):
+        build_btmi_customer_diagnostic_preview(
+            repository,
+            authenticated_tenant_id=TENANT_A,
+            prospect_id=PROSPECT,
+        )
+
+
+def test_customer_preview_rejects_repository_for_another_tenant():
+    repository = TenantRepository(TENANT_B, row(tenant=TENANT_B))
+    with pytest.raises(RevenueCrmTransportError):
+        build_btmi_customer_diagnostic_preview(
+            repository,
+            authenticated_tenant_id=TENANT_A,
+            prospect_id=PROSPECT,
+        )
+    assert repository.calls == []
+
+
+def test_customer_preview_rejects_incomplete_business_identity():
+    incomplete = row()
+    incomplete["business_name"] = ""
+    repository = TenantRepository(TENANT_A, incomplete)
+    with pytest.raises(RevenueCrmTransportError):
+        build_btmi_customer_diagnostic_preview(
+            repository,
+            authenticated_tenant_id=TENANT_A,
+            prospect_id=PROSPECT,
+        )
+
+
+def test_api_requires_server_authenticated_tenant_and_ignores_header_spoof():
+    repository = TenantRepository(TENANT_A, row())
+    client = client_for(repository, trusted_tenant=TENANT_A)
+    response = client.get(
+        f"/v1/revenue-crm/prospects/{PROSPECT}/business-diagnostic-preview",
+        headers={"X-Tenant-ID": TENANT_B},
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == (
+        "HOLD_CUSTOMER_RELATIONSHIP_AND_DIAGNOSTIC_EVIDENCE"
+    )
+    assert response.json()["source_record"]["record_ref"].startswith(
+        f"empiredb:revenue_crm_prospects:{TENANT_A}:"
+    )
+    assert repository.calls == [PROSPECT]
+
+
+def test_api_rejects_unauthenticated_request_before_customer_read():
+    repository = TenantRepository(TENANT_A, row())
+    response = client_for(repository, trusted_tenant=None).get(
+        f"/v1/revenue-crm/prospects/{PROSPECT}/business-diagnostic-preview",
+        headers={"X-Tenant-ID": TENANT_A},
+    )
+    assert response.status_code == 401
+    assert repository.calls == []
+
+
+def test_api_rejects_mismatched_server_principal_before_customer_read():
+    repository = TenantRepository(TENANT_A, row())
+    response = client_for(repository, trusted_tenant=TENANT_B).get(
+        f"/v1/revenue-crm/prospects/{PROSPECT}/business-diagnostic-preview"
+    )
+    assert response.status_code == 503
+    assert repository.calls == []
+
+
+def test_api_does_not_disclose_out_of_tenant_or_missing_records():
+    repository = TenantRepository(TENANT_A, None)
+    response = client_for(repository, trusted_tenant=TENANT_A).get(
+        f"/v1/revenue-crm/prospects/{PROSPECT}/business-diagnostic-preview"
+    )
+    assert response.status_code == 404
+    assert response.json()["detail"] == "customer_record_not_found_or_out_of_scope"
+
+
+def test_api_rejects_non_uuid_record_identifier():
+    repository = TenantRepository(TENANT_A, row())
+    response = client_for(repository, trusted_tenant=TENANT_A).get(
+        "/v1/revenue-crm/prospects/not-a-uuid/business-diagnostic-preview"
+    )
+    assert response.status_code == 422
+    assert repository.calls == []
