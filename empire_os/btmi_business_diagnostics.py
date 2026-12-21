@@ -1,8 +1,10 @@
-"""Read-only BTMI business-diagnostics adapter over the existing Opportunity Factory.
+"""Read-only BTMI diagnostics using existing EmpireOS components.
 
-This first adapter evaluates a supplied, evidence-referenced opportunity packet.
-It does not fetch tenant data, contact buyers, mutate commercial records, invoke
-models, recognise revenue, or authorise implementation.
+The role worker screens caller-supplied opportunity packets through Opportunity
+Factory and does not fetch tenant data. A separate authenticated CRM preview
+reads one tenant-scoped prospect projection, then holds because customer-binding
+provenance and independent diagnostic evidence are not exposed. Neither path
+contacts buyers, mutates commercial records, invokes models or authorises work.
 """
 from __future__ import annotations
 
