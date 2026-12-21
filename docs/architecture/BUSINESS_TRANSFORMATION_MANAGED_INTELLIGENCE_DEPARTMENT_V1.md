@@ -188,7 +188,10 @@ No vanity metric (agent count, task count, generated content volume or forecast 
 - Control Fabric component registration and shared-component department routing are covered by tests.
 - Registry, routing and count tests are included in the existing CI gate.
 - One `business_diagnostics` adapter reuses the existing Opportunity Factory to score a strict, caller-supplied opportunity packet; it requires two distinct caller-supplied evidence references and is restricted to `OBSERVE`.
-- The adapter does not read tenant records, invoke a model, mutate customer/commercial data, contact buyers, recognise revenue or authorise implementation. It is an opportunity-viability assessment, not a complete customer business diagnosis.
+- The worker adapter does not read tenant records, invoke a model, mutate customer/commercial data, contact buyers, recognise revenue or authorise implementation. It is an opportunity-viability assessment using caller-supplied, independently unverified inputs.
+- Added a read-only customer-record preview to the existing Revenue CRM router: `GET /v1/revenue-crm/prospects/{prospect_id}/business-diagnostic-preview`. It requires the existing authenticated request-scoped CRM resolver and dedicated tenant-bound repository, reads one existing tenant-scoped prospect projection and returns an explicit evidence hold rather than a diagnosis.
+- The existing projection does not expose whether the tenant relationship is specifically `customer` or the underlying binding evidence reference; it also lacks financial performance, operational KPIs, customer objectives and lawful-processing evidence. The preview therefore reports `HOLD_CUSTOMER_RELATIONSHIP_AND_DIAGNOSTIC_EVIDENCE`, with no score or recommendation.
+- The CRM tenant-reader migration remains marked prepared-only in source; no production migration, credential, resolver activation or live customer read is claimed. No database migration is added to this PR.
 - Generic workers cannot claim BTMI work; an explicit role-scoped entry point is required. No worker identity, credentials, message delivery, service unit or process has been provisioned or activated.
 
 ### Phase 2 — Commercial operating surface
