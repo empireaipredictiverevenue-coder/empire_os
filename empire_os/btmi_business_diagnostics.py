@@ -448,6 +448,120 @@ def build_btmi_customer_diagnostic_preview(
                 "the inspected canonical buyers table does not define a legal entity identifier, company registration number, verified company domain, or entity_id",
                 "org_id is tenant scope and must not be interpreted as the buyer's legal business entity",
             ],
+            "buyer_identity_reconciliation": {
+                "status": "EMAIL_DOMAIN_HEURISTIC_NOT_LEGAL_IDENTITY",
+                "source": "empire_os/buyer_scout_reconciliation.py",
+                "matching_rule": (
+                    "candidate website host equals a non-free email domain "
+                    "from buyers.email"
+                ),
+                "result_label": "EXISTING_CANONICAL_BUYER",
+                "admissible_as_legal_entity_binding": False,
+                "limitations": [
+                    "the match does not inspect company registration, legal name, contract counterparty, signatory authority, or buyer ownership",
+                    "a corporate email domain is not proof that the sender represents the legal entity",
+                ],
+            },
+            "buyer_review_readiness": {
+                "source": "empire_os/buyer_scout_review_readiness.py",
+                "status": "EXTERNAL_CANDIDATE_REVIEW_GATE_NOT_BUYER_ENTITY_BINDING",
+                "rules": [
+                    "new external candidate review requires canonical_buyer_id to be null",
+                    "official registry name must corroborate first-party site business name",
+                    "review readiness is a research holding gate, not buyer legal identity verification",
+                ],
+            },
+            "official_registry_identity": {
+                "source": "empire_os/companies_house_identity.py",
+                "status": "OFFICER_RESEARCH_SEED_NOT_BUYER_AUTHORITY",
+                "capabilities": [
+                    "company-name search with conservative fuzzy match threshold",
+                    "active company number and status returned with current officer records",
+                ],
+                "limitations": [
+                    "the current helper searches by company name rather than accepting an exact supplied registration number",
+                    "it returns officer search seeds and explicitly leaves buyer_authority_proven false",
+                    "officer association alone does not prove the buyer record is that legal counterparty or that a person may bind it to an Empire contract",
+                ],
+            },
+            "first_party_identity_bridge": {
+                "source": "empire_os/buyer_scout_canonical_person_bridge.py",
+                "status": "PROSPECT_TO_ENTITY_AND_PERSON_BRIDGE_NOT_BUYER_LINK",
+                "capabilities": [
+                    "reuses canonical prospect and prospect_entity_links",
+                    "corroborates first-party website and person-bound contact evidence",
+                ],
+                "limitations": [
+                    "the bridge resolves a prospect entity and person; it does not create or verify a buyer_id-to-entity_id relationship",
+                ],
+            },
+            "tenant_entity_binding": {
+                "source": "migrations/empiredb/037_tenant_business_entity_bindings.sql",
+                "status": "TENANT_TO_ENTITY_SCOPE_ONLY",
+                "fields": [
+                    "tenant_id",
+                    "entity_id",
+                    "binding_kind",
+                    "evidence_ref",
+                    "active",
+                    "valid_from",
+                    "valid_until",
+                ],
+                "binding_kinds": [
+                    "owned",
+                    "managed",
+                    "customer",
+                    "prospect",
+                    "observed",
+                ],
+                "limitations": [
+                    "the binding has no buyer_id and cannot identify which buyer record is related to an entity",
+                    "a tenant/entity scope binding does not by itself prove a BTMI customer mandate or permission to process customer data",
+                ],
+            },
+            "revenue_crm_buyer_projection": {
+                "source": "migrations/empiredb/040_revenue_crm_tenant_reader_views.sql",
+                "status": "TENANT_SCOPED_BUYER_VIEW_WITHOUT_ENTITY_LINK",
+                "fields": [
+                    "tenant_id",
+                    "buyer_id",
+                    "buyer_name",
+                    "niche",
+                    "metro",
+                    "buyer_status",
+                ],
+                "limitations": [
+                    "the view scopes buyers through org_id and empire_current_tenant_id()",
+                    "the buyer projection has no entity_id and remains separate from the prospect/entity projection",
+                ],
+            },
+            "minimum_safe_extension": {
+                "status": "CONTRACT_DEFINED_SCHEMA_NOT_IMPLEMENTED",
+                "canonical_entity_owner": "existing business_entities",
+                "missing_relationship": "tenant_id + buyer_id + entity_id + relationship_kind + verified evidence provenance + effective validity",
+                "relationship_kind_initial_scope": "contracting_entity",
+                "evidence_requirements": [
+                    "exact legal registration identifier and jurisdiction from an authoritative registry",
+                    "exact registered legal name and current registry status",
+                    "buyer-specific executed agreement or equivalent authoritative counterparty record naming the same legal entity",
+                    "independently verified authority of the signatory or authorised representative",
+                    "first-party domain and existing canonical entity identity corroboration",
+                    "immutable evidence reference, verifier identity, verification time, and effective validity",
+                ],
+                "read_boundary": [
+                    "derive tenant from the authenticated database session, never a client-supplied tenant ID",
+                    "require buyers.org_id to equal that authenticated tenant",
+                    "require the entity to have a current tenant_business_entity_bindings scope record",
+                    "expose only a narrow tenant-scoped reader; no raw cross-tenant binding grants",
+                    "reject missing, stale, conflicting, or multiple active contracting-entity bindings",
+                ],
+                "diagnostic_boundary": [
+                    "a buyer legal-entity link is not proof that the entity is a BTMI customer",
+                    "require a separate verified customer mandate and lawful data-processing scope before customer diagnostics",
+                    "never join lead recipient or intermediary records to downstream customer entities",
+                ],
+                "implementation_authority": "source_contract_only_no_migration_or_database_write",
+            },
             "canonical_buyer_entity_link_found": False,
             "tenant_entity_binding_to_buyer_link_found": False,
             "lead_allocation_is_customer_identity_evidence": False,
@@ -456,6 +570,8 @@ def build_btmi_customer_diagnostic_preview(
                 "no buyer.entity_id or canonical buyer-to-entity mapping was found in inspected EmpireDB migrations",
                 "prospect_entity_links identifies a source prospect, not the buyer organisation",
                 "buyers.org_id proves tenant scope, not canonical business entity identity",
+                "Buyer Scout canonical-buyer reconciliation currently matches a candidate website domain to a non-free buyers.email domain; this is a reconciliation hint, not legal identity evidence",
+                "Companies House integration supplies officer research seeds but does not currently establish the buyer record's contracting legal entity or signatory authority",
                 "joining a buyer to a prospect through a fulfilment order would confuse lead recipient with the lead business",
                 "no live database was inspected and no runtime mapping absence is asserted",
             ],
