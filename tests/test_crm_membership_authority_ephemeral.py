@@ -159,7 +159,7 @@ def test_fixture_operator_grants_bounded_membership_then_revokes(membership_pg):
         assert membership_reader("another:person", A) is None
         # A shared or unbound app LOGIN cannot silently become the verifier.
         unbound_dsn = dsn.replace(
-            "user=empire_crm_membership_login", "user=crm_unbound_fixture"
+            "user=empire_crm_membership_login", "user=crm_human_principal_unbound_079"
         )
         assert EmpireDbCrmMembershipReader(unbound_dsn)("founder:verified", A) is None
         # Validity and evidence changes are checked on each new DB session.
@@ -560,14 +560,14 @@ def test_079_adds_read_only_human_principal_reader_on_existing_membership_login(
     assert reviewer["active"] is True
     assert reader("reviewer:legal-ops-1", B) is None
     assert reader("unknown:subject", A) is None
-    run("CREATE ROLE crm_unbound_fixture LOGIN NOINHERIT;")
+    run("DROP ROLE IF EXISTS crm_human_principal_unbound_079; CREATE ROLE crm_human_principal_unbound_079 LOGIN NOINHERIT;")
     unbound_dsn = dsn.replace(
         "user=empire_crm_membership_login", "user=crm_unbound_fixture"
     )
     assert EmpireDbHumanPrincipalReader(
         unbound_dsn, expected_tenant=A,
     )("reviewer:legal-ops-1", A) is None
-    run("DROP ROLE crm_unbound_fixture;")
+    run("DROP ROLE crm_human_principal_unbound_079;")
     # A membership with no verified principal is not returned.
     run("""
         INSERT INTO public.empire_crm_tenant_memberships
