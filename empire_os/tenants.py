@@ -244,6 +244,9 @@ class TenantStore:
         self._conn.executescript(SCHEMA_SQL)
         self._conn.commit()
 
+    def close(self):
+        self._conn.close()
+
     def _now(self) -> str:
         return datetime.now(timezone.utc).isoformat()
 
