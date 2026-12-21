@@ -413,6 +413,8 @@ def admit_buyer_entity_evidence_packet(
         "verified_by": str(decision["reviewer_id"]).strip(),
         "verified_at": reviewed_at,
         "attestation_id": str(decision["attestation_id"]).strip(),
+        "reviewer_human_independence_verified": True,
+        "reviewer_independence_evidence_ref": dict(decision["reviewer_independence_evidence_ref"]),
         "database_write_performed": False,
         "customer_mandate_proven": False,
         "execution_authority": "none",
