@@ -218,8 +218,6 @@ class TestCryptoConfig:
 
 class TestCryptoPaymentRequest:
     def test_verifies_finalized_sender_debit_vault_credit_and_memo(self, monkeypatch):
-        import io
-
         memo = "empire-os:tenant1:starter:request1"
         rpc_result = {
             "result": {
