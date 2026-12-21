@@ -336,6 +336,7 @@ class DepartmentCollaboration:
             department_key=profile.department,
             allowed_components=profile.allowed_components,
             tenant_scope=profile.tenant_id,
+            role_scope=(profile.role if profile.department == "business_transformation_managed_intelligence" else None),
         )
         if item is None:
             return {"state": "NO_ELIGIBLE_WORK", "execution_authority": "none"}
