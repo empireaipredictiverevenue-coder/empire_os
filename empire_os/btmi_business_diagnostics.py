@@ -155,11 +155,28 @@ def build_btmi_customer_diagnostic_preview(
         if not isinstance(value, str) or not value.strip():
             raise RevenueCrmTransportError("canonical CRM business identity incomplete")
 
+    binding = repository.prospect_binding_evidence(prospect)
+    if binding is not None and (
+        not isinstance(binding, Mapping)
+        or str(binding.get("tenant_id") or "") != tenant
+        or str(binding.get("prospect_id") or "") != prospect
+    ):
+        raise RevenueCrmTransportError("canonical CRM binding evidence scope mismatch")
+    binding_kind = binding.get("binding_kind") if binding else None
+    binding_evidence_ref = binding.get("binding_evidence_ref") if binding else None
+    binding_entity_id = binding.get("entity_id") if binding else None
+    if binding is not None and (
+        binding_kind not in {"owned", "managed", "customer", "prospect"}
+        or not isinstance(binding_evidence_ref, str)
+        or not binding_evidence_ref.strip()
+    ):
+        raise RevenueCrmTransportError("canonical CRM binding evidence incomplete")
+
     record_ref = (
         f"empiredb:revenue_crm_prospects:{tenant}:{prospect}"
     )
     return {
-        "schema_version": "empire.btmi.customer-diagnostic-preview.v1",
+        "schema_version": "empire.btmi.customer-diagnostic-preview.v2",
         "adapter": "btmi_customer_diagnostic_crm_evidence_preview",
         "role": "business_diagnostics",
         "mode": "OBSERVE",
@@ -177,12 +194,17 @@ def build_btmi_customer_diagnostic_preview(
             "record_ref": record_ref,
             "tenant_scope": "authenticated_crm_principal_and_database_session",
             "tenant_relationship": "authorised_by_existing_tenant_scoped_crm_view",
-            "binding_kind": "not_exposed_by_existing_crm_projection",
+            "binding_kind": binding_kind,
+            "binding_entity_id": binding_entity_id,
+            "binding_evidence_ref": binding_evidence_ref,
+            "binding_lookup": "unique_active_tenant_scoped_binding" if binding is not None else "not_found_or_ambiguous",
+            "binding_evidence_independently_verified": False,
             "binding_evidence_ref": None,
         },
         "evidence_assessment": {
             "source_record_count": 1,
             "independent_sources_verified": False,
+            "canonical_customer_binding_present": binding_kind == "customer",
             "customer_relationship_verified": False,
             "financial_performance_verified": False,
             "operational_performance_verified": False,
@@ -191,7 +213,7 @@ def build_btmi_customer_diagnostic_preview(
             "revenue_verified": False,
         },
         "required_before_diagnosis": [
-            "canonical_binding_kind_customer_and_binding_evidence_ref",
+            "independent_review_of_canonical_customer_binding_and_provenance",
             "independent_business_identity_and_source_provenance",
             "current_financial_performance_evidence",
             "current_operational_performance_evidence",
