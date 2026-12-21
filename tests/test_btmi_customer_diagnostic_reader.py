@@ -242,6 +242,10 @@ def test_held_migration_exposes_only_minimal_binding_function():
     assert "public.empire_crm_prospect_authorized(p_prospect_id) is true" in sql
     assert "crm076_trusted_prospect_authorizer_required" in sql
     assert "p.prosecdef is true" in sql
+    assert "not rolcreatedb and not rolcreaterole" in sql
+    assert "not rolinherit and not rolreplication" in sql
+    assert "crm076_migrator_privileged_role_membership" in sql
+    assert "pg_catalog.pg_has_role(" in sql
     assert "owner.rolname='empiredb_migrator'" in sql
     assert "binding.binding_kind" in sql
     assert "binding.evidence_ref" in sql
