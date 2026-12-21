@@ -257,3 +257,30 @@ def test_ambiguous_btmi_role_binding_cannot_be_claimed_by_any_role(tmp_path):
         role_scope="managed_services",
     ) is None
     assert queue.counts()["ready"] == 1
+
+
+def test_btmi_queue_rejects_forged_role_component_allowlist(tmp_path):
+    from empire_os.department_work_queue import DepartmentWorkQueueError
+    queue = DepartmentWorkQueue(tmp_path)
+    with pytest.raises(DepartmentWorkQueueError, match="btmi_role_binding_not_canonical"):
+        queue.enqueue_step(
+            plan_id="astra_btmi_forged_plan",
+            step={
+                "step_id": "exec_step_btmi_forged",
+                "goal_key": "diagnose_customer",
+                "department_keys": ["business_transformation_managed_intelligence"],
+                "target_component": "identity_enrichment",
+                "action": "review_identity_evidence",
+                "authority": "observe",
+                "btmi_role_binding": {
+                    "status": "UNIQUE_DECLARED_SCOPE_MATCH",
+                    "department_key": "business_transformation_managed_intelligence",
+                    "role": "business_diagnostics",
+                    "allowed_components": ["identity_enrichment", "payment_writer"],
+                    "operating_mode": "OBSERVE",
+                    "execution_authority": "none",
+                    "worker_instance_proven": False,
+                    "credentials_proven": False,
+                },
+            },
+        )
