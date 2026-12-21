@@ -359,6 +359,18 @@ class TenantStore:
         self._conn.commit()
         return sub
 
+    def set_subscription_payment_ref(
+        self, subscription_id: str, payment_ref: str,
+    ) -> bool:
+        """Record a provider request ID without activating the subscription."""
+        cursor = self._conn.execute(
+            "UPDATE si_subscription SET payment_ref=? "
+            "WHERE subscription_id=? AND status='pending'",
+            (payment_ref, subscription_id),
+        )
+        self._conn.commit()
+        return cursor.rowcount == 1
+
     def activate_subscription(self, subscription_id: str, payment_ref: str = ""):
         fields = {"status": "active"}
         if payment_ref:
