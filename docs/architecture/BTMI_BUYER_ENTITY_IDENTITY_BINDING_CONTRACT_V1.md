@@ -1,6 +1,6 @@
 # BTMI Buyer-to-Entity Identity Binding Contract V1
 
-**Status:** source contract defined; schema and runtime implementation not authorised or deployed.
+**Status:** source contract, held schema migration 077 and read-only repository method prepared in PR #186; migration unapplied, no evidence writer, no runtime activation or customer diagnostic authority.
 
 ## Purpose
 
@@ -57,10 +57,10 @@ A lead buyer, broker or intermediary must not be linked to a downstream prospect
 ## Implementation sequence
 
 1. Preserve the existing `business_entities` and `tenant_business_entity_bindings` owners.
-2. Prepare a held schema/read contract for the single missing buyer-to-entity edge.
+2. Prepare held migration 077 and a narrow read-only tenant-scoped reader for the single missing buyer-to-entity edge. Migration 077 requires the existing 040/076 tenant and CRM boundaries and grants the CRM reader execute access only to its SECURITY DEFINER projection; it grants no raw table access and creates no writer.
 3. Add a source-owned verifier for exact registry and executed-counterparty evidence.
-4. Add a narrow read-only tenant-scoped repository method and fail-closed API projection.
+4. Add a narrow read-only tenant-scoped repository method; a customer-facing API projection remains held until an independently controlled evidence verifier and customer-mandate gate exist.
 5. Test wrong tenant, mismatched buyer org, wrong entity, missing/expired evidence, conflicting links, multiple active links and intermediary relationships.
 6. Keep migration application, data backfill, verifier identity provisioning, router activation and customer-record access behind their existing approval gates.
 
-No schema, migration, customer data or runtime changes are made by this contract document.
+## Prepared source implementation (21 December 2026)\n\n- `migrations/empiredb/077_buyer_entity_identity_binding_reader_held.sql` defines `buyer_entity_identity_bindings` and the narrow `empire_crm_buyer_entity_identity_binding(uuid)` projection. It is explicitly prepared-only and depends on the existing trusted tenant resolver and migration 076 boundary.\n- The table permits only the `contracting_entity` relationship. A partial unique index limits each tenant/buyer to one active verified contracting-entity row. The reader additionally requires the buyer's `org_id` to equal the authenticated tenant and exactly one current, evidenced tenant/entity scope binding. Missing, stale, ambiguous or cross-tenant rows return no projection.\n- The table is not granted to application or CRM reader roles. Only function execution is granted to `empire_revenue_crm_reader`; no insert/update/delete writer or verifier is included.\n- `PostgresRevenueCrmRepository.buyer_entity_identity_binding()` uses the existing read-only transaction, dedicated CRM login checks and authenticated `session_user` tenant resolution. It accepts only a buyer UUID, never a tenant argument.\n- Tests cover tenant mismatch before query, buyer/entity UUID validation, incomplete/incorrect projections, ambiguity, missing rows and migration privilege boundaries.\n- A `verified` database state is only a schema admission state; the trusted evidence verifier and evidence packet are not implemented. Do not insert or mark any row verified until that separate verifier is designed and authorised. The binding does not establish a BTMI customer mandate or authorise diagnostics.\n\nMigration 077 has not been applied. No database, customer data, identity credentials, runtime or external workflow has been changed.
