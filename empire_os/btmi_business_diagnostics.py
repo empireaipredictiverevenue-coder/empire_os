@@ -495,7 +495,7 @@ def build_btmi_customer_diagnostic_preview(
                     "reviewer must be independently authorised; default path remains held",
                 ],
                 "limitations": [
-                    "Ed25519 verifier code exists, but no trusted reviewer public keys, key lifecycle, reviewer credentials or evidence writer are configured",
+                    "Ed25519 verifier and live-authority lookup contract exist, but no trusted reviewer public keys, key lifecycle, authoritative reviewer directory, reviewer credentials or evidence writer are configured",
                     "unit tests prove Ed25519 signature validation with ephemeral keys; they do not establish production trust anchors or key custody",
                     "packet evidence and source assertions require independent review; no caller-supplied verified flag is trusted",
                     "legal buyer identity does not establish a BTMI customer mandate or lawful data-processing scope",
