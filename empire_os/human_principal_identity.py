@@ -136,7 +136,14 @@ def load_human_principal_hmac_key(
     directory_mode = directory.stat().st_mode & 0o777
     file_mode = stat.st_mode & 0o777
     if delivered_by_systemd:
-        unsafe = bool(file_mode & 0o222) or bool(directory_mode & 0o007)
+        # systemd-delivered key material must not be readable or writable by
+        # group/other principals, and the credential directory must not be
+        # traversable or listable by them.
+        unsafe = (
+            bool(file_mode & 0o077)
+            or bool(file_mode & 0o222)
+            or bool(directory_mode & 0o077)
+        )
     else:
         unsafe = bool(file_mode & 0o077) or bool(file_mode & 0o222) or bool(directory_mode & 0o077)
     if unsafe or not 32 <= stat.st_size <= 128:
@@ -303,7 +310,6 @@ class EmpireDbHumanPrincipalWriter:
         dsn: str,
         expected_tenant: str,
         verifier: SignedHumanPrincipalEvidenceVerifier,
-        hmac_key_loader: Callable[[], bytes] = load_human_principal_hmac_key,
         connect_factory: Callable | None = None,
     ) -> None:
         self._dsn = str(dsn or "").strip()
@@ -314,14 +320,14 @@ class EmpireDbHumanPrincipalWriter:
             raise ValueError("pinned tenant and identity assertion verifier required")
         if verifier._tenant != tenant:
             raise ValueError("writer and identity verifier tenant mismatch")
-        if not callable(hmac_key_loader):
-            raise ValueError("protected HMAC key loader required")
         if connect_factory is None:
             import psycopg
             connect_factory = psycopg.connect
         self._tenant = tenant
         self._verifier = verifier
-        self._load_key = hmac_key_loader
+        # Do not expose key-loader injection through the production constructor.
+        # Tests may patch the module-owned loader at the trusted module boundary.
+        self._load_key = load_human_principal_hmac_key
         self._connect = connect_factory
 
     def write(self, token: str) -> dict[str, Any]:
