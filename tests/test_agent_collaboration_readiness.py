@@ -67,12 +67,17 @@ def test_btmi_runtime_gaps_are_reported_without_runtime_activation(tmp_path):
     assert len(gaps) == 7
     assert all(row["status"] == "DECLARED_RUNTIME_NOT_BOUND" for row in gaps.values())
     assert all(row["dedicated_managed_process_binding"] is False for row in gaps.values())
-    assert all(row["dedicated_role_adapter_registered"] is False for row in gaps.values())
+    assert gaps["business_diagnostics"]["dedicated_role_adapter_registered"] is True
+    assert all(
+        row["dedicated_role_adapter_registered"] is False
+        for role, row in gaps.items() if role != "business_diagnostics"
+    )
+    assert gaps["business_diagnostics"]["status"] == "ADAPTER_REGISTERED_RUNTIME_NOT_BOUND"
     assert all(row["credential_provisioned"] is False for row in gaps.values())
     assert all(row["runtime_process_inspected"] is False for row in gaps.values())
     assert summary["dedicated_role_process_bindings"] == 0
-    assert summary["dedicated_role_adapters"] == 0
-    assert summary["registered_btmi_role_adapter_count"] == 0
+    assert summary["dedicated_role_adapters"] == 1
+    assert summary["registered_btmi_role_adapter_count"] == 1
     assert summary["dedicated_role_credentials"] == 0
     assert summary["generic_safe_command_count"] == 4
     assert summary["generic_safe_commands_are_btmi_role_adapters"] is False
