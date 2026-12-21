@@ -29,6 +29,13 @@ BEGIN
  IF to_regclass('public.prospect_entity_links') IS NULL
     OR to_regclass('public.tenant_business_entity_bindings') IS NULL
  THEN RAISE EXCEPTION 'CRM076_CANONICAL_BINDING_SOURCES_REQUIRED'; END IF;
+ IF NOT EXISTS (
+   SELECT 1 FROM pg_catalog.pg_proc p
+   JOIN pg_catalog.pg_roles owner ON owner.oid=p.proowner
+   WHERE p.oid=to_regprocedure('public.empire_crm_prospect_authorized(uuid)')
+     AND p.prosecdef IS TRUE AND p.provolatile='s'
+     AND owner.rolname='empiredb_migrator'
+ ) THEN RAISE EXCEPTION 'CRM076_TRUSTED_PROSPECT_AUTHORIZER_REQUIRED'; END IF;
  IF NOT has_table_privilege('empiredb_migrator','public.prospect_entity_links','SELECT')
     OR NOT has_table_privilege('empiredb_migrator','public.tenant_business_entity_bindings','SELECT')
  THEN RAISE EXCEPTION 'CRM076_MIGRATOR_SOURCE_READ_PRIVILEGES_REQUIRED'; END IF;
