@@ -137,7 +137,7 @@ def test_identity_assertion_rejects_wrong_tenant_and_untrusted_signer():
 
 @pytest.mark.parametrize("mutation,match", [
     ({"exp": NOW + 1000}, "expired_or_invalid"),
-    ({"verified_at": "2026-12-22T00:00:00+00:00"}, "verified_at_future"),
+    ({"verified_at": "2026-12-24T00:00:00+00:00"}, "verified_at_future"),
     ({"evidence_ref": "bad evidence ref"}, "evidence_ref_invalid"),
     ({"principal_id": "person@example.com"}, "principal_id_must_be_uuid"),
     ({"jti": "short"}, "jti_invalid"),
