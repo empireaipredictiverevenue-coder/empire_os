@@ -8,6 +8,7 @@ authority.
 from __future__ import annotations
 
 import base64
+import hashlib
 from dataclasses import asdict, dataclass
 from difflib import SequenceMatcher
 import json
