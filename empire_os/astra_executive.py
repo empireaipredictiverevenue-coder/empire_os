@@ -26,6 +26,7 @@ from empire_os.astra_validated_workstream_ranking import rank_validated_workstre
 from empire_os.control_fabric import default_registry
 from empire_os.departments import (
     default_departments,
+    department_role_component_contracts,
     departments_for_component,
 )
 
@@ -209,6 +210,7 @@ class ExecutivePlanStep:
     success_condition: str
     rationale: str
     commercial_decision_provenance: Mapping[str, Any] | None = None
+    btmi_role_binding: Mapping[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -633,6 +635,43 @@ def _intelligence_request(
     }
 
 
+def _btmi_role_binding(component: str) -> dict[str, Any] | None:
+    """Attach only an unambiguous declared BTMI role scope to a plan step.
+
+    This is planning metadata, not agent identity, queue dispatch or authority.
+    Shared components with multiple candidate roles remain explicitly ambiguous.
+    """
+    if "business_transformation_managed_intelligence" not in departments_for_component(component):
+        return None
+    contracts = department_role_component_contracts()["contracts"]
+    candidates = sorted(
+        role for role, contract in contracts.items()
+        if component in contract["allowed_components"]
+    )
+    if len(candidates) == 1:
+        role = candidates[0]
+        contract = contracts[role]
+        return {
+            "status": "UNIQUE_DECLARED_SCOPE_MATCH",
+            "department_key": contract["department_key"],
+            "role": role,
+            "allowed_components": list(contract["allowed_components"]),
+            "operating_mode": "OBSERVE",
+            "execution_authority": "none",
+            "worker_instance_proven": False,
+            "credentials_proven": False,
+        }
+    return {
+        "status": "AMBIGUOUS_ROLE_SCOPE" if candidates else "NO_ROLE_SCOPE_MATCH",
+        "department_key": "business_transformation_managed_intelligence",
+        "candidate_roles": candidates,
+        "role": None,
+        "execution_authority": "none",
+        "worker_instance_proven": False,
+        "credentials_proven": False,
+    }
+
+
 def _step(
     *,
     goal: ExecutiveGoal,
@@ -686,6 +725,7 @@ def _step(
         success_condition=success_condition,
         rationale=rationale,
         commercial_decision_provenance=commercial_decision_provenance,
+        btmi_role_binding=_btmi_role_binding(component),
     )
 
 
