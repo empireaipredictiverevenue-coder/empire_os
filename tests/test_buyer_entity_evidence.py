@@ -479,7 +479,7 @@ def test_pinned_ed25519_reviewer_verifier_rejects_wrong_key_and_expired_token():
         "evidence_collected_by": "intake-operator:buyer-onboarding",
         "iat": now - 600,
         "nbf": now - 600,
-        "exp": now - 1,
+        "exp": now - 60,
         "jti": "review-attestation-000003",
     }
     result["review_attestation"] = {
