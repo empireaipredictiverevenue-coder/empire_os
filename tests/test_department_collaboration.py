@@ -308,3 +308,27 @@ def test_partial_scope_filters_fail_closed_on_canonical_queue(tmp_path):
     with pytest.raises(DepartmentWorkQueueError, match="scoped_filters_require_department"):
         queue.claim_next(worker_id="unauthorized", tenant_scope="someone_else")
     assert queue.counts()["ready"] == 1
+
+
+
+def test_btmi_role_profile_uses_canonical_component_scope_without_authority():
+    from empire_os.department_collaboration import existing_btmi_role_profile
+
+    profile = existing_btmi_role_profile(
+        agent_id="btmi_diagnostics",
+        role="business_diagnostics",
+    )
+    assert profile.department == "business_transformation_managed_intelligence"
+    assert profile.role == "business_diagnostics"
+    assert profile.allowed_components == (
+        "opportunity_factory", "identity_enrichment", "revenue_pulse",
+    )
+    assert profile.public_card()["execution_authority"] == "none"
+    assert profile.public_card()["profile_is_worker_instance_proof"] is False
+
+
+def test_btmi_profile_factory_rejects_undefined_role_scope():
+    from empire_os.department_collaboration import existing_btmi_role_profile
+
+    with pytest.raises(CollaborationDenied, match="role_component_contract_not_defined"):
+        existing_btmi_role_profile(agent_id="btmi_unknown", role="invented_role")
