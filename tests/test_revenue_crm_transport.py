@@ -2,7 +2,8 @@
 import pytest
 
 from empire_os.revenue_crm_transport import (
-    BUYER_LIST_SQL, PROSPECT_LIST_SQL, PROSPECT_ONE_SQL,\n    PROSPECT_BINDING_EVIDENCE_SQL, ROLE,
+    BUYER_LIST_SQL, PROSPECT_LIST_SQL, PROSPECT_ONE_SQL,
+    PROSPECT_BINDING_EVIDENCE_SQL, ROLE,
     CRM_LOGIN_AUTHORITY_SQL,
     PostgresRevenueCrmRepository, RevenueCrmTransportError,
 )
