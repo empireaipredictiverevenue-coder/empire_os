@@ -4747,7 +4747,15 @@ def billing_subscribe(req: SubscribeRequest):
     if not tenant:
         raise HTTPException(404, "tenant not found")
 
-    # Create the subscription record (pending)
+    if req.plan not in PLANS:
+        raise HTTPException(400, f"unknown plan: {req.plan}")
+    if req.billing_cycle not in ("monthly", "annual"):
+        raise HTTPException(400, "billing_cycle must be monthly or annual")
+    plan_tier = PLANS[req.plan]
+    if req.seats < 1 or (plan_tier.max_seats != -1 and req.seats > plan_tier.max_seats):
+        raise HTTPException(400, "seat count exceeds the selected plan")
+
+    # Create the subscription record in pending state.
     sub = tenant_store.create_subscription(
         tenant_id=req.tenant_id,
         plan=req.plan,
@@ -4755,22 +4763,21 @@ def billing_subscribe(req: SubscribeRequest):
         seats=req.seats,
         payment_method=req.payment_method,
     )
-    # Initiate payment
     result = billing_engine.start_subscription(
         req.tenant_id, req.plan, req.billing_cycle,
         req.seats, req.payment_method,
     )
-    # Record payment_ref on the subscription
-    if "subscription_id" in result:  # PayPal
-        tenant_store.activate_subscription(sub.subscription_id,
-                                          payment_ref=result["subscription_id"])
-    elif "payment_request_id" in result:  # Crypto
-        # Use a compound ref: tenant_id:payment_request_id
-        ref = f"{req.tenant_id}:{result['payment_request_id']}"
-        tenant_store.activate_subscription(sub.subscription_id,
-                                          payment_ref=ref)
+    if "error" in result:
+        raise HTTPException(502, "payment provider could not create a payment request")
 
-    # Create the invoice
+    # Store the provider reference only. Settlement confirmation activates it.
+    payment_ref = result.get("subscription_id") or result.get("payment_request_id")
+    if payment_ref and not tenant_store.set_subscription_payment_ref(
+        sub.subscription_id, payment_ref,
+    ):
+        raise HTTPException(409, "subscription state changed before payment reference was saved")
+
+    # Create the invoice after a provider request has been created.
     inv = tenant_store.create_invoice(
         tenant_id=req.tenant_id,
         amount_cents=result.get("amount_cents", 0),
@@ -4796,8 +4803,14 @@ def crypto_verify(req: CryptoVerifyRequest):
     """Verify a crypto payment on-chain and activate the subscription."""
     if not billing_engine or not tenant_store:
         raise HTTPException(503, "billing not initialized")
+    sub = tenant_store._conn.execute(
+        "SELECT tenant_id FROM si_subscription WHERE subscription_id=?",
+        (req.subscription_id,),
+    ).fetchone()
+    if not sub:
+        raise HTTPException(404, "subscription not found")
     result = billing_engine.verify_crypto_and_activate(
-        tenant_store, req.subscription_id, req.subscription_id,
+        tenant_store, sub["tenant_id"], req.subscription_id,
         req.tx_signature, req.sender_wallet,
     )
     return result
