@@ -32,14 +32,20 @@ def row(*, tenant=TENANT_A, prospect=PROSPECT):
 
 
 class TenantRepository(PostgresRevenueCrmRepository):
-    def __init__(self, tenant_id, result):
+    def __init__(self, tenant_id, result, binding=None):
         self.tenant_id = tenant_id
         self.result = result
+        self.binding = binding
         self.calls = []
+        self.binding_calls = []
 
     def prospect(self, prospect_id):
         self.calls.append(prospect_id)
         return self.result
+
+    def prospect_binding_evidence(self, prospect_id):
+        self.binding_calls.append(prospect_id)
+        return self.binding
 
 
 def client_for(repository, *, trusted_tenant):
@@ -77,10 +83,11 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert result["source_record"]["tenant_relationship"] == (
         "authorised_by_existing_tenant_scoped_crm_view"
     )
-    assert result["source_record"]["binding_kind"] == (
-        "not_exposed_by_existing_crm_projection"
-    )
+    assert result["source_record"]["binding_kind"] is None
     assert result["source_record"]["binding_evidence_ref"] is None
+    assert result["source_record"]["binding_lookup"] == "not_found_or_ambiguous"
+    assert result["evidence_assessment"]["canonical_customer_binding_present"] is False
+    assert repository.binding_calls == [PROSPECT]
     assert result["evidence_assessment"]["source_record_count"] == 1
     assert result["evidence_assessment"]["independent_sources_verified"] is False
     assert result["evidence_assessment"]["customer_relationship_verified"] is False
@@ -124,6 +131,90 @@ def test_customer_preview_rejects_incomplete_business_identity():
             prospect_id=PROSPECT,
         )
 
+
+
+def test_customer_preview_records_unique_customer_binding_without_claiming_independent_verification():
+    binding = {
+        "tenant_id": TENANT_A,
+        "prospect_id": PROSPECT,
+        "entity_id": "00000000-0000-0000-0000-000000000777",
+        "binding_kind": "customer",
+        "binding_evidence_ref": "signed-customer-contract:ref-77",
+    }
+    repository = TenantRepository(TENANT_A, row(), binding=binding)
+    result = build_btmi_customer_diagnostic_preview(
+        repository,
+        authenticated_tenant_id=TENANT_A,
+        prospect_id=PROSPECT,
+    )
+    assert result["source_record"]["binding_kind"] == "customer"
+    assert result["source_record"]["binding_evidence_ref"] == "signed-customer-contract:ref-77"
+    assert result["source_record"]["binding_lookup"] == "unique_active_tenant_scoped_binding"
+    assert result["source_record"]["binding_evidence_independently_verified"] is False
+    assert result["evidence_assessment"]["canonical_customer_binding_present"] is True
+    assert result["evidence_assessment"]["customer_relationship_verified"] is False
+    assert result["diagnostic_available"] is False
+    assert result["execution_authority"] == "none"
+
+
+def test_prospect_binding_does_not_qualify_as_customer_relationship():
+    binding = {
+        "tenant_id": TENANT_A,
+        "prospect_id": PROSPECT,
+        "entity_id": "00000000-0000-0000-0000-000000000777",
+        "binding_kind": "prospect",
+        "binding_evidence_ref": "lead-source:record-77",
+    }
+    repository = TenantRepository(TENANT_A, row(), binding=binding)
+    result = build_btmi_customer_diagnostic_preview(
+        repository,
+        authenticated_tenant_id=TENANT_A,
+        prospect_id=PROSPECT,
+    )
+    assert result["source_record"]["binding_kind"] == "prospect"
+    assert result["evidence_assessment"]["canonical_customer_binding_present"] is False
+    assert result["evidence_assessment"]["customer_relationship_verified"] is False
+    assert result["diagnostic_available"] is False
+
+
+def test_customer_preview_rejects_binding_from_another_tenant_or_prospect():
+    for field, value in [("tenant_id", TENANT_B), ("prospect_id", TENANT_B)]:
+        binding = {
+            "tenant_id": TENANT_A,
+            "prospect_id": PROSPECT,
+            "entity_id": "00000000-0000-0000-0000-000000000777",
+            "binding_kind": "customer",
+            "binding_evidence_ref": "signed-customer-contract:ref-77",
+        }
+        binding[field] = value
+        repository = TenantRepository(TENANT_A, row(), binding=binding)
+        with pytest.raises(RevenueCrmTransportError):
+            build_btmi_customer_diagnostic_preview(
+                repository,
+                authenticated_tenant_id=TENANT_A,
+                prospect_id=PROSPECT,
+            )
+
+
+def test_held_migration_exposes_only_minimal_binding_function():
+    from pathlib import Path
+
+    sql = Path(
+        "migrations/empiredb/076_crm_prospect_binding_evidence_reader_held.sql"
+    ).read_text().lower()
+    assert "prepared only" in sql
+    assert "security definer" in sql
+    assert "set search_path = ''" in sql
+    assert "public.empire_current_tenant_id()" in sql
+    assert "binding.binding_kind" in sql
+    assert "binding.evidence_ref" in sql
+    assert "count(*)" in sql
+    assert "to empire_revenue_crm_reader" in sql
+    assert "from public, empiredb_app" in sql
+    assert "grant select" not in sql
+    assert "insert into public.tenant_business_entity_bindings" not in sql
+    assert "update public.tenant_business_entity_bindings" not in sql
+    assert "delete from public.tenant_business_entity_bindings" not in sql
 
 def test_api_requires_server_authenticated_tenant_and_ignores_header_spoof():
     repository = TenantRepository(TENANT_A, row())
