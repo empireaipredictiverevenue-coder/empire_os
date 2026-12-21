@@ -1,6 +1,6 @@
 # Empire AI — Business Transformation & Managed Intelligence Department V1
 
-**Status:** Founder-approved department; canonical registry integration implemented in draft PR #186; runtime and commercial acceptance remain outstanding.
+**Status:** Founder-approved department; canonical registry integration and the first read-only business-diagnostics adapter are implemented in draft PR #186; runtime and commercial acceptance remain outstanding.
 **Parent:** Empire AI.
 **Canonical engineering home:** `empireaipredictiverevenue-coder/empire_os`.
 **Organisational position:** A permanent department reporting through Astra Executive.
@@ -187,7 +187,9 @@ No vanity metric (agent count, task count, generated content volume or forecast 
 - One canonical DepartmentSpec is added and references only already-registered components.
 - Control Fabric component registration and shared-component department routing are covered by tests.
 - Registry, routing and count tests are included in the existing CI gate.
-- No worker identities, credentials, message delivery, service units or new orchestration have been created.
+- One `business_diagnostics` adapter reuses the existing Opportunity Factory to score a strict, caller-supplied opportunity packet; it requires two independent evidence references and is restricted to `OBSERVE`.
+- The adapter does not read tenant records, invoke a model, mutate customer/commercial data, contact buyers, recognise revenue or authorise implementation. It is an opportunity-viability assessment, not a complete customer business diagnosis.
+- Generic workers cannot claim BTMI work; an explicit role-scoped entry point is required. No worker identity, credentials, message delivery, service unit or process has been provisioned or activated.
 
 ### Phase 2 — Commercial operating surface
 - Reuse Smart CRM, product catalogue, existing pipeline and customer workflows.
