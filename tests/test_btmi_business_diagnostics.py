@@ -52,7 +52,10 @@ def binding():
     }
 
 
-def enqueue_diagnostic(root, *, action="assess_opportunity_viability", authority="observe"):
+def enqueue_diagnostic(
+    root, *, action="assess_opportunity_viability", authority="observe",
+    evidence_refs=("buyer-interview:1", "crm-cohort:2"),
+):
     queue = DepartmentWorkQueue(root)
     queue.enqueue_step(
         plan_id="btmi_business_diagnostics_test",
@@ -65,7 +68,7 @@ def enqueue_diagnostic(root, *, action="assess_opportunity_viability", authority
             "authority": authority,
             "btmi_role_binding": binding(),
             "intelligence_request": packet(),
-            "evidence_refs": ["buyer-interview:1", "crm-cohort:2"],
+            "evidence_refs": list(evidence_refs),
             "success_condition": "evidence-backed opportunity assessment returned",
         },
     )
@@ -161,6 +164,19 @@ def test_btmi_diagnostic_worker_holds_missing_evidence_packet(tmp_path):
             "intelligence_request": invalid,
             "evidence_refs": ["one-source"],
         },
+    )
+    result = worker_module.run_one_btmi_role_work(
+        tmp_path, role="business_diagnostics"
+    )
+    assert result["state"] == "BLOCKED"
+    assert result["blocker"] == "btmi_business_diagnostic_evidence_hold"
+    assert queue.counts()["blocked"] == 1
+
+
+def test_btmi_diagnostic_rejects_evidence_not_bound_to_queue_item(tmp_path):
+    queue = enqueue_diagnostic(
+        tmp_path,
+        evidence_refs=("queue-evidence:one", "queue-evidence:two"),
     )
     result = worker_module.run_one_btmi_role_work(
         tmp_path, role="business_diagnostics"
