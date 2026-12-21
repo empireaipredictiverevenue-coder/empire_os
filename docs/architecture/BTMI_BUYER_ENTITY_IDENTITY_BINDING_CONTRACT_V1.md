@@ -48,6 +48,12 @@ No US or other jurisdiction-specific exact registry adapter has been established
 
 The Ed25519 verifier and live-authority lookup contract exist, but no trusted reviewer public keys, reviewer key lifecycle, reviewer identity provisioning, authoritative reviewer directory or production verifier instance is configured. The default result is `HOLD_TRUSTED_REVIEWER_NOT_CONFIGURED`. The verifier callback is an internal server-owned trust boundary and must never be supplied by a client or untrusted caller. Unit tests use ephemeral keys to prove signature verification mechanics, not production trust-anchor custody.
 
+### Existing reviewer-authority gap
+
+The existing `saas_scale.ROLE_PERMISSIONS` contains `gtm_research_reviewer`, whose only permission is `gtm:independent-research-review`. That permission is not legal counterparty or signatory-authority approval. Existing owner/admin permissions are also not a substitute for a dedicated legal review scope. No `legal_identity_reviewer` role or `buyer_entity_contracting_binding` permission currently exists.
+
+Do not reuse the GTM research role for legal approval or broaden existing tenant roles implicitly. The verifier's live-authority callback is deliberately unconfigured until an authoritative reviewer directory and separately approved least-privilege role/scope exist.
+
 ## Tenant-safe read boundary
 
 - Derive tenant identity from authenticated PostgreSQL `session_user` using the existing tenant resolver. Never accept tenant scope from a request header or payload.
