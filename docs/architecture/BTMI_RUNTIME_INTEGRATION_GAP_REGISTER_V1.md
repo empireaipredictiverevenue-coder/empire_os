@@ -83,3 +83,19 @@ A source-code inventory is now exposed by the BTMI customer preview and covered 
 - CRM prospect journey fields are Empire pipeline projection context, not customer operational performance. The preview does not fetch the underlying conversation, closer or fulfilment records.
 
 The diagnostic source inventory marks both financial and operational customer evidence as inadmissible. It records source-code inspection only, no live database inspection and no additional customer reads. A future source adapter must reuse the existing authenticated tenant/entity binding and dedicated least-privilege reader patterns, and must establish customer identity, source custody, period coverage and provenance before evidence can satisfy a diagnostic gate.
+
+## 7. Existing financial and operational evidence contracts — integration decision
+
+The customer diagnostic source inventory now records the following existing EmpireDB capabilities. They are reusable candidates, but none currently closes the BTMI customer evidence chain:
+
+- **069 tenant order cohort:** prepared-only reader; bounded buyer-owned order counts and present-state order classifications. It does not return a canonical business entity ID or tenant-binding provenance, does not reconstruct historical status at the window end, and explicitly does not verify settled cash or refunds.
+- **067 direct BSC cash candidate:** prepared-only restricted reader for up to eight explicitly selected buyer-owned orders. It can identify a direct transfer candidate from payment-request and on-chain evidence, but explicitly does not verify finance-confirmed collected cash, independent refund finality or a complete refund census.
+- **068 operational reversal signals:** prepared-only per-order delivery outcome counts. A refunded-like delivery outcome is not a monetary refund or chargeback; the reader explicitly does not verify a complete refund census or net cash earned.
+- **051 recognised revenue event reader:** prepared-only single event/order match. It is not a complete period ledger or customer financial statement and does not establish settlement/refund/reversal finality.
+- **039 Economic Signal reader:** derives tenant identity from the authenticated database session and returns observed signal rows with a binding evidence reference, but its API reports binding_kind as unknown. An empty signal result does not prove that no binding exists.
+
+**Join decision: NO CUSTOMER-LEVEL JOIN AUTHORISED OR CURRENTLY PROVEN.** The order/payment/reversal readers establish buyer-organisation scope through the authenticated tenant session and buyers.org_id; they do not expose the canonical tenant_business_entity_bindings entity identity and provenance required to join safely to BTMI's customer prospect/entity projection. The Economic Signal reader has a tenant/entity scope but does not supply a known binding kind and is not a ledger or complete operational record set. Joining on buyer ID, prospect ID, CRM pipeline identifiers, matching names, or caller-supplied evidence references would therefore be an unsupported identity inference.
+
+Do not combine these sources into a customer financial or operational score. A future bounded integration requires a source-owned, authenticated mapping from the canonical customer/entity binding to the buyer identity, followed by period-complete financial evidence (including settlement, refunds and reversals) and customer operational outcome evidence. The mapping must be independently verified under the same tenant boundary; no raw cross-tenant table grants or weaker caller-supplied joins are acceptable.
+
+All three held migrations remain unapplied. This is a source-contract review only; no live database, customer record, login or runtime was accessed.
