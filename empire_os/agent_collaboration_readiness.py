@@ -29,12 +29,19 @@ def review_existing_agent_collaboration(
     from empire_os.department_worker import SAFE_COMMANDS
 
     btmi_role_names = sorted(btmi_contracts["contracts"])
-    managed_worker_ids = {worker.agent_id for worker in MANAGED_WORKERS}
     btmi_runtime_gaps = {
         role: {
             "role_contract_declared": True,
-            "dedicated_managed_process_binding": False,
-            "dedicated_worker_identity_registered": role in managed_worker_ids,
+            "dedicated_managed_process_binding": any(
+                worker.department == "business_transformation_managed_intelligence"
+                and worker.role == role
+                for worker in MANAGED_WORKERS
+            ),
+            "dedicated_worker_identity_registered": any(
+                worker.department == "business_transformation_managed_intelligence"
+                and worker.role == role
+                for worker in MANAGED_WORKERS
+            ),
             "dedicated_role_adapter_registered": False,
             "credential_provisioned": False,
             "runtime_process_inspected": False,
