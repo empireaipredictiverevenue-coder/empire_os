@@ -50,9 +50,11 @@ The Ed25519 verifier and live-authority lookup contract exist, but no trusted re
 
 ### Existing reviewer-authority gap
 
-The existing `saas_scale.ROLE_PERMISSIONS` contains `gtm_research_reviewer`, whose only permission is `gtm:independent-research-review`. That permission is not legal counterparty or signatory-authority approval. Existing owner/admin permissions are also not a substitute for a dedicated legal review scope. No `legal_identity_reviewer` role or `buyer_entity_contracting_binding` permission currently exists.
+The existing `gtm_research_reviewer` role remains restricted to `gtm:independent-research-review`; it is not legal counterparty or signatory-authority approval. A separate `legal_identity_reviewer` role is now declared in `saas_scale.ROLE_PERMISSIONS` with exactly one permission: `buyer_entity_contracting_binding`. It grants no CRM read, admin, member-management or operational access.
 
-Do not reuse the GTM research role for legal approval or broaden existing tenant roles implicitly. The verifier's live-authority callback is deliberately unconfigured until an authoritative reviewer directory and separately approved least-privilege role/scope exist.
+The new `BuyerEntityCanonicalReviewerMembership` adapter reuses the existing dedicated `EmpireDbCrmMembershipReader`, binds lookup to the expected tenant, and requires an active membership with the exact legal reviewer role and scope. It fails closed for revoked, wrong-tenant, wrong-role or over-privileged memberships. It does not accept caller-supplied membership or a GTM research reviewer.
+
+Migration `078_legal_identity_reviewer_membership_role_held.sql` extends the existing 041 membership role constraint. It is prepared only and unapplied. No reviewer membership, identity, key, credential, production directory or verifier instance is provisioned. Do not reuse the GTM research role or broaden existing roles as a shortcut.
 
 ## Tenant-safe read boundary
 
