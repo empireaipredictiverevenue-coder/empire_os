@@ -154,6 +154,36 @@ def test_customer_preview_records_unique_customer_binding_without_claiming_indep
     assert result["evidence_assessment"]["canonical_customer_binding_present"] is True
     assert result["evidence_assessment"]["customer_relationship_verified"] is False
     assert result["diagnostic_available"] is False
+    assert result["diagnostic_readiness"] == {
+        "status": "HOLD_INDEPENDENT_EVIDENCE_INCOMPLETE",
+        "requirement_count": 6,
+        "requirements_met_count": 0,
+        "independently_verified_requirement_count": 0,
+        "blocking_domains": [
+            "customer_relationship",
+            "business_identity",
+            "financial_performance",
+            "operational_performance",
+            "customer_objectives",
+            "lawful_processing_scope",
+        ],
+        "diagnosis_available": False,
+    }
+    requirements = result["diagnostic_evidence_requirements"]
+    assert [item["domain"] for item in requirements] == [
+        "customer_relationship",
+        "business_identity",
+        "financial_performance",
+        "operational_performance",
+        "customer_objectives",
+        "lawful_processing_scope",
+    ]
+    assert all(item["requirement_met"] is False for item in requirements)
+    assert all(item["independently_verified"] is False for item in requirements)
+    assert requirements[0]["status"] == (
+        "CUSTOMER_BINDING_REFERENCE_PRESENT_UNVERIFIED"
+    )
+    assert requirements[2]["status"] == "NOT_SUPPLIED_TO_DIAGNOSTIC_PREVIEW"
     assert result["execution_authority"] == "none"
 
 
@@ -175,6 +205,9 @@ def test_prospect_binding_does_not_qualify_as_customer_relationship():
     assert result["evidence_assessment"]["canonical_customer_binding_present"] is False
     assert result["evidence_assessment"]["customer_relationship_verified"] is False
     assert result["diagnostic_available"] is False
+    requirement = result["diagnostic_evidence_requirements"][0]
+    assert requirement["status"] == "BINDING_PRESENT_BUT_NOT_CUSTOMER"
+    assert requirement["requirement_met"] is False
 
 
 def test_customer_preview_rejects_binding_from_another_tenant_or_prospect():
