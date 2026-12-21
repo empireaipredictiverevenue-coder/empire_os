@@ -188,21 +188,27 @@ def build_buyer_entity_evidence_packet(
         registry.get("registered_legal_name")
     ):
         raise BuyerEntityEvidenceError("canonical_entity_legal_name_mismatch")
+    canonical_source_ref = _text(
+        canonical_entity_record.get("source_ref"), "canonical_entity_source_ref"
+    )
+    if canonical_source_ref != "empiredb:business_entities:" + entity:
+        raise BuyerEntityEvidenceError("canonical_entity_source_ref_mismatch")
+    canonical_captured = _timestamp(
+        canonical_entity_record.get("captured_at"), "canonical_entity_captured_at"
+    )
+    canonical_age = current - datetime.fromisoformat(canonical_captured)
+    if canonical_age.total_seconds() < -300 or canonical_age.total_seconds() > 30 * 86400:
+        raise BuyerEntityEvidenceError("canonical_entity_record_stale_or_future")
     canonical_entity_receipt = {
         "entity_id": canonical_entity_id,
         "registration_id": reg_id,
         "registered_legal_name": registry_receipt["registered_legal_name"],
-        "source_ref": _text(
-            canonical_entity_record.get("source_ref"), "canonical_entity_source_ref"
-        ),
+        "source_ref": canonical_source_ref,
         "content_sha256": _digest(
             canonical_entity_record.get("content_sha256"),
             "canonical_entity_content_sha256",
         ),
-        "captured_at": _timestamp(
-            canonical_entity_record.get("captured_at"),
-            "canonical_entity_captured_at",
-        ),
+        "captured_at": canonical_captured,
     }
     agreement = _evidence_item(
         executed_agreement, "executed_counterparty_agreement"
