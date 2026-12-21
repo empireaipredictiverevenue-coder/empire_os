@@ -63,6 +63,11 @@ PROSPECT_ONE_SQL = (
     "WHERE tenant_id = %s AND prospect_id = %s LIMIT 1"
 )
 
+PROSPECT_BINDING_EVIDENCE_SQL = (
+    "SELECT tenant_id,prospect_id,entity_id,binding_kind,binding_evidence_ref "
+    "FROM public.empire_crm_prospect_binding_evidence(%s::uuid)"
+)
+
 BUYER_LIST_SQL = (
     "SELECT " + BUYER_COLUMNS
     + " FROM public.revenue_crm_buyers "
@@ -128,7 +133,7 @@ class PostgresRevenueCrmRepository:
                     # Keep buyers at 4s; allow prospects one bounded 8s budget.
                     cursor.execute(
                         "SET LOCAL statement_timeout = '8000ms'"
-                        if sql in (PROSPECT_LIST_SQL, PROSPECT_ONE_SQL)
+                        if sql in (PROSPECT_LIST_SQL, PROSPECT_ONE_SQL, PROSPECT_BINDING_EVIDENCE_SQL)
                         else "SET LOCAL statement_timeout = '4000ms'"
                     )
                     cursor.execute(CRM_LOGIN_AUTHORITY_SQL)
@@ -201,3 +206,38 @@ class PostgresRevenueCrmRepository:
             (self.tenant_id, canonical_id),
         )
         return rows[0] if rows else None
+
+    def prospect_binding_evidence(self, prospect_id: str):
+        """Read one unique tenant-scoped CRM relationship without raw table access."""
+        canonical_id = _uuid(prospect_id, field="prospect_id")
+        rows = self._fetch_all(
+            PROSPECT_BINDING_EVIDENCE_SQL,
+            (canonical_id,),
+        )
+        if not rows:
+            return None
+        if len(rows) != 1:
+            raise RevenueCrmTransportError(
+                "canonical CRM prospect binding is ambiguous"
+            )
+        row = rows[0]
+        if str(row.get("prospect_id") or "") != canonical_id:
+            raise RevenueCrmTransportError(
+                "canonical CRM prospect binding identity mismatch"
+            )
+        if str(row.get("entity_id") or "") == "":
+            raise RevenueCrmTransportError(
+                "canonical CRM prospect entity binding missing"
+            )
+        _uuid(row.get("entity_id"), field="entity_id")
+        kind = row.get("binding_kind")
+        if kind not in {"owned", "managed", "customer", "prospect"}:
+            raise RevenueCrmTransportError(
+                "canonical CRM prospect binding kind invalid"
+            )
+        evidence_ref = row.get("binding_evidence_ref")
+        if not isinstance(evidence_ref, str) or not evidence_ref.strip():
+            raise RevenueCrmTransportError(
+                "canonical CRM prospect binding provenance missing"
+            )
+        return row
