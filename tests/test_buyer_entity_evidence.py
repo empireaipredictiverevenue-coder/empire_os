@@ -110,6 +110,7 @@ def packet(**overrides):
         "signatory_authority": authority(),
         "first_party_domain": domain(),
         "canonical_entity_record": canonical_entity_record(),
+        "evidence_collected_by": "intake-operator:buyer-onboarding",
     }
     args.update(overrides)
     return evidence.build_buyer_entity_evidence_packet(**args)
@@ -247,7 +248,7 @@ def test_unsigned_or_invalid_attestation_cannot_mark_binding_verified():
     result = packet()
     result["review_attestation"] = {"signature": "not-a-signature"}
     decision = evidence.admit_buyer_entity_evidence_packet(
-        result, verify_attestation=lambda digest, attestation: {
+        result, verify_attestation=lambda digest, attestation, packet: {
             "signature_valid": False,
         },
     )
@@ -259,7 +260,7 @@ def test_verified_state_requires_trusted_attestation_over_exact_packet_digest():
     result = packet()
     result["review_attestation"] = {"signature": "opaque-signed-attestation"}
 
-    def trusted_verifier(digest, attestation):
+    def trusted_verifier(digest, attestation, packet):
         assert digest == result["packet_sha256"]
         assert attestation["signature"] == "opaque-signed-attestation"
         return {
@@ -300,7 +301,7 @@ def test_attestation_must_bind_exact_digest_scope_and_reviewer():
         "attestation_id": "attestation:1",
     }
     decision = evidence.admit_buyer_entity_evidence_packet(
-        result, verify_attestation=lambda digest, attestation: bad,
+        result, verify_attestation=lambda digest, attestation, packet: bad,
     )
     assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
 
@@ -354,3 +355,141 @@ def test_packet_rejects_canonical_entity_record_mismatch():
         packet(canonical_entity_record=canonical_entity_record(
             registered_legal_name="Different Company Limited",
         ))
+
+
+def _signed_review_token(private_key, *, kid, claims):
+    import base64
+    import json
+    header = {"alg": "EdDSA", "typ": "JWT", "kid": kid}
+    def encode(value):
+        raw = json.dumps(
+            value, sort_keys=True, separators=(",", ":"),
+        ).encode("utf-8")
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+    head = encode(header)
+    body = encode(claims)
+    signing_input = (head + "." + body).encode("ascii")
+    signature = private_key.sign(signing_input)
+    encoded_signature = base64.urlsafe_b64encode(signature).rstrip(b"=").decode("ascii")
+    return head + "." + body + "." + encoded_signature
+
+
+def test_pinned_ed25519_reviewer_verifier_accepts_only_independent_signed_attestation():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    private_key = Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(
+        Encoding.Raw, PublicFormat.Raw,
+    )
+    now = 1_798_000_000
+    verifier = evidence.SignedBuyerEntityReviewerVerifier(
+        trusted_public_keys={"legal-review-2026": public_key},
+        reviewer_ids={"legal-review-2026": "reviewer:legal-ops-1"},
+        now=lambda: now,
+    )
+    result = packet()
+    claims = {
+        "iss": "empire-os",
+        "aud": "empire-buyer-entity-review",
+        "sub": "reviewer:legal-ops-1",
+        "decision": "APPROVE",
+        "scope": "buyer_entity_contracting_binding",
+        "packet_sha256": result["packet_sha256"],
+        "evidence_collected_by": "intake-operator:buyer-onboarding",
+        "iat": now,
+        "nbf": now,
+        "exp": now + 300,
+        "jti": "review-attestation-000001",
+    }
+    result["review_attestation"] = {
+        "token": _signed_review_token(
+            private_key, kid="legal-review-2026", claims=claims,
+        ),
+    }
+    admitted = evidence.admit_buyer_entity_evidence_packet(
+        result, verify_attestation=verifier,
+    )
+    assert admitted["status"] == "VERIFIED_FOR_CONTRACTING_ENTITY_BINDING"
+    assert admitted["verified_by"] == "reviewer:legal-ops-1"
+    assert admitted["database_write_performed"] is False
+
+
+def test_pinned_ed25519_reviewer_verifier_rejects_collector_as_reviewer():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    private_key = Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(
+        Encoding.Raw, PublicFormat.Raw,
+    )
+    now = 1_798_000_000
+    verifier = evidence.SignedBuyerEntityReviewerVerifier(
+        trusted_public_keys={"reviewer-key": public_key},
+        reviewer_ids={"reviewer-key": "intake-operator:buyer-onboarding"},
+        now=lambda: now,
+    )
+    result = packet()
+    claims = {
+        "iss": "empire-os",
+        "aud": "empire-buyer-entity-review",
+        "sub": "intake-operator:buyer-onboarding",
+        "decision": "APPROVE",
+        "scope": "buyer_entity_contracting_binding",
+        "packet_sha256": result["packet_sha256"],
+        "evidence_collected_by": "intake-operator:buyer-onboarding",
+        "iat": now,
+        "nbf": now,
+        "exp": now + 300,
+        "jti": "review-attestation-000002",
+    }
+    result["review_attestation"] = {
+        "token": _signed_review_token(
+            private_key, kid="reviewer-key", claims=claims,
+        ),
+    }
+    decision = evidence.admit_buyer_entity_evidence_packet(
+        result, verify_attestation=verifier,
+    )
+    assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
+    assert decision["admission_state"] == "PENDING_INDEPENDENT_REVIEW"
+
+
+def test_pinned_ed25519_reviewer_verifier_rejects_wrong_key_and_expired_token():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    signing_key = Ed25519PrivateKey.generate()
+    other_key = Ed25519PrivateKey.generate()
+    public_key = other_key.public_key().public_bytes(
+        Encoding.Raw, PublicFormat.Raw,
+    )
+    now = 1_798_000_000
+    verifier = evidence.SignedBuyerEntityReviewerVerifier(
+        trusted_public_keys={"pinned-key": public_key},
+        reviewer_ids={"pinned-key": "reviewer:legal-ops-2"},
+        now=lambda: now,
+    )
+    result = packet()
+    claims = {
+        "iss": "empire-os",
+        "aud": "empire-buyer-entity-review",
+        "sub": "reviewer:legal-ops-2",
+        "decision": "APPROVE",
+        "scope": "buyer_entity_contracting_binding",
+        "packet_sha256": result["packet_sha256"],
+        "evidence_collected_by": "intake-operator:buyer-onboarding",
+        "iat": now - 600,
+        "nbf": now - 600,
+        "exp": now - 1,
+        "jti": "review-attestation-000003",
+    }
+    result["review_attestation"] = {
+        "token": _signed_review_token(
+            signing_key, kid="pinned-key", claims=claims,
+        ),
+    }
+    decision = evidence.admit_buyer_entity_evidence_packet(
+        result, verify_attestation=verifier,
+    )
+    assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
