@@ -491,6 +491,6 @@ def test_btmi_work_fails_closed_before_generic_worker_adapters(tmp_path, monkeyp
 
     result = worker_module.run_one_department_work(tmp_path)
     assert result["state"] == "BLOCKED"
-    assert result["blocker"] == "btmi_role_adapter_not_registered"
+    assert result["blocker"] == "btmi_adapter_contract_not_supported"
     assert queue.counts()["blocked"] == 1
     assert queue.counts()["done"] == 0
