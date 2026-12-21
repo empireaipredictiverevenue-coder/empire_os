@@ -101,6 +101,18 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert source_gaps["live_database_inspected"] is False
     assert source_gaps["customer_records_read"] is False
     assert source_gaps["satisfies_diagnostic_evidence_gate"] is False
+    identity_join = source_gaps["customer_identity_join"]
+    assert identity_join["status"] == (
+        "NO_CANONICAL_BUYER_TO_BUSINESS_ENTITY_MAPPING"
+    )
+    assert identity_join["canonical_buyer_entity_link_found"] is False
+    assert identity_join["tenant_entity_binding_to_buyer_link_found"] is False
+    assert identity_join["lead_allocation_is_customer_identity_evidence"] is False
+    assert identity_join["customer_identity_join_admitted"] is False
+    assert any(
+        "lead recipient with the lead business" in limitation
+        for limitation in identity_join["limitations"]
+    )
     finance = source_gaps["financial_performance"]
     assert finance["customer_evidence_admitted"] is False
     assert finance["status"] == "NO_ADMISSIBLE_CUSTOMER_FINANCE_READER"
