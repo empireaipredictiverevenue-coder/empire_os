@@ -99,6 +99,49 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert result["execution_authority"] == "none"
 
 
+def test_customer_preview_exposes_crm_journey_as_context_not_customer_performance():
+    source = row()
+    source.update({
+        "conversation_id": "conversation-17",
+        "conversation_state": "engaged",
+        "conversation_updated_at": "2026-12-20T10:00:00+00:00",
+        "closer_case_id": "closer-21",
+        "closer_state": "proposal_ready",
+        "closer_updated_at": "2026-12-20T11:00:00+00:00",
+        "fulfilment_order_id": "fulfilment-31",
+        "fulfilment_state": "delivered",
+        "fulfilment_updated_at": "2026-12-20T12:00:00+00:00",
+        "buyer_id": "buyer-41",
+        "buyer_activation_state": "activated",
+        "buyer_available_capacity": 4,
+        "buyer_capacity_verified_at": "2026-12-20T09:00:00+00:00",
+    })
+    repository = TenantRepository(TENANT_A, source)
+    result = build_btmi_customer_diagnostic_preview(
+        repository,
+        authenticated_tenant_id=TENANT_A,
+        prospect_id=PROSPECT,
+    )
+
+    context = result["observed_commercial_context"]
+    assert context["classification"] == (
+        "empire_crm_pipeline_context_not_customer_performance"
+    )
+    assert context["conversation"]["state"] == "engaged"
+    assert context["closer_case"]["state"] == "proposal_ready"
+    assert context["fulfilment_order"]["state"] == "delivered"
+    assert context["buyer_capacity"]["available_capacity"] == 4
+    assert context["buyer_capacity"]["classification"] == (
+        "lead_buyer_counterparty_supply_signal_not_customer_outcome"
+    )
+    assert context["source_is_customer_operational_performance"] is False
+    assert context["independent_sources_verified"] is False
+    assert context["satisfies_diagnostic_evidence_gate"] is False
+    assert result["evidence_assessment"]["operational_performance_verified"] is False
+    assert result["diagnostic_available"] is False
+    assert result["execution_authority"] == "none"
+
+
 def test_customer_preview_rejects_cross_tenant_row():
     repository = TenantRepository(TENANT_A, row(tenant=TENANT_B))
     with pytest.raises(RevenueCrmTransportError):
