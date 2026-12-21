@@ -127,6 +127,15 @@ def test_customer_preview_exposes_crm_journey_as_context_not_customer_performanc
     assert context["classification"] == (
         "empire_crm_pipeline_context_not_customer_performance"
     )
+    economics = context["empire_offer_pipeline_economics"]
+    assert economics["classification"] == (
+        "empire_proposed_or_expected_deal_value_not_customer_financial_performance"
+    )
+    assert economics["price_cents"] is None
+    assert economics["deal_probability"] is None
+    assert economics["recognised_customer_revenue"] is None
+    assert economics["realised_customer_gross_profit"] is None
+    assert economics["source_is_customer_financial_performance"] is False
     assert context["conversation"]["state"] == "engaged"
     assert context["closer_case"]["state"] == "proposal_ready"
     assert context["fulfilment_order"]["state"] == "delivered"
@@ -140,6 +149,24 @@ def test_customer_preview_exposes_crm_journey_as_context_not_customer_performanc
     assert result["evidence_assessment"]["operational_performance_verified"] is False
     assert result["diagnostic_available"] is False
     assert result["execution_authority"] == "none"
+
+
+def test_customer_preview_classifies_empire_deal_fields_as_non_customer_financials():
+    source = row()
+    source.update({"price_cents": 125000, "deal_probability": 0.72})
+    result = build_btmi_customer_diagnostic_preview(
+        TenantRepository(TENANT_A, source),
+        authenticated_tenant_id=TENANT_A,
+        prospect_id=PROSPECT,
+    )
+    economics = result["observed_commercial_context"]["empire_offer_pipeline_economics"]
+    assert economics["price_cents"] == 125000
+    assert economics["deal_probability"] == 0.72
+    assert economics["recognised_customer_revenue"] is None
+    assert economics["realised_customer_gross_profit"] is None
+    assert economics["source_is_customer_financial_performance"] is False
+    assert result["evidence_assessment"]["financial_performance_verified"] is False
+    assert result["diagnostic_available"] is False
 
 
 def test_customer_preview_rejects_cross_tenant_row():
