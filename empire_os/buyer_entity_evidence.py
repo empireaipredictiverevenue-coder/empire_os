@@ -557,12 +557,14 @@ class SignedBuyerEntityReviewerVerifier:
             authority = self._load_reviewer_authority(reviewer_id)
         except Exception as exc:
             raise ValueError("current reviewer authority unavailable") from exc
+        scopes = authority.get("scopes") if isinstance(authority, Mapping) else None
         if (
             not isinstance(authority, Mapping)
             or authority.get("reviewer_id") != reviewer_id
             or authority.get("active") is not True
             or authority.get("role") != "legal_identity_reviewer"
-            or self.SCOPE not in (authority.get("scopes") or ())
+            or not isinstance(scopes, (list, tuple, set, frozenset))
+            or self.SCOPE not in scopes
         ):
             raise ValueError("current legal identity reviewer authority required")
         if (
