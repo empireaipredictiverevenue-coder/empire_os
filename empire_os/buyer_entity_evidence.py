@@ -1,9 +1,10 @@
 """Evidence packet and trusted-review boundary for buyer legal-entity bindings.
 
 Public registry observations, first-party websites and uploaded agreements are
-untrusted inputs until an independently authorised reviewer attests to the
-exact packet digest. This module never fetches customer documents, sends mail,
-writes a database row or provisions reviewer credentials.
+untrusted inputs until an authorised reviewer account attests to the exact
+packet digest and separate human-principal independence is proven. Account-ID
+difference alone is not sufficient. This module never fetches customer
+documents, sends mail, writes a database row or provisions credentials.
 """
 from __future__ import annotations
 
@@ -473,10 +474,12 @@ class BuyerEntityCanonicalReviewerMembership:
 
 
 class SignedBuyerEntityReviewerVerifier:
-    """Pinned Ed25519 verifier for independent legal-identity review attestations.
+    """Pinned Ed25519 verifier for tenant-scoped legal-review account attestations.
 
-    Key material and reviewer allowlists must be supplied by trusted server
-    configuration. No keys are loaded from request payloads or repository files.
+    This verifies the signer account, packet digest, tenant and current
+    permission. It cannot prove that the reviewer and evidence collector are
+    different human principals; admission therefore remains held until a
+    separate trusted principal-binding source supplies that proof.
     """
 
     ISSUER = "empire-os"
