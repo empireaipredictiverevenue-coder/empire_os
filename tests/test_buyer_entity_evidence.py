@@ -1,4 +1,5 @@
 from copy import deepcopy
+import hashlib
 
 import pytest
 
@@ -97,6 +98,18 @@ def domain(**overrides):
     result.update(overrides)
     return result
 
+
+
+def human_principal(subject, tenant_id):
+    """Test-only trusted identity resolver; never a production identity source."""
+    return {
+        "subject": subject,
+        "tenant_id": tenant_id,
+        "principal_id_sha256": hashlib.sha256(subject.encode("utf-8")).hexdigest(),
+        "evidence_ref": "fixture:human-principal:" + subject,
+        "verified_at": "2026-01-01T00:00:00+00:00",
+        "active": True,
+    }
 
 def packet(**overrides):
     args = {
@@ -272,7 +285,10 @@ def test_verified_state_requires_trusted_attestation_over_exact_packet_digest():
             "reviewer_authorised": True,
             "reviewer_independent": True,
             "reviewer_human_independence_verified": True,
-            "reviewer_independence_evidence_ref": "fixture:independent-human-principal-review",
+            "reviewer_independence_evidence_ref": {
+                "reviewer": "fixture:reviewer-principal",
+                "collector": "fixture:collector-principal",
+            },
             "reviewed_at": "2026-12-21T11:00:00+00:00",
             "attestation_id": "attestation:abc123",
         }
@@ -375,7 +391,7 @@ def _signed_review_token(private_key, *, kid, claims):
     return head + "." + body + "." + encoded_signature
 
 
-def test_pinned_ed25519_reviewer_verifier_holds_without_human_identity_binding():
+def test_pinned_ed25519_reviewer_verifier_accepts_only_distinct_human_principals():
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
@@ -387,6 +403,7 @@ def test_pinned_ed25519_reviewer_verifier_holds_without_human_identity_binding()
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"legal-review-2026": public_key},
         reviewer_ids={"legal-review-2026": "reviewer:legal-ops-1"},
+        load_human_principal=human_principal,
         load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": True,
@@ -420,13 +437,15 @@ def test_pinned_ed25519_reviewer_verifier_holds_without_human_identity_binding()
     )
     assert verified_signature["signature_valid"] is True
     assert verified_signature["reviewer_account_distinct_from_collector"] is True
-    assert verified_signature["reviewer_independent"] is False
-    assert verified_signature["reviewer_human_independence_verified"] is False
+    assert verified_signature["reviewer_independent"] is True
+    assert verified_signature["reviewer_human_independence_verified"] is True
+    assert set(verified_signature["reviewer_independence_evidence_ref"]) == {"reviewer", "collector"}
     admitted = evidence.admit_buyer_entity_evidence_packet(
         result, verify_attestation=verifier,
     )
-    assert admitted["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
-    assert admitted["admission_state"] == "PENDING_INDEPENDENT_REVIEW"
+    assert admitted["status"] == "VERIFIED_FOR_CONTRACTING_ENTITY_BINDING"
+    assert admitted["verified_by"] == "reviewer:legal-ops-1"
+    assert admitted["database_write_performed"] is False
     assert admitted["database_write_performed"] is False
 
 
@@ -442,6 +461,7 @@ def test_pinned_ed25519_reviewer_verifier_rejects_collector_as_reviewer():
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"reviewer-key": public_key},
         reviewer_ids={"reviewer-key": "intake-operator:buyer-onboarding"},
+        load_human_principal=human_principal,
         load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": True,
@@ -489,6 +509,7 @@ def test_pinned_ed25519_reviewer_verifier_rejects_expired_token():
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"pinned-key": public_key},
         reviewer_ids={"pinned-key": "reviewer:legal-ops-2"},
+        load_human_principal=human_principal,
         load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": True,
@@ -543,6 +564,7 @@ def test_pinned_ed25519_reviewer_verifier_rejects_unpinned_signing_key():
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"pinned-key": public_key},
         reviewer_ids={"pinned-key": "reviewer:legal-ops-3"},
+        load_human_principal=human_principal,
         load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": True,
@@ -589,6 +611,7 @@ def test_pinned_ed25519_reviewer_verifier_rechecks_live_reviewer_authority():
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"reviewer-key": public_key},
         reviewer_ids={"reviewer-key": "reviewer:legal-ops-4"},
+        load_human_principal=human_principal,
         load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": False,
@@ -635,6 +658,7 @@ def test_reviewer_authority_scope_must_be_a_structured_exact_scope_list():
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"reviewer-key": public_key},
         reviewer_ids={"reviewer-key": "reviewer:legal-ops-5"},
+        load_human_principal=human_principal,
         load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": True,
@@ -782,6 +806,7 @@ def test_signed_reviewer_attestation_is_bound_to_packet_tenant():
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"reviewer-key": public_key},
         reviewer_ids={"reviewer-key": "reviewer:legal-ops-6"},
+        load_human_principal=human_principal,
         load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": True,
@@ -834,3 +859,67 @@ def test_distinct_reviewer_account_without_human_principal_evidence_cannot_admit
         verify_attestation=lambda digest, attestation, packet: decision,
     )
     assert admitted["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
+
+
+def test_signed_reviewer_and_collector_accounts_mapped_to_same_human_are_rejected():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    private_key = Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    now = 1_798_000_000
+    result = packet()
+    def same_principal(subject, tenant_id):
+        return {
+            "subject": subject,
+            "tenant_id": tenant_id,
+            "principal_id_sha256": "a" * 64,
+            "evidence_ref": "fixture:same-human:" + subject,
+            "verified_at": "2026-01-01T00:00:00+00:00",
+            "active": True,
+        }
+    verifier = evidence.SignedBuyerEntityReviewerVerifier(
+        trusted_public_keys={"reviewer-key": public_key},
+        reviewer_ids={"reviewer-key": "reviewer:legal-ops-7"},
+        load_reviewer_authority=lambda reviewer_id, tenant_id: {
+            "reviewer_id": reviewer_id,
+            "active": True,
+            "role": "legal_identity_reviewer",
+            "scopes": ["buyer_entity_contracting_binding"],
+        },
+        load_human_principal=same_principal,
+        now=lambda: now,
+    )
+    claims = {
+        "iss": "empire-os",
+        "aud": "empire-buyer-entity-review",
+        "sub": "reviewer:legal-ops-7",
+        "tenant_id": TENANT,
+        "decision": "APPROVE",
+        "scope": "buyer_entity_contracting_binding",
+        "packet_sha256": result["packet_sha256"],
+        "evidence_collected_by": "intake-operator:buyer-onboarding",
+        "iat": now,
+        "nbf": now,
+        "exp": now + 300,
+        "jti": "review-attestation-000008",
+    }
+    result["review_attestation"] = {
+        "token": _signed_review_token(private_key, kid="reviewer-key", claims=claims),
+    }
+    decision = evidence.admit_buyer_entity_evidence_packet(
+        result, verify_attestation=verifier,
+    )
+    assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
+
+
+def test_signed_reviewer_verifier_requires_trusted_human_principal_resolver():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    key = Ed25519PrivateKey.generate().public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    with pytest.raises(ValueError, match="trusted human-principal resolver required"):
+        evidence.SignedBuyerEntityReviewerVerifier(
+            trusted_public_keys={"reviewer-key": key},
+            reviewer_ids={"reviewer-key": "reviewer:legal-ops-8"},
+            load_reviewer_authority=lambda reviewer_id, tenant_id: None,
+        )
