@@ -1,7 +1,7 @@
 # BTMI Runtime Integration Gap Register V1
 
 **Source of truth:** EmpireOS PR #186 and its current reviewed head; use the PR for the authoritative revision.
-**Status:** Canonical role contracts, Astra plan binding and fail-closed queue enforcement are implemented in source. Dedicated BTMI process identities, role adapters, credentials, runtime inspection and message delivery remain unverified/held. This document is a bounded engineering specification, not an activation instruction.
+**Status:** Canonical role contracts, Astra plan binding, fail-closed queue enforcement and the first read-only business-diagnostics adapter are implemented in source. One role adapter is registered; dedicated BTMI process identities, credentials, runtime inspection and message delivery remain unverified/held. This document is a bounded engineering specification, not an activation instruction.
 
 ## 1. Canonical department contract
 
@@ -17,7 +17,9 @@ BTMI is the customer-delivery coordinator. Existing component owners retain thei
 - `department_collaboration.py` supports signed messages and existing queue/lease operations. Credentials are injected by a trusted local owner. The module does not provision credentials or activate a transport.
 - `department_worker.SAFE_COMMANDS` currently contains four explicit command targets: `commercial_product_catalog`, `buyer_capacity_readiness`, `predictive_cloud_opportunity_loop` and `predictive_cloud_status`. These are not four BTMI role adapters. Some scripts write snapshots/files; do not classify the whole set as read-only.
 - An unsupported target is blocked with `specialist_adapter_required`; preserve this fail-closed behaviour.
-- No dedicated BTMI role adapter or BTMI-specific managed process binding is currently registered. `BTMI_ROLE_ADAPTERS` is intentionally empty, and the department worker blocks BTMI items before generic Coder or safe-command execution with `btmi_role_adapter_not_registered`. The four generic safe commands must not be represented as BTMI role adapters.
+- `BTMI_ROLE_ADAPTERS` registers only `business_diagnostics`, backed by `empire_os/btmi_business_diagnostics.py` and the existing `opportunity_factory.assess_opportunity()` function. It accepts a strict caller-supplied opportunity packet, requires at least two independent evidence references, and returns the existing score/decision with `revenue_verified: false`. It performs no tenant-data read, customer-data mutation, model call, buyer contact, payment action or implementation. This is an opportunity-viability assessment, not a complete customer business diagnosis.
+- The role-scoped entry point is `run_one_btmi_role_work(..., role="business_diagnostics")`. Generic worker calls remain unable to claim BTMI work. Only the exact `opportunity_factory` / `assess_opportunity_viability` / `observe` contract is supported; other actions and authority levels fail closed. The four generic safe commands are not BTMI role adapters.
+- The adapter is source-registered, not a provisioned or authenticated worker. No BTMI-specific managed process binding, credentials, live runtime inspection or message delivery has been verified.
 
 ## 3. First safe runtime observation
 
@@ -25,7 +27,7 @@ Use the existing `review_existing_agent_collaboration(root)` path in `OBSERVE` m
 
 This is an internal readiness observation only. It does not claim that BTMI is live, that a worker is connected, or that a customer workflow can execute. Do not dispatch work, claim leases, create nonce/message files, refresh catalogues, materialise reports or start processes as part of this observation.
 
-## 4. Remaining role-to-workflow contract before an adapter is built
+## 4. First adapter and remaining role-to-workflow contracts
 
 For each role that needs execution, record:
 
@@ -41,7 +43,7 @@ For each role that needs execution, record:
 - audit event fields and retention owner;
 - tests for cross-tenant access, untrusted messages, missing evidence and authority escalation.
 
-Do not build a new adapter if an existing component contract already supports the workflow. The first workflow must be internal, reversible, read-only and use synthetic or approved internal data.
+The first adapter deliberately reuses the existing Opportunity Factory rather than adding another scoring engine. Its deterministic assessment is testable with synthetic or approved internal packets. It does not establish customer-level diagnostic readiness or tenant isolation because it does not read customer records. For any future customer-specific diagnostic, tenant-scoped canonical reads, data-rights basis, source provenance and independent review must be implemented and tested before use. Do not build a new adapter if an existing component contract already supports the workflow.
 
 ## 5. Identity and delivery gates
 
