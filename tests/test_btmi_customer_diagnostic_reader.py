@@ -108,6 +108,9 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
         item["component"] for item in finance["existing_candidates"]
     } == {
         "predictive_revenue_canonical_reader",
+        "predictive_revenue_tenant_order_cohort",
+        "predictive_direct_bsc_cash_candidate",
+        "predictive_revenue_reversal_signals",
         "paid_search_fulfilment_reader",
         "economic_signal_reader",
         "revenue_pulse",
@@ -119,9 +122,35 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert event_reader["status"] == (
         "PREPARED_ONLY_DEDICATED_ROLE_NOT_PROVISIONED"
     )
+    order_cohort = next(
+        item for item in finance["existing_candidates"]
+        if item["component"] == "predictive_revenue_tenant_order_cohort"
+    )
+    assert order_cohort["status"] == (
+        "PREPARED_ONLY_DEDICATED_LOGIN_NOT_PROVISIONED"
+    )
+    assert any(
+        "does not return canonical business entity ID" in limitation
+        for limitation in order_cohort["limitations"]
+    )
+    direct_cash = next(
+        item for item in finance["existing_candidates"]
+        if item["component"] == "predictive_direct_bsc_cash_candidate"
+    )
+    assert "not finance-confirmed collected cash" in direct_cash["limitations"][0]
     operations = source_gaps["operational_performance"]
     assert operations["customer_evidence_admitted"] is False
     assert operations["status"] == "NO_ADMISSIBLE_CUSTOMER_OPERATIONS_READER"
+    reversal = next(
+        item for item in operations["existing_candidates"]
+        if item["component"] == "predictive_revenue_reversal_signals"
+    )
+    assert reversal["status"] == (
+        "PREPARED_ONLY_PER_ORDER_OPERATIONAL_SIGNALS"
+    )
+    assert "not a customer-wide operational KPI series or outcome census" in (
+        reversal["limitations"]
+    )
     retention = next(
         item for item in operations["existing_candidates"]
         if item["component"] == "revenue_crm_customer_success"
