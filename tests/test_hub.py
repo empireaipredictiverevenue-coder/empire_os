@@ -23,6 +23,22 @@ class TestHubHealth:
         assert data["engine"] == "empire-os-v3"
 
 
+class TestSaaSStartup:
+    def test_saas_services_initialise_in_request_worker_test_mode(self, monkeypatch, tmp_path):
+        from empire_os import hub as hub_module
+
+        db_path = str(tmp_path / "request-worker.db")
+        monkeypatch.setenv("EMPIRE_OS_TEST_MODE", "1")
+        monkeypatch.setenv("EMPIRE_DB_PATH", db_path)
+
+        with TestClient(app):
+            assert hub_module.tenant_store is not None
+            assert hub_module.tenant_store.db_path == db_path
+            assert hub_module.billing_engine is not None
+            assert hub_module.payout_batch_store is not None
+            assert hub_module.payout_engine is not None
+
+
 class TestLeadPipeline:
     def test_incoming_lead(self, client):
         resp = client.post(
