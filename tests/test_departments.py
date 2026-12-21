@@ -1,5 +1,6 @@
 from empire_os.departments import (
     default_departments,
+    department_role_component_contracts,
     departments_for_component,
     validate_departments,
 )
@@ -88,3 +89,31 @@ def test_business_transformation_reuses_registered_shared_components():
     assert "business_transformation_managed_intelligence" in departments_for_component(
         "commercial_product_catalog"
     )
+
+
+
+def test_btmi_roles_have_explicit_observe_only_component_contracts():
+    result = department_role_component_contracts()
+    assert result["status"] == "DECLARED_NOT_ACTIVATED"
+    assert len(result["contracts"]) == 7
+    department = next(
+        row for row in default_departments()
+        if row.key == "business_transformation_managed_intelligence"
+    )
+    for role, contract in result["contracts"].items():
+        assert role in department.agent_roles
+        assert set(contract["allowed_components"]) <= set(department.components)
+        assert contract["initial_operating_mode"] == "OBSERVE"
+        assert contract["execution_authority"] == "none"
+        assert contract["worker_instance_provisioned"] is False
+        assert contract["credentials_provisioned"] is False
+        assert contract["component_ownership_transferred"] is False
+
+
+def test_btmi_role_component_contract_fails_closed_for_unknown_scope():
+    import pytest
+
+    with pytest.raises(ValueError, match="unknown_department"):
+        department_role_component_contracts("unknown_department")
+    with pytest.raises(ValueError, match="role_component_contract_not_defined"):
+        department_role_component_contracts("sales_revenue")
