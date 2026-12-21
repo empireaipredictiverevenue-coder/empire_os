@@ -229,7 +229,7 @@ def verify_crypto_payment(cfg: CryptoConfig, tx_signature: str,
         "method": "getTransaction",
         "params": [
             tx_signature,
-            {"encoding": "json", "commitment": "confirmed"},
+            {"encoding": "json", "commitment": "finalized"},
         ],
     }
     try:
@@ -254,44 +254,62 @@ def verify_crypto_payment(cfg: CryptoConfig, tx_signature: str,
     pre_balances = meta.get("preTokenBalances", [])
     post_balances = meta.get("postTokenBalances", [])
 
-    # Find the USDC transfer to the vault
-    for pre, post in zip(pre_balances, post_balances):
-        if (post.get("owner") == cfg.vault_wallet
-                and post.get("mint") == cfg.usdc_mint):
-            delta = (int(post["uiTokenAmount"]["amount"])
-                     - int(pre["uiTokenAmount"]["amount"]))
-            if delta <= 0:
-                continue
-            amount_usdc = delta / 1_000_000  # USDC has 6 decimals
-            amount_cents_onchain = int(amount_usdc * 100)
-            if amount_cents_onchain < expected_amount_cents:
-                return {
-                    "verified": False,
-                    "error": "amount_too_low",
-                    "received_cents": amount_cents_onchain,
-                    "expected_cents": expected_amount_cents,
-                }
-            # Check memo in transaction message
-            message = result.get("transaction", {}).get("message", {})
-            instructions = message.get("instructions", [])
-            memo_found = False
-            for ix in instructions:
-                parsed = ix.get("parsed", {})
-                if (isinstance(parsed, dict)
-                        and parsed.get("type") == "memo"
-                        and parsed.get("info", {}).get("memo") == expected_memo):
-                    memo_found = True
-                    break
+    # Match token-account balances by account index. Require both a debit
+    # from the declared sender wallet and a credit to the configured vault.
+    pre_by_index = {
+        item.get("accountIndex"): item for item in pre_balances
+    }
+    sender_debit = False
+    received_raw = 0
+    for post in post_balances:
+        pre = pre_by_index.get(post.get("accountIndex"), {})
+        if post.get("mint") != cfg.usdc_mint:
+            continue
+        pre_amount = int(pre.get("uiTokenAmount", {}).get("amount", "0"))
+        post_amount = int(post.get("uiTokenAmount", {}).get("amount", "0"))
+        delta = post_amount - pre_amount
+        if pre.get("owner") == sender_wallet and delta < 0:
+            sender_debit = True
+        if post.get("owner") == cfg.vault_wallet and delta > 0:
+            received_raw += delta
 
-            return {
-                "verified": memo_found,
-                "amount_usdc": amount_usdc,
-                "amount_cents": amount_cents_onchain,
-                "memo_match": memo_found,
-                "sender": sender_wallet,
-            }
+    if received_raw <= 0:
+        return {"verified": False, "error": "no_usdc_transfer_to_vault"}
+    if not sender_debit:
+        return {"verified": False, "error": "sender_wallet_mismatch"}
 
-    return {"verified": False, "error": "no_usdc_transfer_to_vault"}
+    amount_cents_onchain = received_raw // 10_000
+    amount_usdc = received_raw / 1_000_000
+    if amount_cents_onchain < expected_amount_cents:
+        return {
+            "verified": False,
+            "error": "amount_too_low",
+            "received_cents": amount_cents_onchain,
+            "expected_cents": expected_amount_cents,
+        }
+
+    message = result.get("transaction", {}).get("message", {})
+    memo_found = False
+    for ix in message.get("instructions", []):
+        parsed = ix.get("parsed")
+        memo = (
+            parsed.get("info", {}).get("memo")
+            if isinstance(parsed, dict)
+            else parsed if isinstance(parsed, str) else None
+        )
+        if memo == expected_memo:
+            memo_found = True
+            break
+    if not memo_found:
+        return {"verified": False, "error": "memo_mismatch"}
+
+    return {
+        "verified": True,
+        "amount_usdc": amount_usdc,
+        "amount_cents": amount_cents_onchain,
+        "memo_match": True,
+        "sender": sender_wallet,
+    }
 
 
 # ── Billing orchestrator ─────────────────────────────────────────
@@ -377,29 +395,47 @@ class BillingEngine:
         self, cfg_store, tenant_id: str, subscription_id: str,
         tx_signature: str, sender_wallet: str,
     ) -> dict:
-        """Verify a crypto payment and activate the subscription."""
-        sub = cfg_store.get_active_subscription(tenant_id) or \
-              cfg_store._conn.execute(
-                  "SELECT * FROM si_subscription WHERE subscription_id=?",
-                  (subscription_id,),
-              ).fetchone()
+        """Verify a crypto payment and activate the matching pending subscription."""
+        sub = cfg_store._conn.execute(
+            "SELECT * FROM si_subscription "
+            "WHERE subscription_id=? AND tenant_id=?",
+            (subscription_id, tenant_id),
+        ).fetchone()
         if not sub:
             return {"error": "subscription_not_found"}
+        if sub["status"] != "pending":
+            return {"error": "subscription_not_pending"}
 
-        expected_memo = f"empire-os:{tenant_id}:{sub['plan']}:{subscription_id}"
+        payment_request_id = sub["payment_ref"] or ""
+        if not payment_request_id:
+            return {"error": "payment_request_not_recorded"}
+
+        invoice = cfg_store._conn.execute(
+            "SELECT invoice_id, amount_cents FROM si_invoice "
+            "WHERE subscription_id=? AND tenant_id=? AND status='pending' "
+            "ORDER BY created_at DESC LIMIT 1",
+            (subscription_id, tenant_id),
+        ).fetchone()
+        if not invoice:
+            return {"error": "pending_invoice_not_found"}
+        if int(invoice["amount_cents"]) != int(sub["price_cents"]):
+            return {"error": "invoice_amount_mismatch"}
+
+        expected_memo = (
+            f"empire-os:{tenant_id}:{sub['plan']}:{payment_request_id}"
+        )
         result = verify_crypto_payment(
             self.crypto, tx_signature,
-            sub["price_cents"], expected_memo, sender_wallet,
+            int(invoice["amount_cents"]), expected_memo, sender_wallet,
         )
 
         if result.get("verified"):
+            cfg_store.mark_invoice_paid(
+                invoice["invoice_id"], reference=tx_signature,
+            )
             cfg_store.activate_subscription(
                 subscription_id, payment_ref=tx_signature,
             )
-            cfg_store.mark_invoice_paid(
-                f"inv-{subscription_id}", reference=tx_signature,
-            )
-            # Upgrade tenant plan
             cfg_store.update_tenant(tenant_id, plan=sub["plan"])
             return {"ok": True, "subscription_id": subscription_id, "verified": result}
 
