@@ -385,7 +385,7 @@ def test_pinned_ed25519_reviewer_verifier_accepts_only_independent_signed_attest
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"legal-review-2026": public_key},
         reviewer_ids={"legal-review-2026": "reviewer:legal-ops-1"},
-        load_reviewer_authority=lambda reviewer_id: {
+        load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": True,
             "role": "legal_identity_reviewer",
@@ -433,7 +433,7 @@ def test_pinned_ed25519_reviewer_verifier_rejects_collector_as_reviewer():
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"reviewer-key": public_key},
         reviewer_ids={"reviewer-key": "intake-operator:buyer-onboarding"},
-        load_reviewer_authority=lambda reviewer_id: {
+        load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": True,
             "role": "legal_identity_reviewer",
@@ -480,7 +480,7 @@ def test_pinned_ed25519_reviewer_verifier_rejects_expired_token():
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"pinned-key": public_key},
         reviewer_ids={"pinned-key": "reviewer:legal-ops-2"},
-        load_reviewer_authority=lambda reviewer_id: {
+        load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": True,
             "role": "legal_identity_reviewer",
@@ -534,7 +534,7 @@ def test_pinned_ed25519_reviewer_verifier_rejects_unpinned_signing_key():
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"pinned-key": public_key},
         reviewer_ids={"pinned-key": "reviewer:legal-ops-3"},
-        load_reviewer_authority=lambda reviewer_id: {
+        load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": True,
             "role": "legal_identity_reviewer",
@@ -580,7 +580,7 @@ def test_pinned_ed25519_reviewer_verifier_rechecks_live_reviewer_authority():
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"reviewer-key": public_key},
         reviewer_ids={"reviewer-key": "reviewer:legal-ops-4"},
-        load_reviewer_authority=lambda reviewer_id: {
+        load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": False,
             "role": "legal_identity_reviewer",
@@ -626,7 +626,7 @@ def test_reviewer_authority_scope_must_be_a_structured_exact_scope_list():
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
         trusted_public_keys={"reviewer-key": public_key},
         reviewer_ids={"reviewer-key": "reviewer:legal-ops-5"},
-        load_reviewer_authority=lambda reviewer_id: {
+        load_reviewer_authority=lambda reviewer_id, tenant_id: {
             "reviewer_id": reviewer_id,
             "active": True,
             "role": "legal_identity_reviewer",
