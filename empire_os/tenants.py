@@ -371,6 +371,56 @@ class TenantStore:
         self._conn.commit()
         return cursor.rowcount == 1
 
+    def complete_subscription_payment(
+        self, subscription_id: str, invoice_id: str, payment_ref: str,
+    ) -> bool:
+        """Atomically settle the invoice and activate its pending subscription."""
+        self._conn.execute("BEGIN IMMEDIATE")
+        try:
+            sub = self._conn.execute(
+                "SELECT tenant_id, plan, price_cents FROM si_subscription "
+                "WHERE subscription_id=? AND status='pending'",
+                (subscription_id,),
+            ).fetchone()
+            if not sub:
+                self._conn.rollback()
+                return False
+
+            invoice = self._conn.execute(
+                "SELECT invoice_id, amount_cents FROM si_invoice "
+                "WHERE invoice_id=? AND subscription_id=? AND tenant_id=? "
+                "AND status='pending'",
+                (invoice_id, subscription_id, sub["tenant_id"]),
+            ).fetchone()
+            if not invoice or int(invoice["amount_cents"]) != int(sub["price_cents"]):
+                self._conn.rollback()
+                return False
+
+            now = self._now()
+            invoice_update = self._conn.execute(
+                "UPDATE si_invoice SET status='paid', reference=?, paid_at=? "
+                "WHERE invoice_id=? AND status='pending'",
+                (payment_ref, now, invoice_id),
+            )
+            subscription_update = self._conn.execute(
+                "UPDATE si_subscription SET status='active', payment_ref=? "
+                "WHERE subscription_id=? AND status='pending'",
+                (payment_ref, subscription_id),
+            )
+            if invoice_update.rowcount != 1 or subscription_update.rowcount != 1:
+                self._conn.rollback()
+                return False
+
+            self._conn.execute(
+                "UPDATE si_tenant SET plan=?, updated_at=? WHERE tenant_id=?",
+                (sub["plan"], now, sub["tenant_id"]),
+            )
+            self._conn.commit()
+            return True
+        except Exception:
+            self._conn.rollback()
+            raise
+
     def activate_subscription(self, subscription_id: str, payment_ref: str = ""):
         fields = {"status": "active"}
         if payment_ref:
