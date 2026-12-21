@@ -205,12 +205,21 @@ def _acquire_singleton_lock() -> bool:
 async def lifespan(app: FastAPI):
     """Startup / shutdown lifecycle."""
     global backend, scout, revenue_worker, scout_agent
+    global tenant_store, billing_engine, payout_batch_store, payout_engine
     db_path = os.environ.get("EMPIRE_DB_PATH", "empire_os.db")
     logger.info("Connecting to database: %s", db_path)
     backend = SQLiteBackend(db_path)
     global _HM_BACKEND
     _HM_BACKEND = backend
     backend.ensure_schema()
+
+    # Request-serving workers must initialise shared SaaS services too.
+    # Only background loops are owned by the singleton-lock worker.
+    tenant_store = TenantStore(db_path=db_path)
+    billing_engine = BillingEngine()
+    payout_batch_store = PayoutBatchStore()
+    payout_engine = PayoutEngine()
+    logger.info("SaaS corridor: tenant, billing and payout stores ready")
 
     # ── CRM schema ──
     try:
@@ -361,20 +370,11 @@ async def lifespan(app: FastAPI):
         logger.info("Auto-pilot loop spawned")
 
         # Initialize Payout engine, Fee agent, Watcher
-        global payout_engine, fee_agent, watcher
-        payout_engine = PayoutEngine()
+        global fee_agent, watcher
         fee_agent = FeeAgent()
         watcher = WatcherAgent(
             hub_url=f"http://localhost:{int(os.environ.get('EMPIRE_PORT', '8080'))}",
         )
-
-        # SaaS corridor: tenants, billing, payout batches
-        global tenant_store, billing_engine, payout_batch_store
-        tenant_store = TenantStore(db_path=os.environ.get(
-            "EMPIRE_DB_PATH", "empire_os.db"))
-        billing_engine = BillingEngine()
-        payout_batch_store = PayoutBatchStore()
-        logger.info("SaaS corridor: tenants + billing + payout batches ready")
 
         # Watcher loop — runs every 5 min, alerts on anomalies
         async def _watcher_loop():
