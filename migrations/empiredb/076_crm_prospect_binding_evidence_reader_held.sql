@@ -66,6 +66,7 @@ AS $function$
    ON binding.entity_id=link.entity_id
  WHERE p_prospect_id IS NOT NULL
    AND public.empire_current_tenant_id() IS NOT NULL
+   AND public.empire_crm_prospect_authorized(p_prospect_id) IS TRUE
    AND link.prospect_id=p_prospect_id
    AND link.active IS TRUE
    AND link.evidence IS NOT NULL
