@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any, Mapping, Sequence
 
 from empire_os.agi_memory import build_memory_query
+from empire_os.agent_execution_plane import ExecutionJob, route_execution_job
 
 
 SCHEMA_VERSION = "empire.agi_orchestration.v1"
@@ -278,6 +279,87 @@ def _candidate_workstreams(
     return candidates
 
 
+def build_execution_route_preview(
+    job_data: Mapping[str, Any],
+    *,
+    unavailable_workers: Sequence[str] = (),
+    leased_worker_keys: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Preview a bounded worker route through the canonical execution plane.
+
+    This connects cognitive planning to the existing worker router. It does
+    not acquire a lease, invoke a worker, execute a tool, or grant authority.
+    """
+    raw = dict(job_data or {})
+    authority = _text(raw.get("authority") or "observe").lower()
+    if authority not in {"observe", "internal_write"}:
+        raise ValueError("AGI dispatch preview permits observe/internal_write only")
+
+    source_ref = _text(raw.get("source_ref"))
+    success_condition = _text(raw.get("success_condition"))
+    allowed_paths = tuple(
+        _text(value) for value in raw.get("allowed_paths", ()) if _text(value)
+    )
+    required_tests = tuple(
+        _text(value) for value in raw.get("required_tests", ()) if _text(value)
+    )
+    if not source_ref:
+        raise ValueError("execution route source_ref required")
+    if not success_condition:
+        raise ValueError("execution route success_condition required")
+    if authority == "internal_write":
+        if not allowed_paths:
+            raise ValueError("internal_write route requires explicit allowed_paths")
+        if not required_tests:
+            raise ValueError("internal_write route requires required_tests")
+
+    job = ExecutionJob(
+        job_id=_text(raw.get("job_id")),
+        capability=_text(raw.get("capability")),
+        department=_text(raw.get("department")),
+        risk_class=_text(raw.get("risk_class") or "low").lower(),
+        authority=authority,
+        source_ref=source_ref,
+        allowed_paths=allowed_paths,
+        evidence_domains=tuple(
+            _text(value) for value in raw.get("evidence_domains", ()) if _text(value)
+        ),
+        success_condition=success_condition,
+        required_tests=required_tests,
+        traceparent=_text(raw.get("traceparent")) or None,
+    )
+    decision = route_execution_job(
+        job,
+        unavailable_workers=frozenset(
+            _text(value) for value in unavailable_workers if _text(value)
+        ),
+        leased_worker_keys=frozenset(
+            _text(value) for value in leased_worker_keys if _text(value)
+        ),
+    )
+    return {
+        "schema_version": "empire.agi_execution_route_preview.v1",
+        "job": {
+            "job_id": job.job_id,
+            "capability": job.capability,
+            "department": job.department,
+            "risk_class": job.risk_class,
+            "authority": job.authority,
+            "source_ref": job.source_ref,
+            "allowed_paths": list(job.allowed_paths),
+            "evidence_domains": list(job.evidence_domains),
+            "success_condition": job.success_condition,
+            "required_tests": list(job.required_tests),
+            "traceparent": job.traceparent,
+        },
+        "route": decision.as_dict(),
+        "execution_performed": False,
+        "lease_acquired": False,
+        "authority_expanded": False,
+        "execution_authority": "none",
+    }
+
+
 def build_agi_orchestration_packet(
     *,
     task_id: str,
@@ -291,6 +373,7 @@ def build_agi_orchestration_packet(
     economic_memory: Mapping[str, Any] | None = None,
     entity_refs: Sequence[str] = (),
     topic_keys: Sequence[str] = (),
+    execution_job: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build one auditable AGI orchestration packet."""
     task_id = _text(task_id)
@@ -328,6 +411,11 @@ def build_agi_orchestration_packet(
         topic_keys=topic_keys,
         max_items_per_type=20,
     )
+    execution_route_preview = (
+        build_execution_route_preview(execution_job)
+        if execution_job is not None
+        else None
+    )
 
     unresolved_unknowns = [
         {
@@ -356,6 +444,7 @@ def build_agi_orchestration_packet(
         "candidate_workstreams": workstreams,
         "recommended_cognitive_workstream": workstreams[0],
         "memory_query": memory_query,
+        "execution_route_preview": execution_route_preview,
         "verification_requirements": {
             "independent_verifier": True,
             "evidence_check": True,
