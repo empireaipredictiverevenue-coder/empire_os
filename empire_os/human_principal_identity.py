@@ -102,6 +102,25 @@ def _json_object(raw: bytes) -> dict[str, Any]:
     return value
 
 
+def _credential_permissions_are_safe(
+    directory_mode: int,
+    file_mode: int,
+    *,
+    delivered_by_systemd: bool,
+) -> bool:
+    if delivered_by_systemd:
+        return not (
+            file_mode & 0o077
+            or file_mode & 0o222
+            or directory_mode & 0o077
+        )
+    return not (
+        file_mode & 0o077
+        or file_mode & 0o222
+        or directory_mode & 0o077
+    )
+
+
 def load_human_principal_hmac_key(
     credential_directory: str | Path | None = None,
 ) -> bytes:
@@ -135,18 +154,9 @@ def load_human_principal_hmac_key(
     stat = path.stat()
     directory_mode = directory.stat().st_mode & 0o777
     file_mode = stat.st_mode & 0o777
-    if delivered_by_systemd:
-        # systemd-delivered key material must not be readable or writable by
-        # group/other principals, and the credential directory must not be
-        # traversable or listable by them.
-        unsafe = (
-            bool(file_mode & 0o077)
-            or bool(file_mode & 0o222)
-            or bool(directory_mode & 0o077)
-        )
-    else:
-        unsafe = bool(file_mode & 0o077) or bool(file_mode & 0o222) or bool(directory_mode & 0o077)
-    if unsafe or not 32 <= stat.st_size <= 128:
+    if not _credential_permissions_are_safe(
+        directory_mode, file_mode, delivered_by_systemd=delivered_by_systemd
+    ) or not 32 <= stat.st_size <= 128:
         raise HumanPrincipalEvidenceError("human_principal_hmac_key_permissions_or_size_invalid")
     try:
         key = path.read_bytes()
