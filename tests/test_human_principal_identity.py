@@ -105,6 +105,26 @@ def test_signed_identity_assertion_verifies_exact_tenant_and_returns_minimal_cla
     assert "principal_id_hmac_sha256" not in result
 
 
+
+def test_identity_assertion_rejects_self_attestation_by_identity_verifier():
+    private = Ed25519PrivateKey.generate()
+    claims = {
+        "iss": identity.SignedHumanPrincipalEvidenceVerifier.ISSUER,
+        "aud": identity.SignedHumanPrincipalEvidenceVerifier.AUDIENCE,
+        "sub": VERIFIER,
+        "tenant_id": TENANT,
+        "principal_id": PRINCIPAL,
+        "evidence_ref": "identity-evidence:case-000000000001",
+        "verified_at": datetime.fromtimestamp(NOW - 3600, timezone.utc).isoformat(),
+        "iat": NOW,
+        "nbf": NOW,
+        "exp": NOW + 240,
+        "jti": "identity-assertion-00000002",
+    }
+    with pytest.raises(identity.HumanPrincipalEvidenceError, match="must_differ_from_verifier"):
+        _verifier(private)(_signed_token(private, claims=claims))
+
+
 def test_identity_assertion_rejects_wrong_tenant_and_untrusted_signer():
     private = Ed25519PrivateKey.generate()
     token = _signed_token(private)
