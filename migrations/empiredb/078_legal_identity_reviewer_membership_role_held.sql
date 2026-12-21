@@ -44,6 +44,12 @@ BEGIN
      'empire_crm_tenant_memberships_role_check' THEN
     RAISE EXCEPTION 'CRM078_UNEXPECTED_MEMBERSHIP_ROLE_CONSTRAINT';
   END IF;
+END;
+$guard$;
+
+SET LOCAL ROLE empiredb_migrator;
+DO $rows$
+BEGIN
   IF EXISTS (
     SELECT 1 FROM public.empire_crm_tenant_memberships
     WHERE role='legal_identity_reviewer'
@@ -51,9 +57,8 @@ BEGIN
     RAISE EXCEPTION 'CRM078_EXISTING_LEGAL_REVIEWER_ROWS_REQUIRE_RECONCILIATION';
   END IF;
 END;
-$guard$;
+$rows$;
 
-SET LOCAL ROLE empiredb_migrator;
 ALTER TABLE public.empire_crm_tenant_memberships
   DROP CONSTRAINT empire_crm_tenant_memberships_role_check;
 ALTER TABLE public.empire_crm_tenant_memberships
