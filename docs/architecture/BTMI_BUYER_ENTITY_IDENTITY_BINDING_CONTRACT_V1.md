@@ -54,6 +54,16 @@ The existing `gtm_research_reviewer` role remains restricted to `gtm:independent
 
 The signed Ed25519 attestation includes the packet's canonical `tenant_id`; the verifier rejects any tenant mismatch before reviewer authority is consulted. The `BuyerEntityCanonicalReviewerMembership` adapter receives both reviewer and packet tenant, reuses the existing dedicated `EmpireDbCrmMembershipReader`, binds lookup to the expected tenant, and requires an active membership with the exact legal reviewer role and scope. It fails closed for revoked, wrong-tenant, wrong-role or over-privileged memberships. It does not accept caller-supplied membership or a GTM research reviewer.
 
+The required `load_human_principal(subject, tenant_id)` server callback must return exactly:
+- `subject`: exact canonical account subject;
+- `tenant_id`: the authenticated packet tenant;
+- `principal_id_sha256`: canonical 64-character lowercase SHA-256 identity digest;
+- `evidence_ref`: immutable source evidence reference;
+- `verified_at`: timezone-aware verification timestamp, not in the future;
+- `active`: exactly `true`.
+
+The callback must derive these fields from a trusted first-party human-identity authority, not request data, email-domain heuristics or the reviewer membership role itself. Both reviewer and collector records are required. Missing, inactive, malformed, stale/invalid, cross-tenant or same-principal records fail closed.
+
 **Human-independence gate:** the verifier now requires a separate server-owned human-principal resolver for both reviewer and evidence collector. Each record must be active, tenant-bound, verified, carry a canonical SHA-256 principal identity and immutable evidence reference; the two principal identities must differ. The verifier only returns `reviewer_independent=true` when this check passes. No production resolver is configured, so packet admission remains held. The existing GTM reviewer authority bundle carries reviewer principal hashes but has no collector-principal mapping and cannot satisfy this requirement alone. Do not treat a valid Ed25519 signature or separate account as sufficient.
 
 Migration `078_legal_identity_reviewer_membership_role_held.sql` extends the existing 041 membership role constraint. It is prepared only and unapplied. No reviewer membership, identity, key, credential, production directory or verifier instance is provisioned. Do not reuse the GTM research role or broaden existing roles as a shortcut.
