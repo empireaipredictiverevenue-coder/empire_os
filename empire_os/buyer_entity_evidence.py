@@ -390,7 +390,10 @@ def admit_buyer_entity_evidence_packet(
         or decision.get("reviewer_authorised") is not True
         or decision.get("reviewer_independent") is not True
         or decision.get("reviewer_human_independence_verified") is not True
-        or not str(decision.get("reviewer_independence_evidence_ref") or "").strip()
+        or not isinstance(decision.get("reviewer_independence_evidence_ref"), Mapping)
+        or set(decision.get("reviewer_independence_evidence_ref", {})) != {"reviewer", "collector"}
+        or any(not isinstance(value, str) or not value.strip()
+               for value in decision.get("reviewer_independence_evidence_ref", {}).values())
         or not str(decision.get("attestation_id") or "").strip()
     ):
         return {
