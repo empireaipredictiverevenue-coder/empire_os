@@ -113,6 +113,33 @@ class TestTenantStore:
         assert s.usage_for_period(t.tenant_id, "cycles") == 8
 
 
+def test_whitelabel_shares_tenant_database(tmp_path, monkeypatch):
+    from empire_os import whitelabel
+
+    db = str(tmp_path / "shared.db")
+    monkeypatch.setenv("EMPIRE_DB_PATH", db)
+    store = TenantStore(db)
+    tenant = store.create_tenant("Acme", "ops@acme.com")
+
+    whitelabel.set_brand(
+        tenant.tenant_id,
+        "Acme Cloud",
+        logo_url="https://example.com/logo.svg",
+        primary_color="#123456",
+        domain="cloud.acme.example",
+        config={"edition": "enterprise"},
+    )
+
+    assert whitelabel.get_brand(tenant.tenant_id) == {
+        "brand_name": "Acme Cloud",
+        "logo_url": "https://example.com/logo.svg",
+        "primary_color": "#123456",
+        "domain": "cloud.acme.example",
+        "config": {"edition": "enterprise"},
+    }
+    assert store.get_tenant(tenant.tenant_id) is not None
+
+
 class TestCheckQuota:
     def test_free_plan_under_limit(self, tmp_path):
         s = TenantStore(str(tmp_path / "test.db"))
