@@ -135,7 +135,7 @@ CREATE TABLE IF NOT EXISTS si_subscription (
     price_cents      INTEGER NOT NULL,
     status           TEXT NOT NULL DEFAULT 'pending',  -- pending | active | past_due | cancelled
     payment_method   TEXT NOT NULL DEFAULT 'paypal',    -- paypal | crypto_usdc
-    payment_ref      TEXT,                              -- paypal_sub_id or tx_hash
+    payment_ref      TEXT,                              -- provider request ID while pending; settlement reference after activation
     started_at       TEXT NOT NULL,
     current_period_end TEXT NOT NULL,
     created_at       TEXT NOT NULL,
