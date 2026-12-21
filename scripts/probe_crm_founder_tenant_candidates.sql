@@ -84,8 +84,9 @@ bounded AS (
 SELECT jsonb_pretty(jsonb_build_object(
   'schema','empire.crm.founder_candidate_inventory.v1',
   'mode','OBSERVE',
-  'canonical_db',current_database()='empiredb'
-      OR current_database()='crm_membership_fixture',
+  -- A disposable fixture is not the canonical production database.
+  'canonical_db',current_database()='empiredb',
+  'fixture_database',current_database()='crm_membership_fixture',
   'query_transaction_read_only',current_setting('transaction_read_only')='on',
   'writes_performed',false,'logins_enabled',false,
   'customer_credentials_read',false,'private_email_read',false,
