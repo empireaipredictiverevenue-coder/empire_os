@@ -365,6 +365,32 @@ def build_btmi_customer_diagnostic_preview(
                     "allocation, not the buyer's own business identity"
                 ),
             },
+            "candidate_stage_relationships": [
+                {
+                    "source": "migrations/empiredb/010_buyer_review_scout_parity.sql:buyer_scout_candidates",
+                    "fields": [
+                        "canonical_buyer_id",
+                        "canonical_prospect_id",
+                    ],
+                    "status": "CANDIDATE_RECONCILIATION_NOT_CANONICAL_ENTITY_BINDING",
+                    "limitations": [
+                        "no entity_id or tenant_id on the candidate row",
+                        "candidate reconciliation is not an independently verified buyer-to-business ownership relationship",
+                    ],
+                },
+                {
+                    "source": "migrations/empiredb/010_buyer_review_scout_parity.sql:buyer_candidate_reviews",
+                    "fields": [
+                        "prospect_id",
+                        "entity_id",
+                    ],
+                    "status": "PROSPECT_REVIEW_ASSOCIATION_NOT_BUYER_BINDING",
+                    "limitations": [
+                        "no buyer_id or tenant_id on the review row",
+                        "reviewed entity is attached to the prospect under review, not proven to be the buyer organisation",
+                    ],
+                },
+            ],
             "canonical_buyer_entity_link_found": False,
             "tenant_entity_binding_to_buyer_link_found": False,
             "lead_allocation_is_customer_identity_evidence": False,
