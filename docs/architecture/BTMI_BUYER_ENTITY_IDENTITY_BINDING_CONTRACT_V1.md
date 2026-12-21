@@ -1,6 +1,6 @@
 # BTMI Buyer-to-Entity Identity Binding Contract V1
 
-**Status:** migration 077 and the tenant-scoped reader are prepared but unapplied. Exact UK registry lookup and a digest-bound evidence packet/review gate are implemented in source. No trusted reviewer signature verifier, evidence writer, runtime activation or customer diagnostic authority is configured.
+**Status:** migration 077 and the tenant-scoped reader are prepared but unapplied. Exact UK registry lookup and a digest-bound evidence packet/review gate are implemented in source. The Ed25519 reviewer verifier is implemented, but no trusted reviewer keys/key lifecycle, evidence writer, runtime activation or customer diagnostic authority is configured.
 
 ## Purpose
 
@@ -16,7 +16,7 @@ Only one current verified `contracting_entity` binding may be admitted per tenan
 
 ## Evidence admission contract
 
-The packet builder in `empire_os/buyer_entity_evidence.py` requires:
+The packet builder in `empire_os/buyer_entity_evidence.py` requires an evidence-collector identity from the trusted intake context and:
 
 1. Exact legal registration identifier and jurisdiction from an authoritative registry.
 2. Exact registered legal name and current active registry status.
@@ -38,7 +38,7 @@ No US or other jurisdiction-specific exact registry adapter has been established
 
 ### Independent reviewer attestation
 
-`admit_buyer_entity_evidence_packet()` recomputes the packet digest and requires an injected trusted verifier to validate an attestation over that exact digest. The verifier result must establish:
+`SignedBuyerEntityReviewerVerifier` reuses the existing EmpireOS Ed25519 approach: pinned public keys, a pinned key-ID-to-reviewer identity map, strict compact signed-token parsing, exact audience/scope/digest binding, a short token lifetime and a unique attestation ID. `admit_buyer_entity_evidence_packet()` recomputes the packet digest and requires this verifier to validate an attestation over that exact digest. The verifier also rejects a reviewer who is the evidence collector. The verified result must establish:
 
 - a valid signature;
 - an `APPROVE` decision for `buyer_entity_contracting_binding`;
@@ -46,7 +46,7 @@ No US or other jurisdiction-specific exact registry adapter has been established
 - an authorised and independent reviewer identity;
 - review timestamp and unique attestation reference.
 
-No trusted signature verifier, reviewer key registry, reviewer identity or key provisioning is currently implemented. The default result is `HOLD_TRUSTED_REVIEWER_NOT_CONFIGURED`. The callback is an internal server-owned trust boundary and must never be supplied by a client or untrusted caller. Unit-test callbacks prove only the interface contract, not production cryptographic verification.
+The Ed25519 verifier implementation exists, but no trusted reviewer public keys, reviewer key lifecycle, reviewer identity provisioning or production verifier instance is configured. The default result is `HOLD_TRUSTED_REVIEWER_NOT_CONFIGURED`. The verifier callback is an internal server-owned trust boundary and must never be supplied by a client or untrusted caller. Unit tests use ephemeral keys to prove signature verification mechanics, not production trust-anchor custody.
 
 ## Tenant-safe read boundary
 
@@ -76,7 +76,7 @@ A lead buyer, broker or intermediary must not be linked to a downstream prospect
 
 - `migrations/empiredb/077_buyer_entity_identity_binding_reader_held.sql` defines the buyer/entity relationship and narrow reader. It is prepared only and depends on the existing trusted tenant resolver and migration 076 boundary.
 - `PostgresRevenueCrmRepository.buyer_entity_identity_binding()` reuses the dedicated CRM login check and read-only transaction. It accepts only a buyer UUID, never a tenant argument.
-- `tests/test_btmi_buyer_entity_binding_reader.py` and `tests/test_buyer_entity_evidence.py` cover the read boundary, exact registry lookup, packet matching, freshness, tampering and reviewer-attestation contract. Both are included in Fast Gate.
+- `tests/test_btmi_buyer_entity_binding_reader.py` and `tests/test_buyer_entity_evidence.py` cover the read boundary, exact registry lookup, packet matching, freshness, tampering, Ed25519 signature verification, reviewer independence and token lifetime. Both are included in Fast Gate.
 - A stored `verification_state='verified'` is not self-authenticating. Migration 077 has no evidence writer, and the source has no production signature verifier. Do not insert or mark any row verified until those controls are implemented and authorised.
 
 **Current hold:** migration 077 unapplied; no live database or customer data accessed; no reviewer credentials or signing keys provisioned; no evidence written; no customer mandate or diagnostic authority established.
