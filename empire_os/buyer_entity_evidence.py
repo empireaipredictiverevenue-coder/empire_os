@@ -143,10 +143,13 @@ def build_buyer_entity_evidence_packet(
         raise BuyerEntityEvidenceError("registry_jurisdiction_mismatch")
     if str(registry.get("company_number") or "").upper() != reg_id:
         raise BuyerEntityEvidenceError("registry_registration_id_mismatch")
-    if _legal_name(registry.get("registered_legal_name")) != _legal_name(
-        registry.get("registered_legal_name")
+    if jurisdiction_code == "GB" and not _COMPANY_NUMBER.fullmatch(reg_id):
+        raise BuyerEntityEvidenceError("uk_company_number_format_invalid")
+    if jurisdiction_code == "GB" and (
+        registry.get("registry") != "companies_house"
+        or registry.get("source_adapter") != "companies_house_exact_company_number"
     ):
-        raise BuyerEntityEvidenceError("registry_legal_name_invalid")
+        raise BuyerEntityEvidenceError("uk_registry_exact_number_adapter_required")
     registry_receipt = {
         "registry": _text(registry.get("registry"), "registry", maximum=80),
         "jurisdiction": jurisdiction_code,
@@ -244,6 +247,7 @@ def admit_buyer_entity_evidence_packet(
     if not isinstance(packet, Mapping):
         raise BuyerEntityEvidenceError("evidence_packet_required")
     candidate = dict(packet)
+    attestation = candidate.pop("review_attestation", None)
     supplied_digest = _digest(candidate.pop("packet_sha256", None), "packet_sha256")
     actual_digest = hashlib.sha256(
         json.dumps(candidate, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -265,7 +269,6 @@ def admit_buyer_entity_evidence_packet(
             "execution_authority": "none",
         }
 
-    attestation = candidate.get("review_attestation")
     if not isinstance(attestation, Mapping):
         return {
             "status": "HOLD_SIGNED_REVIEW_ATTESTATION_MISSING",
