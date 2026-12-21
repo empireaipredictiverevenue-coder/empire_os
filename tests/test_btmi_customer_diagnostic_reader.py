@@ -125,6 +125,27 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert review["status"] == (
         "PROSPECT_REVIEW_ASSOCIATION_NOT_BUYER_BINDING"
     )
+    contextual = identity_join["contextual_buyer_entity_relationships"]
+    closer = next(item for item in contextual if item["source"].endswith(":closer_cases"))
+    assert closer["fields"] == [
+        "buyer_id", "entity_id", "prospect_id", "outbound_intent_id", "reply_id",
+    ]
+    assert closer["status"] == "CLOSER_CASE_CONTEXT_NOT_BUYER_OWNERSHIP"
+    conversation = next(
+        item for item in contextual
+        if item["source"].endswith(":empire_conversations")
+    )
+    assert conversation["status"] == "CONVERSATION_CONTEXT_NOT_BUYER_OWNERSHIP"
+    commercial = next(
+        item for item in contextual
+        if item["source"].endswith(":commercial_evidence_registry")
+    )
+    assert commercial["status"] == (
+        "COMMERCIAL_EVIDENCE_LINEAGE_NOT_BUYER_ENTITY_BINDING"
+    )
+    assert identity_join["buyer_base_identity_fields"] == [
+        "buyer_name", "email", "contact_name", "org_id",
+    ]
     assert identity_join["canonical_buyer_entity_link_found"] is False
     assert identity_join["tenant_entity_binding_to_buyer_link_found"] is False
     assert identity_join["lead_allocation_is_customer_identity_evidence"] is False
