@@ -203,3 +203,23 @@ def test_agi_orchestrator_rejects_external_execution_authority():
                 "success_condition": "No external action in preview.",
             }
         )
+
+
+def test_agi_orchestrator_rejects_string_as_path_list():
+    import pytest
+
+    from empire_os.agi_orchestrator import build_execution_route_preview
+
+    with pytest.raises(ValueError, match="allowed_paths must be a sequence"):
+        build_execution_route_preview(
+            {
+                "job_id": "athena-code-3",
+                "capability": "backend_code",
+                "department": "Engineering",
+                "authority": "internal_write",
+                "source_ref": "plan:athena:code:3",
+                "allowed_paths": "empire_os/agi_orchestrator.py",
+                "success_condition": "Focused regression tests pass.",
+                "required_tests": ["tests/test_agi_orchestrator.py"],
+            }
+        )
