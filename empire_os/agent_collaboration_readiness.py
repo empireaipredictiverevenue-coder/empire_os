@@ -42,12 +42,16 @@ def review_existing_agent_collaboration(
                 and worker.role == role
                 for worker in MANAGED_WORKERS
             ),
-            "dedicated_role_adapter_registered": False,
+            "dedicated_role_adapter_registered": role in BTMI_ROLE_ADAPTERS,
             "credential_provisioned": False,
             "runtime_process_inspected": False,
             "message_delivery_verified": False,
             "execution_authority": "none",
-            "status": "DECLARED_RUNTIME_NOT_BOUND",
+            "status": (
+                "ADAPTER_REGISTERED_RUNTIME_NOT_BOUND"
+                if role in BTMI_ROLE_ADAPTERS
+                else "DECLARED_RUNTIME_NOT_BOUND"
+            ),
         }
         for role in btmi_role_names
     }
