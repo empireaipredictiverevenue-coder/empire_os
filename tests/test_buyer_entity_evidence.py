@@ -299,6 +299,8 @@ def test_verified_state_requires_trusted_attestation_over_exact_packet_digest():
     assert decision["status"] == "VERIFIED_FOR_CONTRACTING_ENTITY_BINDING"
     assert decision["admission_state"] == "VERIFIED"
     assert decision["verified_by"] == "trusted-reviewer:legal-ops-1"
+    assert decision["reviewer_human_independence_verified"] is True
+    assert set(decision["reviewer_independence_evidence_ref"]) == {"reviewer", "collector"}
     assert decision["database_write_performed"] is False
     assert decision["customer_mandate_proven"] is False
     assert decision["execution_authority"] == "none"
@@ -445,6 +447,8 @@ def test_pinned_ed25519_reviewer_verifier_accepts_only_distinct_human_principals
     )
     assert admitted["status"] == "VERIFIED_FOR_CONTRACTING_ENTITY_BINDING"
     assert admitted["verified_by"] == "reviewer:legal-ops-1"
+    assert admitted["reviewer_human_independence_verified"] is True
+    assert set(admitted["reviewer_independence_evidence_ref"]) == {"reviewer", "collector"}
     assert admitted["database_write_performed"] is False
     assert admitted["database_write_performed"] is False
 
