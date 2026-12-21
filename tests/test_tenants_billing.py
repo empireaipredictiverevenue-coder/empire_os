@@ -217,6 +217,107 @@ class TestCryptoConfig:
 
 
 class TestCryptoPaymentRequest:
+    def test_verifies_finalized_sender_debit_vault_credit_and_memo(self, monkeypatch):
+        import io
+
+        memo = "empire-os:tenant1:starter:request1"
+        rpc_result = {
+            "result": {
+                "meta": {
+                    "err": None,
+                    "preTokenBalances": [
+                        {"accountIndex": 0, "owner": "sender", "mint": "mint",
+                         "uiTokenAmount": {"amount": "200000000"}},
+                        {"accountIndex": 1, "owner": "vault", "mint": "mint",
+                         "uiTokenAmount": {"amount": "0"}},
+                    ],
+                    "postTokenBalances": [
+                        {"accountIndex": 0, "owner": "sender", "mint": "mint",
+                         "uiTokenAmount": {"amount": "100000000"}},
+                        {"accountIndex": 1, "owner": "vault", "mint": "mint",
+                         "uiTokenAmount": {"amount": "100000000"}},
+                    ],
+                },
+                "transaction": {
+                    "message": {
+                        "instructions": [
+                            {"program": "spl-memo", "parsed": {
+                                "type": "memo", "info": {"memo": memo},
+                            }},
+                        ],
+                    },
+                },
+            },
+        }
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(rpc_result).encode()
+
+        def fake_urlopen(request, timeout):
+            payload = json.loads(request.data.decode())
+            assert payload["params"][1]["commitment"] == "finalized"
+            return FakeResponse()
+
+        monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+        cfg = CryptoConfig(vault_wallet="vault", usdc_mint="mint")
+
+        result = verify_crypto_payment(
+            cfg, "signature", 10000, memo, "sender",
+        )
+        assert result["verified"] is True
+        assert result["amount_cents"] == 10000
+
+    def test_rejects_crypto_sender_wallet_mismatch(self, monkeypatch):
+        import io
+
+        rpc_result = {
+            "result": {
+                "meta": {
+                    "err": None,
+                    "preTokenBalances": [
+                        {"accountIndex": 0, "owner": "actual-sender", "mint": "mint",
+                         "uiTokenAmount": {"amount": "200000000"}},
+                        {"accountIndex": 1, "owner": "vault", "mint": "mint",
+                         "uiTokenAmount": {"amount": "0"}},
+                    ],
+                    "postTokenBalances": [
+                        {"accountIndex": 0, "owner": "actual-sender", "mint": "mint",
+                         "uiTokenAmount": {"amount": "100000000"}},
+                        {"accountIndex": 1, "owner": "vault", "mint": "mint",
+                         "uiTokenAmount": {"amount": "100000000"}},
+                    ],
+                },
+                "transaction": {"message": {"instructions": [
+                    {"parsed": {"type": "memo", "info": {"memo": "expected"}}}
+                ]}},
+            },
+        }
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(rpc_result).encode()
+
+        monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout: FakeResponse())
+        result = verify_crypto_payment(
+            CryptoConfig(vault_wallet="vault", usdc_mint="mint"),
+            "signature", 10000, "expected", "spoofed-sender",
+        )
+        assert result == {"verified": False, "error": "sender_wallet_mismatch"}
+
+
     def test_builds_request(self):
         cfg = CryptoConfig(vault_wallet="vault_addr")
         req = crypto_payment_request(cfg, 10000, "t1", "starter", "monthly")
