@@ -240,3 +240,9 @@ Not authorised by this approval: merging PRs, production deployment/activation, 
 - The customer preview exposes conversation, closer-case, fulfilment, buyer-capacity, Empire offer-price and deal-probability fields only as Empire-side pipeline context. These fields do not satisfy customer operational or financial performance requirements. Customer recognised revenue and realised gross profit remain unpopulated and unverified.
 - CRM journey IDs are projection keys copied from the canonical prospect projection, not independently fetched source references. The preview marks underlying source records as not read and record identities as not independently verified.
 - Regression tests enforce these boundaries. The implementation remains source-only; CI for the latest head `71486d4` is pending, and no live customer read or production activation is claimed.
+
+### Customer evidence source inventory addendum (21 December 2026)
+
+- BTMI now reports the existing customer finance and operations source candidates separately from evidence admitted to a diagnosis. The predictive revenue event reader remains held/prepared-only and single-event scoped; the paid-search reader is one-order readback; Economic Signal Fabric is a signal reader with unknown binding kind; Revenue Pulse is an internal aggregate snapshot. None is treated as a complete customer ledger.
+- The existing customer-success retention/expansion component validates caller-supplied evidence and freshness; it does not retrieve the underlying customer records. CRM prospect journey fields remain Empire pipeline context, not customer operations.
+- The source inventory is static code inspection only. It makes no live database connection or extra customer read, and both financial and operational customer evidence remain inadmissible. Regression tests enforce these classifications.
