@@ -628,6 +628,70 @@ def default_departments() -> tuple[DepartmentSpec, ...]:
     )
 
 
+
+# Role-to-component scope is a routing contract, not component ownership,
+# worker identity, credential provisioning or execution authority.
+_BTMI_ROLE_COMPONENTS: dict[str, tuple[str, ...]] = {
+    "business_diagnostics": (
+        "opportunity_factory", "identity_enrichment", "revenue_pulse",
+    ),
+    "transformation_programme": (
+        "astra_executive", "fulfilment_readiness", "ops_sentinel",
+    ),
+    "managed_services": (
+        "fulfilment_readiness", "conversation_os", "revenue_crm",
+    ),
+    "ai_workforce_supervision": (
+        "astra_executive", "ops_sentinel",
+    ),
+    "customer_outcomes": (
+        "revenue_crm", "conversation_os", "revenue_pulse",
+    ),
+    "service_quality": (
+        "ops_sentinel", "fulfilment_readiness",
+    ),
+    "service_economics": (
+        "commercial_product_catalog", "commercial_terms", "revenue_pulse",
+    ),
+}
+
+
+def department_role_component_contracts(
+    department_key: str = "business_transformation_managed_intelligence",
+) -> dict[str, Any]:
+    """Return declared role scopes; never provisions or activates a worker."""
+    department = department_map().get(str(department_key).strip())
+    if department is None:
+        raise ValueError("unknown_department")
+    if department.key != "business_transformation_managed_intelligence":
+        raise ValueError("role_component_contract_not_defined")
+    declared_roles = set(department.agent_roles)
+    if set(_BTMI_ROLE_COMPONENTS) != declared_roles:
+        raise ValueError("role_component_contract_role_mismatch")
+    contracts: dict[str, dict[str, Any]] = {}
+    for role, components in sorted(_BTMI_ROLE_COMPONENTS.items()):
+        if not components or len(set(components)) != len(components):
+            raise ValueError("invalid_role_component_scope")
+        if not set(components).issubset(set(department.components)):
+            raise ValueError("role_component_outside_department_scope")
+        contracts[role] = {
+            "department_key": department.key,
+            "role": role,
+            "allowed_components": list(components),
+            "initial_operating_mode": "OBSERVE",
+            "execution_authority": "none",
+            "worker_instance_provisioned": False,
+            "credentials_provisioned": False,
+            "component_ownership_transferred": False,
+        }
+    return {
+        "schema_version": "empire.department_role_component_contracts.v1",
+        "department_key": department.key,
+        "status": "DECLARED_NOT_ACTIVATED",
+        "contracts": contracts,
+    }
+
+
 def department_map() -> dict[str, DepartmentSpec]:
     return {row.key: row for row in default_departments()}
 
