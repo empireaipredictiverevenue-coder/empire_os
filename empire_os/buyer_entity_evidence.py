@@ -20,6 +20,9 @@ from urllib.parse import urlsplit
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+from empire_os.revenue_crm_signed_auth import EmpireDbCrmMembershipReader
+from empire_os.saas_scale import TenantMembership
+
 
 class BuyerEntityEvidenceError(ValueError):
     """Buyer/entity evidence packet is malformed or fails closed."""
@@ -409,6 +412,59 @@ def admit_buyer_entity_evidence_packet(
         "execution_authority": "none",
     }
 
+
+
+class BuyerEntityCanonicalReviewerMembership:
+    """Resolve current legal-review authority through canonical tenant membership.
+
+    This adapter accepts only EmpireOS's existing dedicated, least-privilege
+    membership reader. It never trusts a roster, token claim or caller role as
+    a substitute for the current tenant membership record.
+    """
+
+    REVIEWER_ROLE = "legal_identity_reviewer"
+    REVIEW_SCOPE = "buyer_entity_contracting_binding"
+
+    def __init__(
+        self,
+        *,
+        authoritative_reader: EmpireDbCrmMembershipReader,
+        expected_tenant: str,
+    ) -> None:
+        if type(authoritative_reader) is not EmpireDbCrmMembershipReader:
+            raise ValueError("existing_canonical_membership_reader_required")
+        tenant = _uuid_text(expected_tenant, "reviewer_tenant_id")
+        if tenant != expected_tenant:
+            raise ValueError("canonical_reviewer_tenant_required")
+        self._reader = authoritative_reader
+        self._tenant = tenant
+
+    def __call__(self, reviewer_id: str) -> Mapping[str, Any] | None:
+        if not isinstance(reviewer_id, str) or not reviewer_id.strip():
+            return None
+        try:
+            membership = self._reader(reviewer_id, self._tenant)
+            if (
+                not isinstance(membership, TenantMembership)
+                or membership.user_id != reviewer_id
+                or membership.tenant_id != self._tenant
+                or membership.status != "active"
+                or membership.role != self.REVIEWER_ROLE
+                or membership.can(self.REVIEW_SCOPE) is not True
+                or membership.can("read") is not False
+                or membership.can("admin") is not False
+                or membership.can("manage_members") is not False
+                or membership.can("operate") is not False
+            ):
+                return None
+            return {
+                "reviewer_id": reviewer_id,
+                "active": True,
+                "role": self.REVIEWER_ROLE,
+                "scopes": [self.REVIEW_SCOPE],
+            }
+        except Exception:
+            return None
 
 
 class SignedBuyerEntityReviewerVerifier:
