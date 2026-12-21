@@ -223,6 +223,9 @@ def verify_crypto_payment(cfg: CryptoConfig, tx_signature: str,
 
     Returns: {"verified": bool, "amount_usdc": float, "details": ...}
     """
+    if not cfg.vault_wallet or not sender_wallet or expected_amount_cents <= 0:
+        return {"verified": False, "error": "invalid_verification_parameters"}
+
     payload = {
         "jsonrpc": "2.0",
         "id": 1,
@@ -247,12 +250,12 @@ def verify_crypto_payment(cfg: CryptoConfig, tx_signature: str,
         return {"verified": False, "error": "tx_not_found"}
 
     # Walk meta + transaction for the transfer details
-    meta = result.get("meta", {})
+    meta = result.get("meta") or {}
     if meta.get("err"):
         return {"verified": False, "error": "tx_failed_on_chain"}
 
-    pre_balances = meta.get("preTokenBalances", [])
-    post_balances = meta.get("postTokenBalances", [])
+    pre_balances = meta.get("preTokenBalances") or []
+    post_balances = meta.get("postTokenBalances") or []
 
     # Match token-account balances by account index. Require both a debit
     # from the declared sender wallet and a credit to the configured vault.
@@ -288,7 +291,8 @@ def verify_crypto_payment(cfg: CryptoConfig, tx_signature: str,
             "expected_cents": expected_amount_cents,
         }
 
-    message = result.get("transaction", {}).get("message", {})
+    transaction = result.get("transaction") or {}
+    message = transaction.get("message") or {}
     memo_found = False
     for ix in message.get("instructions", []):
         parsed = ix.get("parsed")
