@@ -173,7 +173,8 @@ def test_hmac_key_loader_accepts_only_private_test_credential_file(tmp_path):
         identity.load_human_principal_hmac_key(tmp_path)
 
 
-def test_writer_uses_only_dedicated_session_and_narrow_database_function():
+def test_writer_uses_only_dedicated_session_and_narrow_database_function(monkeypatch):
+    monkeypatch.setattr(identity, "load_human_principal_hmac_key", lambda: HMAC_KEY)
     private = Ed25519PrivateKey.generate()
     verifier = _verifier(private)
     token = _signed_token(private)
@@ -197,7 +198,6 @@ def test_writer_uses_only_dedicated_session_and_narrow_database_function():
         dsn="host=fixture dbname=held user=empire_human_principal_writer_login",
         expected_tenant=TENANT,
         verifier=verifier,
-        hmac_key_loader=lambda: HMAC_KEY,
         connect_factory=lambda _: connection,
     )
     result = writer.write(token)
@@ -212,7 +212,8 @@ def test_writer_uses_only_dedicated_session_and_narrow_database_function():
     assert len(cursor.calls[2][1]) == 8
 
 
-def test_writer_rejects_wrong_database_login_before_loading_key_or_calling_function():
+def test_writer_rejects_wrong_database_login_before_loading_key_or_calling_function(monkeypatch):
+    monkeypatch.setattr(identity, "load_human_principal_hmac_key", lambda: pytest.fail("key must not load for wrong DB login"))
     private = Ed25519PrivateKey.generate()
     verifier = _verifier(private)
     cursor = FakeCursor([("empire_crm_membership_login",)])
@@ -220,7 +221,6 @@ def test_writer_rejects_wrong_database_login_before_loading_key_or_calling_funct
         dsn="host=fixture dbname=held user=wrong",
         expected_tenant=TENANT,
         verifier=verifier,
-        hmac_key_loader=lambda: pytest.fail("key must not load for wrong DB login"),
         connect_factory=lambda _: FakeConnection(cursor),
     )
     with pytest.raises(identity.HumanPrincipalEvidenceError, match="database_identity_required"):
@@ -236,7 +236,6 @@ def test_writer_rejects_verifier_tenant_mismatch_and_missing_dsn():
             dsn="fixture",
             expected_tenant="00000000-0000-0000-0000-000000000102",
             verifier=_verifier(private),
-            hmac_key_loader=lambda: HMAC_KEY,
             connect_factory=lambda _: None,
         )
     with pytest.raises(ValueError, match="DSN required"):
@@ -244,7 +243,6 @@ def test_writer_rejects_verifier_tenant_mismatch_and_missing_dsn():
             dsn="",
             expected_tenant=TENANT,
             verifier=_verifier(private),
-            hmac_key_loader=lambda: HMAC_KEY,
             connect_factory=lambda _: None,
         )
 
@@ -262,7 +260,6 @@ def test_writer_sanitises_unavailable_or_unprovisioned_database_function():
         dsn="fixture",
         expected_tenant=TENANT,
         verifier=_verifier(private),
-        hmac_key_loader=lambda: HMAC_KEY,
         connect_factory=lambda _: FakeConnection(cursor),
     )
     with pytest.raises(identity.HumanPrincipalEvidenceError, match="not_provisioned"):
