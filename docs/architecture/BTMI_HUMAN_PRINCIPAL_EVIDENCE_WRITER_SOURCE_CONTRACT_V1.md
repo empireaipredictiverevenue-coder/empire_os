@@ -16,6 +16,8 @@ The writer is for the first-party identity authority to bind an existing tenant 
   - Issuer, audience, exact claim set, signature, tenant, canonical UUID, verifier identity, timestamp age, token lifetime and replay identifier format are checked.
   - A verifier cannot attest itself as the subject.
   - `load_human_principal_hmac_key` accepts only the named future systemd credential context in production. It does not search environment variables, filesystems or other credentials.
+  - The production writer constructor does not accept a caller-supplied key-loader callback; it uses the module-owned loader.
+  - Credential files and directories reject all group/world permissions, including group-readable files and directories. The key file must also be non-writable by any principal.
   - `EmpireDbHumanPrincipalWriter` checks the exact dedicated database `session_user`, derives tenant-scoped HMAC-SHA256 from the opaque principal UUID, and invokes one narrow stored-function contract.
   - No direct SQL `INSERT`, `UPDATE` or table grants are used by the writer.
   - Database and credential errors are sanitised; key material is not returned or logged.
