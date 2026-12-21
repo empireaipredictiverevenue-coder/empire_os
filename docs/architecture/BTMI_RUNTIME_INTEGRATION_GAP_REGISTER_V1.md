@@ -70,3 +70,16 @@ The customer diagnostic preview now exposes selected CRM journey fields strictly
 Conversation, closer-case and fulfilment identifiers in the prospect projection are now labelled as projection keys copied from `canonical_revenue_crm_prospects`. They are not emitted as fabricated canonical record references. The preview explicitly states that the underlying source records were not read and their identities were not independently verified. This avoids implying source-level corroboration where only a joined CRM projection is available.
 
 Regression tests cover both classifications. This remains source-level code with a fake repository in tests; no live customer row, underlying conversation/order source or production tenant isolation has been independently verified. The latest commits are `29045ce`, `a0ad268`, `aefb36d` and `71486d4`. CI for `71486d4` is pending at the time of this update.
+
+## 8. Customer finance and operations source inventory (21 December 2026)
+
+A source-code inventory is now exposed by the BTMI customer preview and covered by regression tests. It does not open any additional data connection. It classifies existing candidates without admitting them as customer evidence:
+
+- The predictive revenue canonical event reader is represented by migration 051, which is explicitly held/prepared-only; its intended scope is one recognised event/order match, not a complete customer ledger, day census, refund/reversal reconciliation or gross-profit statement. Its dedicated role has not been provisioned or verified.
+- The paid-search fulfilment reader is an existing dedicated-role readback for one order and linked payment evidence. It is not a customer-wide financial statement or complete settlement/refund history.
+- Economic Signal Fabric is an authenticated tenant-scoped signal reader, but it returns binding_kind as null; its signal classes are not ledger transactions or recognised customer revenue. Empty results do not prove binding existence.
+- Revenue Pulse is an internal aggregate snapshot, not customer-level ledger custody or an authoritative event census.
+- Customer-success retention/expansion is a readiness router over caller-supplied evidence fields and timestamps; it does not fetch the underlying customer payment, fulfilment or outcome records.
+- CRM prospect journey fields are Empire pipeline projection context, not customer operational performance. The preview does not fetch the underlying conversation, closer or fulfilment records.
+
+The diagnostic source inventory marks both financial and operational customer evidence as inadmissible. It records source-code inspection only, no live database inspection and no additional customer reads. A future source adapter must reuse the existing authenticated tenant/entity binding and dedicated least-privilege reader patterns, and must establish customer identity, source custody, period coverage and provenance before evidence can satisfy a diagnostic gate.
