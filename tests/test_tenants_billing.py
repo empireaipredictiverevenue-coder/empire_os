@@ -140,6 +140,23 @@ def test_whitelabel_shares_tenant_database(tmp_path, monkeypatch):
     assert store.get_tenant(tenant.tenant_id) is not None
 
 
+def test_payment_reference_does_not_activate_subscription(tmp_path):
+    store = TenantStore(str(tmp_path / "test.db"))
+    tenant = store.create_tenant("Acme", "ops@acme.com")
+    sub = store.create_subscription(
+        tenant.tenant_id, plan="starter", billing_cycle="monthly",
+        seats=1, payment_method="crypto_usdc",
+    )
+
+    assert store.set_subscription_payment_ref(sub.subscription_id, "request-123") is True
+    row = store._conn.execute(
+        "SELECT status, payment_ref FROM si_subscription WHERE subscription_id=?",
+        (sub.subscription_id,),
+    ).fetchone()
+    assert row["status"] == "pending"
+    assert row["payment_ref"] == "request-123"
+
+
 class TestCheckQuota:
     def test_free_plan_under_limit(self, tmp_path):
         s = TenantStore(str(tmp_path / "test.db"))
@@ -217,6 +234,55 @@ class TestCryptoPaymentRequest:
 
 
 class TestBillingEngine:
+    def test_crypto_verification_uses_saved_request_and_exact_invoice(self, tmp_path, monkeypatch):
+        store = TenantStore(str(tmp_path / "test.db"))
+        tenant = store.create_tenant("Acme", "ops@acme.com")
+        sub = store.create_subscription(
+            tenant.tenant_id, plan="starter", billing_cycle="monthly",
+            seats=1, payment_method="crypto_usdc",
+        )
+        store.set_subscription_payment_ref(sub.subscription_id, "request-123")
+        invoice = store.create_invoice(
+            tenant.tenant_id, amount_cents=sub.price_cents,
+            method="crypto_usdc", subscription_id=sub.subscription_id,
+        )
+        engine = BillingEngine()
+        monkeypatch.setattr(
+            "empire_os.billing.verify_crypto_payment",
+            lambda cfg, signature, amount, memo, sender: {
+                "verified": True, "amount_cents": amount, "memo_match": True,
+            },
+        )
+
+        result = engine.verify_crypto_and_activate(
+            store, tenant.tenant_id, sub.subscription_id, "tx-signature", "sender-wallet",
+        )
+
+        assert result["ok"] is True
+        row = store._conn.execute(
+            "SELECT status, payment_ref FROM si_subscription WHERE subscription_id=?",
+            (sub.subscription_id,),
+        ).fetchone()
+        assert row["status"] == "active"
+        assert row["payment_ref"] == "tx-signature"
+        paid_invoice = store.list_invoices(tenant.tenant_id)[0]
+        assert paid_invoice.invoice_id == invoice.invoice_id
+        assert paid_invoice.status == "paid"
+        assert store.get_tenant(tenant.tenant_id).plan == "starter"
+
+    def test_crypto_verification_rejects_missing_payment_reference(self, tmp_path):
+        store = TenantStore(str(tmp_path / "test.db"))
+        tenant = store.create_tenant("Acme", "ops@acme.com")
+        sub = store.create_subscription(
+            tenant.tenant_id, plan="starter", billing_cycle="monthly",
+            seats=1, payment_method="crypto_usdc",
+        )
+        result = BillingEngine().verify_crypto_and_activate(
+            store, tenant.tenant_id, sub.subscription_id, "tx-signature", "sender-wallet",
+        )
+        assert result == {"error": "payment_request_not_recorded"}
+
+
     def test_available_methods_empty(self, monkeypatch):
         monkeypatch.delenv("PAYPAL_CLIENT_ID", raising=False)
         monkeypatch.delenv("PAYPAL_SECRET", raising=False)
