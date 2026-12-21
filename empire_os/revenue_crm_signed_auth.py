@@ -201,9 +201,10 @@ class EmpireDbCrmMembershipReader:
     """Dedicated, least-privilege EmpireDB membership lookup for signed CRM.
 
     This does not authenticate a human. Only a separately authenticated issuer
-    may sign user tokens. The reader connects as a dedicated LOGIN that may
-    execute the bounded 041 function but cannot select membership-table rows.
-    On lookup failure or revoked/unknown membership, fail closed.
+    may sign CRM user tokens. The same bounded reader also returns the two
+    isolated reviewer-only roles to their purpose-specific adapters; the CRM
+    token verifier still requires the read permission, so reviewer roles cannot
+    log in to CRM. The dedicated LOGIN cannot select membership-table rows.
     """
 
     DATABASE_LOGIN = "empire_crm_membership_login"
@@ -272,6 +273,15 @@ class EmpireDbCrmMembershipReader:
                                 membership.role == "gtm_research_reviewer"
                                 and membership.can(
                                     "gtm:independent-research-review"
+                                )
+                            )
+                            # Legal identity review is also a distinct,
+                            # non-CRM permission. SignedCrmTenantVerifier
+                            # continues to require read independently.
+                            or (
+                                membership.role == "legal_identity_reviewer"
+                                and membership.can(
+                                    "buyer_entity_contracting_binding"
                                 )
                             )
                         )
