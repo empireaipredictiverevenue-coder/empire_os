@@ -1,6 +1,6 @@
 # BTMI Runtime Integration Gap Register V1
 
-**Source of truth:** EmpireOS PR #186, head `738ec0c84a9ed4dc2f7d3c5611b65f126e2f9d3f` at inspection on 21 December 2026.
+**Source of truth:** EmpireOS PR #186 and its current reviewed head; use the PR for the authoritative revision.
 **Status:** Canonical role contracts, Astra plan binding and fail-closed queue enforcement are implemented in source. Dedicated BTMI process identities, role adapters, credentials, runtime inspection and message delivery remain unverified/held. This document is a bounded engineering specification, not an activation instruction.
 
 ## 1. Canonical department contract
