@@ -927,3 +927,50 @@ def test_signed_reviewer_verifier_requires_trusted_human_principal_resolver():
             reviewer_ids={"reviewer-key": "reviewer:legal-ops-8"},
             load_reviewer_authority=lambda reviewer_id, tenant_id: None,
         )
+
+
+def test_human_principal_resolver_must_return_exact_tenant_and_subject():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    private_key = Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    now = 1_798_000_000
+    result = packet()
+    def wrong_tenant_principal(subject, tenant_id):
+        record = human_principal(subject, tenant_id)
+        record["tenant_id"] = "00000000-0000-0000-0000-000000000102"
+        return record
+    verifier = evidence.SignedBuyerEntityReviewerVerifier(
+        trusted_public_keys={"reviewer-key": public_key},
+        reviewer_ids={"reviewer-key": "reviewer:legal-ops-9"},
+        load_reviewer_authority=lambda reviewer_id, tenant_id: {
+            "reviewer_id": reviewer_id,
+            "active": True,
+            "role": "legal_identity_reviewer",
+            "scopes": ["buyer_entity_contracting_binding"],
+        },
+        load_human_principal=wrong_tenant_principal,
+        now=lambda: now,
+    )
+    claims = {
+        "iss": "empire-os",
+        "aud": "empire-buyer-entity-review",
+        "sub": "reviewer:legal-ops-9",
+        "tenant_id": TENANT,
+        "decision": "APPROVE",
+        "scope": "buyer_entity_contracting_binding",
+        "packet_sha256": result["packet_sha256"],
+        "evidence_collected_by": "intake-operator:buyer-onboarding",
+        "iat": now,
+        "nbf": now,
+        "exp": now + 300,
+        "jti": "review-attestation-000009",
+    }
+    result["review_attestation"] = {
+        "token": _signed_review_token(private_key, kid="reviewer-key", claims=claims),
+    }
+    decision = evidence.admit_buyer_entity_evidence_packet(
+        result, verify_attestation=verifier,
+    )
+    assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
