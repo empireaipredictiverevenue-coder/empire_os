@@ -62,7 +62,7 @@ The required `load_human_principal(subject, tenant_id)` server callback must ret
 - `verified_at`: timezone-aware verification timestamp, not in the future;
 - `active`: exactly `true`.
 
-The callback must derive these fields from a trusted first-party human-identity authority, not request data, email-domain heuristics or the reviewer membership role itself. Both reviewer and collector records are required. Missing, inactive, malformed, stale/invalid, cross-tenant or same-principal records fail closed.
+The callback must derive these fields from a trusted first-party human-identity authority, not request data, email-domain heuristics or the reviewer membership role itself. Both reviewer and collector records are required. Missing, inactive, malformed, future-dated, cross-tenant or same-principal records fail closed.
 
 **Human-independence gate:** the verifier now requires a separate server-owned human-principal resolver for both reviewer and evidence collector. Each record must be active, tenant-bound, verified, carry a canonical SHA-256 principal identity and immutable evidence reference; the two principal identities must differ. The verifier only returns `reviewer_independent=true` when this check passes. No production resolver is configured, so packet admission remains held. The existing GTM reviewer authority bundle carries reviewer principal hashes but has no collector-principal mapping and cannot satisfy this requirement alone. Do not treat a valid Ed25519 signature or separate account as sufficient.
 
