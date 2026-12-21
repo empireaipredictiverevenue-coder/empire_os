@@ -1,6 +1,6 @@
 # BTMI Buyer-to-Entity Identity Binding Contract V1
 
-**Status:** source contract, held schema migration 077 and read-only repository method prepared in PR #186; migration unapplied, no evidence writer, no runtime activation or customer diagnostic authority.
+**Status:** migration 077 and the tenant-scoped reader are prepared but unapplied. Exact UK registry lookup and a digest-bound evidence packet/review gate are implemented in source. No trusted reviewer signature verifier, evidence writer, runtime activation or customer diagnostic authority is configured.
 
 ## Purpose
 
@@ -12,32 +12,41 @@ Initial relationship kind: `contracting_entity`.
 
 The binding identifies the legal entity that is the buyer record's contracting counterparty. It does not imply that the buyer owns, manages, or is a customer of another entity. Representative/intermediary relationships are out of scope for the first implementation and must not be coerced into `contracting_entity`.
 
-Minimum relationship fields:
-
-- `tenant_id`
-- `buyer_id`
-- `entity_id` (existing canonical `business_entities.id`)
-- `relationship_kind`
-- `evidence_ref` to an immutable, independently reviewed evidence packet
-- `verification_state`, `verified_at`, `verified_by`
-- `valid_from`, `valid_until`, `active`
-
 Only one current verified `contracting_entity` binding may be admitted per tenant/buyer. Missing, expired, conflicting or multiple active matches fail closed.
 
-## Evidence admission
+## Evidence admission contract
 
-The immutable evidence packet must contain:
+The packet builder in `empire_os/buyer_entity_evidence.py` requires:
 
 1. Exact legal registration identifier and jurisdiction from an authoritative registry.
-2. Exact registered legal name and current legal status.
-3. A buyer-specific executed agreement or equivalent authoritative counterparty record naming the same legal entity.
-4. Independent verification that the signatory or representative is authorised to bind that entity.
-5. First-party company-domain and canonical-entity corroboration.
-6. Source references, capture/verification times, reviewer identity and evidence integrity metadata.
+2. Exact registered legal name and current active registry status.
+3. A fresh snapshot of the existing canonical `business_entities` row, matching the exact entity UUID, registration identifier and legal name.
+4. A buyer-specific executed counterparty agreement naming the exact registration identifier and legal name, linked to the exact canonical buyer UUID and buyer record reference.
+5. Signatory-authority evidence naming the agreement signatory, explicitly scoped to authority to bind the registered entity, with effective validity.
+6. First-party company-domain evidence whose source host matches the company domain and whose registration identifier matches the registry observation.
+7. HTTPS evidence references, SHA-256 content digests, timezone-aware capture/execution/validity timestamps and review-note references.
 
-A website buying statement, a buyer name, a corporate email domain, an officer search result, a Companies House fuzzy name match, a prospect link, or a lead allocation is not sufficient by itself.
+The builder enforces exact matching, freshness windows, source URL constraints and packet integrity. It returns `PENDING_INDEPENDENT_REVIEW`; it never self-approves. A caller-supplied `verified` flag is not accepted.
 
-The existing Companies House helper is a useful UK officer-research seed, not yet an admissible verification packet: it searches by company name and explicitly sets `buyer_authority_proven=false`. Jurisdictions without an authoritative, exact-identifier verification source remain held.
+### UK registry source
+
+`companies_house_identity.fetch_company_by_exact_number()` now queries Companies House by the supplied exact company number, rejects a returned identifier mismatch, and emits a timestamped SHA-256 registry observation. It does not fuzzy-match a company name. The result explicitly does not prove a buyer-record match or signatory authority.
+
+The older name-search/officer helper remains a research seed only. Exact registry observation does not prove the buyer record is that entity.
+
+No US or other jurisdiction-specific exact registry adapter has been established in this change. Unsupported jurisdictions remain held.
+
+### Independent reviewer attestation
+
+`admit_buyer_entity_evidence_packet()` recomputes the packet digest and requires an injected trusted verifier to validate an attestation over that exact digest. The verifier result must establish:
+
+- a valid signature;
+- an `APPROVE` decision for `buyer_entity_contracting_binding`;
+- exact packet digest binding;
+- an authorised and independent reviewer identity;
+- review timestamp and unique attestation reference.
+
+No trusted signature verifier, reviewer key registry, reviewer identity or key provisioning is currently implemented. The default result is `HOLD_TRUSTED_REVIEWER_NOT_CONFIGURED`. The callback is an internal server-owned trust boundary and must never be supplied by a client or untrusted caller. Unit-test callbacks prove only the interface contract, not production cryptographic verification.
 
 ## Tenant-safe read boundary
 
@@ -57,10 +66,17 @@ A lead buyer, broker or intermediary must not be linked to a downstream prospect
 ## Implementation sequence
 
 1. Preserve the existing `business_entities` and `tenant_business_entity_bindings` owners.
-2. Prepare held migration 077 and a narrow read-only tenant-scoped reader for the single missing buyer-to-entity edge. Migration 077 requires the existing 040/076 tenant and CRM boundaries and grants the CRM reader execute access only to its SECURITY DEFINER projection; it grants no raw table access and creates no writer.
-3. Add a source-owned verifier for exact registry and executed-counterparty evidence.
-4. Add a narrow read-only tenant-scoped repository method; a customer-facing API projection remains held until an independently controlled evidence verifier and customer-mandate gate exist.
-5. Test wrong tenant, mismatched buyer org, wrong entity, missing/expired evidence, conflicting links, multiple active links and intermediary relationships.
+2. Keep migration 077 and the read-only tenant-scoped reader held until the existing 040/076 prerequisites and production grants are independently verified.
+3. Implement a real trusted reviewer signature verifier and reviewer authorisation/key lifecycle under a separate owner-controlled security review.
+4. Only then admit reviewed packets into the held binding table through a separately authorised writer; no writer is included here.
+5. Keep customer-mandate and lawful-processing verification separate from legal buyer identity.
 6. Keep migration application, data backfill, verifier identity provisioning, router activation and customer-record access behind their existing approval gates.
 
-## Prepared source implementation (21 December 2026)\n\n- `migrations/empiredb/077_buyer_entity_identity_binding_reader_held.sql` defines `buyer_entity_identity_bindings` and the narrow `empire_crm_buyer_entity_identity_binding(uuid)` projection. It is explicitly prepared-only and depends on the existing trusted tenant resolver and migration 076 boundary.\n- The table permits only the `contracting_entity` relationship. A partial unique index limits each tenant/buyer to one active verified contracting-entity row. The reader additionally requires the buyer's `org_id` to equal the authenticated tenant and exactly one current, evidenced tenant/entity scope binding. Missing, stale, ambiguous or cross-tenant rows return no projection.\n- The table is not granted to application or CRM reader roles. Only function execution is granted to `empire_revenue_crm_reader`; no insert/update/delete writer or verifier is included.\n- `PostgresRevenueCrmRepository.buyer_entity_identity_binding()` uses the existing read-only transaction, dedicated CRM login checks and authenticated `session_user` tenant resolution. It accepts only a buyer UUID, never a tenant argument.\n- Tests cover tenant mismatch before query, buyer/entity UUID validation, incomplete/incorrect projections, ambiguity, missing rows and migration privilege boundaries.\n- A `verified` database state is only a schema admission state; the trusted evidence verifier and evidence packet are not implemented. Do not insert or mark any row verified until that separate verifier is designed and authorised. The binding does not establish a BTMI customer mandate or authorise diagnostics.\n\nMigration 077 has not been applied. No database, customer data, identity credentials, runtime or external workflow has been changed.
+## Prepared source implementation (21 December 2026)
+
+- `migrations/empiredb/077_buyer_entity_identity_binding_reader_held.sql` defines the buyer/entity relationship and narrow reader. It is prepared only and depends on the existing trusted tenant resolver and migration 076 boundary.
+- `PostgresRevenueCrmRepository.buyer_entity_identity_binding()` reuses the dedicated CRM login check and read-only transaction. It accepts only a buyer UUID, never a tenant argument.
+- `tests/test_btmi_buyer_entity_binding_reader.py` and `tests/test_buyer_entity_evidence.py` cover the read boundary, exact registry lookup, packet matching, freshness, tampering and reviewer-attestation contract. Both are included in Fast Gate.
+- A stored `verification_state='verified'` is not self-authenticating. Migration 077 has no evidence writer, and the source has no production signature verifier. Do not insert or mark any row verified until those controls are implemented and authorised.
+
+**Current hold:** migration 077 unapplied; no live database or customer data accessed; no reviewer credentials or signing keys provisioned; no evidence written; no customer mandate or diagnostic authority established.
