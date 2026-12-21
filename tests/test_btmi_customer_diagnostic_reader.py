@@ -151,7 +151,7 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert reconciliation["admissible_as_legal_entity_binding"] is False
     registry = identity_join["official_registry_identity"]
     assert registry["status"] == "EXACT_UK_REGISTRY_OBSERVATION_AVAILABLE_BUYER_AUTHORITY_UNPROVEN"
-    assert any("does not prove signatory authority" in item for item in registry["limitations"])
+    assert any("do not prove signatory authority" in item for item in registry["limitations"])
     evidence_gate = identity_join["buyer_entity_evidence_verification"]
     assert evidence_gate["status"] == "ED25519_VERIFIER_IMPLEMENTED_NO_TRUSTED_KEYS_CONFIGURED"
     assert any("no trusted reviewer public keys" in item for item in evidence_gate["limitations"])
