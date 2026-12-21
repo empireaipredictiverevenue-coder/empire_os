@@ -162,6 +162,31 @@ def test_identity_assertion_rejects_invalid_claims(mutation, match):
         _verifier(private)(_signed_token(private, claims=claims))
 
 
+def test_systemd_credential_permissions_reject_group_and_world_access():
+    safe = identity._credential_permissions_are_safe(
+        0o700, 0o400, delivered_by_systemd=True,
+    )
+    assert safe is True
+    assert identity._credential_permissions_are_safe(
+        0o750, 0o400, delivered_by_systemd=True,
+    ) is False
+    assert identity._credential_permissions_are_safe(
+        0o700, 0o440, delivered_by_systemd=True,
+    ) is False
+    assert identity._credential_permissions_are_safe(
+        0o700, 0o404, delivered_by_systemd=True,
+    ) is False
+
+
+def test_writer_constructor_does_not_expose_hmac_loader_injection():
+    import inspect
+
+    parameters = inspect.signature(
+        identity.EmpireDbHumanPrincipalWriter
+    ).parameters
+    assert "hmac_key_loader" not in parameters
+
+
 def test_hmac_key_loader_accepts_only_private_test_credential_file(tmp_path):
     path = tmp_path / "human-principal-hmac.key"
     path.write_bytes(HMAC_KEY)
