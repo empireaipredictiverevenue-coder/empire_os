@@ -99,3 +99,19 @@ The customer diagnostic source inventory now records the following existing Empi
 Do not combine these sources into a customer financial or operational score. A future bounded integration requires a source-owned, authenticated mapping from the canonical customer/entity binding to the buyer identity, followed by period-complete financial evidence (including settlement, refunds and reversals) and customer operational outcome evidence. The mapping must be independently verified under the same tenant boundary; no raw cross-tenant table grants or weaker caller-supplied joins are acceptable.
 
 All three held migrations remain unapplied. This is a source-contract review only; no live database, customer record, login or runtime was accessed.
+
+## 8. Canonical buyer identity boundary — source inspection
+
+The identity chain is now explicitly recorded in the BTMI diagnostic inventory:
+
+- Migration 001 creates global `business_entities` and `prospect_entity_links`. The latter maps a source prospect to a canonical business entity; it is not a buyer identity table.
+- Migration 037 creates `tenant_business_entity_bindings`, binding a canonical entity to a tenant with a relationship kind and evidence reference.
+- Migration 018 scopes `buyers` through `buyers.org_id` and the authenticated `empire_current_tenant_id()` resolver. This establishes tenant ownership/scope for the buyer record, not its canonical business entity identity.
+- Migration 040 deliberately applies separate read paths: prospect access is authorised through `prospect_entity_links` plus `tenant_business_entity_bindings`; buyer access is scoped through `org_id`. Its CRM views do not establish a buyer-to-entity join.
+- Migration 004 links a buyer and prospect through `fulfilment_orders` for lead allocation. That relationship identifies the buyer as recipient of a lead, not as the owner of the lead business.
+
+No `buyers.entity_id`, canonical buyer-to-entity link, or tenant-binding-to-buyer relation was found in the inspected EmpireDB migrations. This is a repository source-inspection finding only; no live database was queried, so it is not a claim that no such row or separately provisioned runtime mapping exists.
+
+**Decision:** do not infer customer identity from lead allocation, buyer name, prospect name, website similarity, or CRM pipeline fields. Do not join buyer-level order/payment data to prospect-level customer diagnostics until a canonical, authenticated, independently evidenced buyer-to-business-entity relationship exists. The diagnostic inventory exposes this as `NO_CANONICAL_BUYER_TO_BUSINESS_ENTITY_MAPPING`, and the diagnostic evidence gate remains closed.
+
+No migration, database read, customer-data access, runtime activation, or authority change was performed.
