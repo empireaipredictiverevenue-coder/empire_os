@@ -235,10 +235,21 @@ class TestCryptoPaymentRequest:
                         {"accountIndex": 1, "owner": "vault", "mint": "mint",
                          "uiTokenAmount": {"amount": "100000000"}},
                     ],
+                    "innerInstructions": [],
                 },
                 "transaction": {
                     "message": {
+                        "accountKeys": ["sender-token-account", "vault-token-account"],
                         "instructions": [
+                            {"program": "spl-token", "parsed": {
+                                "type": "transferChecked",
+                                "info": {
+                                    "source": "sender-token-account",
+                                    "destination": "vault-token-account",
+                                    "mint": "mint",
+                                    "tokenAmount": {"amount": "100000000"},
+                                },
+                            }},
                             {"program": "spl-memo", "parsed": {
                                 "type": "memo", "info": {"memo": memo},
                             }},
@@ -273,8 +284,6 @@ class TestCryptoPaymentRequest:
         assert result["amount_cents"] == 10000
 
     def test_rejects_crypto_sender_wallet_mismatch(self, monkeypatch):
-        import io
-
         rpc_result = {
             "result": {
                 "meta": {
@@ -292,9 +301,21 @@ class TestCryptoPaymentRequest:
                          "uiTokenAmount": {"amount": "100000000"}},
                     ],
                 },
-                "transaction": {"message": {"instructions": [
-                    {"parsed": {"type": "memo", "info": {"memo": "expected"}}}
-                ]}},
+                "transaction": {"message": {
+                    "accountKeys": ["sender-token-account", "vault-token-account"],
+                    "instructions": [
+                        {"program": "spl-token", "parsed": {
+                            "type": "transferChecked",
+                            "info": {
+                                "source": "sender-token-account",
+                                "destination": "vault-token-account",
+                                "mint": "mint",
+                                "tokenAmount": {"amount": "100000000"},
+                            },
+                        }},
+                        {"parsed": {"type": "memo", "info": {"memo": "expected"}}},
+                    ],
+                }},
             },
         }
 
