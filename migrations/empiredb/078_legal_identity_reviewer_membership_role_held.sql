@@ -10,6 +10,7 @@ SET LOCAL lock_timeout='3s';
 DO $guard$
 DECLARE
   role_constraint text;
+  role_definition text;
 BEGIN
   IF current_database() NOT IN ('empiredb','crm_membership_fixture') THEN
     RAISE EXCEPTION 'CRM078_WRONG_DATABASE';
@@ -33,7 +34,8 @@ BEGIN
   IF to_regclass('public.empire_crm_tenant_memberships') IS NULL THEN
     RAISE EXCEPTION 'CRM078_MEMBERSHIP_041_REQUIRED';
   END IF;
-  SELECT conname INTO role_constraint
+  SELECT conname, pg_catalog.pg_get_constraintdef(oid)
+    INTO role_constraint, role_definition
   FROM pg_catalog.pg_constraint
   WHERE conrelid='public.empire_crm_tenant_memberships'::regclass
     AND contype='c'
@@ -41,7 +43,13 @@ BEGIN
     AND pg_catalog.pg_get_constraintdef(oid) ILIKE '%owner%'
     AND pg_catalog.pg_get_constraintdef(oid) ILIKE '%viewer%';
   IF role_constraint IS DISTINCT FROM
-     'empire_crm_tenant_memberships_role_check' THEN
+     'empire_crm_tenant_memberships_role_check'
+     OR role_definition NOT ILIKE '%owner%'
+     OR role_definition NOT ILIKE '%admin%'
+     OR role_definition NOT ILIKE '%operator%'
+     OR role_definition NOT ILIKE '%analyst%'
+     OR role_definition NOT ILIKE '%viewer%'
+     OR role_definition ILIKE '%legal_identity_reviewer%' THEN
     RAISE EXCEPTION 'CRM078_UNEXPECTED_MEMBERSHIP_ROLE_CONSTRAINT';
   END IF;
 END;
