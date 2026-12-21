@@ -17,6 +17,8 @@ from empire_os.revenue_crm_signed_auth import EmpireDbCrmMembershipReader
 BIN = Path("/usr/lib/postgresql/18/bin")
 MIGRATION = (Path(__file__).resolve().parents[1]
              / "migrations/empiredb/041_crm_membership_authority.sql")
+MIGRATION_078 = (Path(__file__).resolve().parents[1]
+                 / "migrations/empiredb/078_legal_identity_reviewer_membership_role_held.sql")
 A = "00000000-0000-0000-0000-000000000101"
 B = "00000000-0000-0000-0000-000000000102"
 
@@ -441,3 +443,48 @@ def test_prepared_042_never_creates_accounts_or_public_route():
     assert "CREATE ROLE " not in sql
     assert "/v1/revenue-crm/auth/login" not in hub
     assert "create_crm_login_router(" not in hub
+
+
+def test_078_adds_only_legal_identity_reviewer_to_canonical_membership(membership_pg):
+    run, sock, port = membership_pg
+    run(file=MIGRATION_078)
+    # Role is accepted by the canonical membership table, but migration 078
+    # does not create memberships or grant the reader function.
+    assert run("""
+        SELECT count(*) FROM public.empire_crm_tenant_memberships
+        WHERE role='legal_identity_reviewer';
+    """) == "0"
+    assert run("""
+        SELECT has_function_privilege(
+          'empire_crm_membership_login',
+          'public.empire_crm_read_member(text,uuid)', 'EXECUTE'
+        );
+    """) == "f"
+    run("""
+        INSERT INTO public.empire_crm_tenant_memberships
+          (tenant_id,subject,role,status,evidence_ref,verified_at)
+        VALUES
+          ('00000000-0000-0000-0000-000000000101',
+           'reviewer:legal-ops-1','legal_identity_reviewer','active',
+           'fixture:independently-verified-reviewer',now());
+        GRANT EXECUTE ON FUNCTION
+          public.empire_crm_read_member(text,uuid)
+          TO empire_crm_membership_login;
+    """)
+    dsn = (f"host={sock} port={port} dbname=crm_membership_fixture "
+           "user=empire_crm_membership_login")
+    membership = EmpireDbCrmMembershipReader(dsn)(
+        "reviewer:legal-ops-1", A,
+    )
+    assert membership is not None
+    assert membership.role == "legal_identity_reviewer"
+    assert membership.can("buyer_entity_contracting_binding") is True
+    assert membership.can("read") is False
+    assert membership.can("admin") is False
+    run("""
+        REVOKE EXECUTE ON FUNCTION
+          public.empire_crm_read_member(text,uuid)
+          FROM empire_crm_membership_login;
+        DELETE FROM public.empire_crm_tenant_memberships
+        WHERE subject='reviewer:legal-ops-1';
+    """)
