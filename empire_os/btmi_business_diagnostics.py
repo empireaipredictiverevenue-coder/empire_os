@@ -8,7 +8,11 @@ from __future__ import annotations
 
 import math
 from typing import Any, Mapping
+from uuid import UUID
 
+from empire_os.revenue_crm_transport import (
+    PostgresRevenueCrmRepository, RevenueCrmTransportError,
+)
 from empire_os.opportunity_factory import OpportunityCandidate, assess_opportunity
 
 
@@ -99,6 +103,100 @@ def assess_btmi_business_diagnostic(
         "score_inputs_independently_verified": False,
         "revenue_verified": False,
         "tenant_data_accessed": False,
+        "customer_data_mutated": False,
+        "external_execution_performed": False,
+        "model_invoked": False,
+        "implementation_authorised": False,
+        "execution_authority": "none",
+    }
+
+
+def build_btmi_customer_diagnostic_preview(
+    repository: PostgresRevenueCrmRepository,
+    *,
+    authenticated_tenant_id: str,
+    prospect_id: str,
+) -> dict[str, Any]:
+    """Read one already tenant-authorised CRM projection; hold diagnosis.
+
+    The existing CRM view proves a tenant-authorised relationship but does not
+    expose whether the binding is specifically a customer or its provenance
+    reference. This function therefore returns a minimal source snapshot and
+    an explicit evidence hold. It never scores or infers customer performance.
+    """
+    if not isinstance(repository, PostgresRevenueCrmRepository):
+        raise ValueError("btmi_customer_authenticated_crm_repository_required")
+    try:
+        tenant = str(UUID(str(authenticated_tenant_id)))
+        prospect = str(UUID(str(prospect_id)))
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise ValueError("btmi_customer_canonical_identity_required") from exc
+    if tenant != authenticated_tenant_id or repository.tenant_id != tenant:
+        raise RevenueCrmTransportError("authenticated CRM tenant scope mismatch")
+
+    row = repository.prospect(prospect)
+    if row is None:
+        raise LookupError("btmi_customer_record_not_found_or_out_of_scope")
+    if not isinstance(row, Mapping):
+        raise RevenueCrmTransportError("canonical CRM customer record invalid")
+    if (
+        str(row.get("tenant_id") or "") != tenant
+        or str(row.get("prospect_id") or "") != prospect
+    ):
+        raise RevenueCrmTransportError("canonical CRM customer scope mismatch")
+
+    business_name = row.get("business_name")
+    niche = row.get("niche")
+    metro = row.get("metro")
+    prospect_status = row.get("prospect_status")
+    for value in (business_name, niche, metro, prospect_status):
+        if not isinstance(value, str) or not value.strip():
+            raise RevenueCrmTransportError("canonical CRM business identity incomplete")
+
+    record_ref = (
+        f"empiredb:revenue_crm_prospects:{tenant}:{prospect}"
+    )
+    return {
+        "schema_version": "empire.btmi.customer-diagnostic-preview.v1",
+        "adapter": "btmi_customer_diagnostic_crm_evidence_preview",
+        "role": "business_diagnostics",
+        "mode": "OBSERVE",
+        "status": "HOLD_CUSTOMER_RELATIONSHIP_AND_DIAGNOSTIC_EVIDENCE",
+        "diagnostic_available": False,
+        "assessment": None,
+        "customer_record": {
+            "business_name": business_name.strip(),
+            "niche": niche.strip(),
+            "metro": metro.strip(),
+            "crm_status": prospect_status.strip(),
+        },
+        "source_record": {
+            "source": "canonical_revenue_crm_prospects",
+            "record_ref": record_ref,
+            "tenant_scope": "authenticated_crm_principal_and_database_session",
+            "tenant_relationship": "authorised_by_existing_tenant_scoped_crm_view",
+            "binding_kind": "not_exposed_by_existing_crm_projection",
+            "binding_evidence_ref": None,
+        },
+        "evidence_assessment": {
+            "source_record_count": 1,
+            "independent_sources_verified": False,
+            "customer_relationship_verified": False,
+            "financial_performance_verified": False,
+            "operational_performance_verified": False,
+            "customer_objectives_verified": False,
+            "lawful_processing_scope_verified": False,
+            "revenue_verified": False,
+        },
+        "required_before_diagnosis": [
+            "canonical_binding_kind_customer_and_binding_evidence_ref",
+            "independent_business_identity_and_source_provenance",
+            "current_financial_performance_evidence",
+            "current_operational_performance_evidence",
+            "customer_objectives_and_approved_diagnostic_scope",
+            "documented_lawful_data_processing_basis",
+        ],
+        "tenant_data_accessed": True,
         "customer_data_mutated": False,
         "external_execution_performed": False,
         "model_invoked": False,
