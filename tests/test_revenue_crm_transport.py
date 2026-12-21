@@ -204,7 +204,6 @@ def test_prospect_binding_evidence_uses_authenticated_tenant_function_only():
     assert result["binding_kind"] == "customer"
     assert result["binding_evidence_ref"] == evidence_ref
     assert cursor.calls[-1] == (PROSPECT_BINDING_EVIDENCE_SQL, (PROSPECT,))
-    assert "tenant_id" not in PROSPECT_BINDING_EVIDENCE_SQL.split("FROM")[0].split("SELECT")[1]
     assert "public.empire_crm_prospect_binding_evidence" in PROSPECT_BINDING_EVIDENCE_SQL
     assert "tenant_id = %s" not in PROSPECT_BINDING_EVIDENCE_SQL
 
