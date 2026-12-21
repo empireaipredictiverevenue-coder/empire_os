@@ -89,6 +89,8 @@ def assess_btmi_business_diagnostic(
         "assessment_type": "opportunity_viability",
         "mode": "OBSERVE",
         "assessment": assessment.as_dict(),
+        "decision_semantics": "unverified_screening_recommendation_only",
+        "next_event_is_not_dispatched": True,
         "evidence_refs": list(dict.fromkeys(candidate.evidence_refs)),
         "evidence_source": "caller_supplied_packet",
         "evidence_reference_count": len(set(candidate.evidence_refs)),
