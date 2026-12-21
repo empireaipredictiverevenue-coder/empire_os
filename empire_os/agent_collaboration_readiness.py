@@ -9,7 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from empire_os.agent_execution_plane import worker_registry_snapshot
-from empire_os.departments import default_departments
+from empire_os.departments import (
+    default_departments,
+    department_role_component_contracts,
+)
 from empire_os.department_collaboration import build_kanban_board
 
 
@@ -21,6 +24,7 @@ def review_existing_agent_collaboration(
     workers = worker_registry_snapshot()
     board = build_kanban_board(root, max_cards_per_lane=1)
     counts = {name: lane["total"] for name, lane in board["lanes"].items()}
+    btmi_contracts = department_role_component_contracts()
 
     result = {
         "schema_version": "empire.agent_collaboration_readiness.v1",
@@ -28,6 +32,9 @@ def review_existing_agent_collaboration(
         "operating_mode": "OBSERVE",
         "existing_department_definitions": len(departments),
         "existing_role_definitions": sum(len(d.agent_roles) for d in departments),
+        "btmi_role_component_contract_status": btmi_contracts["status"],
+        "btmi_role_component_contract_count": len(btmi_contracts["contracts"]),
+        "btmi_role_component_contracts": btmi_contracts["contracts"],
         "existing_execution_worker_catalogue": len(workers.get("workers", ())),
         "roles_are_not_connected_agent_instances": True,
         "trusted_agent_credentials_verified": False,
