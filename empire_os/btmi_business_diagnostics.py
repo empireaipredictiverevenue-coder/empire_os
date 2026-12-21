@@ -391,6 +391,63 @@ def build_btmi_customer_diagnostic_preview(
                     ],
                 },
             ],
+            "contextual_buyer_entity_relationships": [
+                {
+                    "source": "migrations/empiredb/012_closer_commercial_evidence_parity.sql:closer_cases",
+                    "fields": [
+                        "buyer_id",
+                        "entity_id",
+                        "prospect_id",
+                        "outbound_intent_id",
+                        "reply_id",
+                    ],
+                    "status": "CLOSER_CASE_CONTEXT_NOT_BUYER_OWNERSHIP",
+                    "limitations": [
+                        "the row is anchored to an outbound intent and reply",
+                        "the buyer/entity co-reference records a commercial case context, not legal ownership or management",
+                        "no tenant_id or independently verified buyer-to-entity evidence is defined on the row",
+                    ],
+                },
+                {
+                    "source": "migrations/empiredb/015_active_runtime_schema_parity.sql:empire_conversations",
+                    "fields": [
+                        "buyer_id",
+                        "entity_id",
+                        "prospect_id",
+                        "closer_case_id",
+                    ],
+                    "status": "CONVERSATION_CONTEXT_NOT_BUYER_OWNERSHIP",
+                    "limitations": [
+                        "the row is a conversation participant/context record",
+                        "co-presence of buyer_id and entity_id does not establish that the buyer owns or manages the entity",
+                        "no tenant_id or verified ownership evidence is defined on the row",
+                    ],
+                },
+                {
+                    "source": "migrations/empiredb/012_closer_commercial_evidence_parity.sql:commercial_evidence_registry",
+                    "fields": [
+                        "buyer_id",
+                        "closer_case_id",
+                        "fulfilment_order_id",
+                    ],
+                    "status": "COMMERCIAL_EVIDENCE_LINEAGE_NOT_BUYER_ENTITY_BINDING",
+                    "limitations": [
+                        "buyer commercial evidence can be associated with a closer case or fulfilment order",
+                        "the registry has no entity_id or tenant_id field",
+                        "an indirect closer-case join inherits case context and does not prove buyer ownership",
+                    ],
+                },
+            ],
+            "buyer_base_identity_fields": [
+                "buyer_name",
+                "email",
+                "contact_name",
+                "org_id",
+            ],
+            "buyer_base_identity_limitations": [
+                "the inspected canonical buyers table does not define a legal entity identifier, company registration number, verified company domain, or entity_id",
+                "org_id is tenant scope and must not be interpreted as the buyer's legal business entity",
+            ],
             "canonical_buyer_entity_link_found": False,
             "tenant_entity_binding_to_buyer_link_found": False,
             "lead_allocation_is_customer_identity_evidence": False,
