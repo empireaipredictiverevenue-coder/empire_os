@@ -25,6 +25,25 @@ def review_existing_agent_collaboration(
     board = build_kanban_board(root, max_cards_per_lane=1)
     counts = {name: lane["total"] for name, lane in board["lanes"].items()}
     btmi_contracts = department_role_component_contracts()
+    from empire_os.agent_runtime_identity_evidence import MANAGED_WORKERS
+    from empire_os.department_worker import SAFE_COMMANDS
+
+    btmi_role_names = sorted(btmi_contracts["contracts"])
+    managed_worker_ids = {worker.agent_id for worker in MANAGED_WORKERS}
+    btmi_runtime_gaps = {
+        role: {
+            "role_contract_declared": True,
+            "dedicated_managed_process_binding": False,
+            "dedicated_worker_identity_registered": role in managed_worker_ids,
+            "dedicated_role_adapter_registered": False,
+            "credential_provisioned": False,
+            "runtime_process_inspected": False,
+            "message_delivery_verified": False,
+            "execution_authority": "none",
+            "status": "DECLARED_RUNTIME_NOT_BOUND",
+        }
+        for role in btmi_role_names
+    }
 
     result = {
         "schema_version": "empire.agent_collaboration_readiness.v1",
@@ -35,6 +54,17 @@ def review_existing_agent_collaboration(
         "btmi_role_component_contract_status": btmi_contracts["status"],
         "btmi_role_component_contract_count": len(btmi_contracts["contracts"]),
         "btmi_role_component_contracts": btmi_contracts["contracts"],
+        "btmi_role_runtime_gap_assessment": btmi_runtime_gaps,
+        "btmi_role_runtime_gap_summary": {
+            "role_count": len(btmi_role_names),
+            "dedicated_role_process_bindings": 0,
+            "dedicated_role_adapters": 0,
+            "dedicated_role_credentials": 0,
+            "runtime_process_inspection_performed": False,
+            "generic_safe_command_count": len(SAFE_COMMANDS),
+            "generic_safe_commands_are_btmi_role_adapters": False,
+            "activation_performed": False,
+        },
         "existing_execution_worker_catalogue": len(workers.get("workers", ())),
         "roles_are_not_connected_agent_instances": True,
         "trusted_agent_credentials_verified": False,
