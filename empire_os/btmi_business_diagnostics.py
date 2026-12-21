@@ -183,6 +183,64 @@ def build_btmi_customer_diagnostic_preview(
     record_ref = (
         f"empiredb:revenue_crm_prospects:{tenant}:{prospect}"
     )
+
+    # Preserve CRM journey observations as operational context only. These
+    # describe Empire's prospect/sales/fulfilment pipeline, not the customer's
+    # own business performance, and must never satisfy diagnostic evidence.
+    def observed_stage(prefix: str, record_id: Any, state: Any, observed_at: Any):
+        canonical_id = str(record_id or "").strip()
+        if not canonical_id:
+            return None
+        return {
+            "record_ref": f"empiredb:{prefix}:{tenant}:{canonical_id}",
+            "state": str(state).strip() if state is not None else None,
+            "observed_at": (
+                observed_at.isoformat()
+                if hasattr(observed_at, "isoformat")
+                else str(observed_at).strip() if observed_at is not None else None
+            ),
+        }
+
+    observed_commercial_context = {
+        "classification": "empire_crm_pipeline_context_not_customer_performance",
+        "prospect_status": prospect_status.strip(),
+        "conversation": observed_stage(
+            "empire_conversations",
+            row.get("conversation_id"),
+            row.get("conversation_state"),
+            row.get("conversation_updated_at"),
+        ),
+        "closer_case": observed_stage(
+            "closer_cases",
+            row.get("closer_case_id"),
+            row.get("closer_state"),
+            row.get("closer_updated_at"),
+        ),
+        "fulfilment_order": observed_stage(
+            "fulfilment_orders",
+            row.get("fulfilment_order_id"),
+            row.get("fulfilment_state"),
+            row.get("fulfilment_updated_at"),
+        ),
+        "buyer_capacity": {
+            "classification": "lead_buyer_counterparty_supply_signal_not_customer_outcome",
+            "buyer_id": str(row.get("buyer_id")).strip() if row.get("buyer_id") else None,
+            "activation_state": (
+                str(row.get("buyer_activation_state")).strip()
+                if row.get("buyer_activation_state") is not None else None
+            ),
+            "available_capacity": row.get("buyer_available_capacity"),
+            "verified_at": (
+                row.get("buyer_capacity_verified_at").isoformat()
+                if hasattr(row.get("buyer_capacity_verified_at"), "isoformat")
+                else str(row.get("buyer_capacity_verified_at")).strip()
+                if row.get("buyer_capacity_verified_at") is not None else None
+            ),
+        },
+        "source_is_customer_operational_performance": False,
+        "independent_sources_verified": False,
+        "satisfies_diagnostic_evidence_gate": False,
+    }
     # Make every missing diagnostic prerequisite explicit to downstream
     # reviewers. A present CRM field or binding reference is not admitted as
     # independent evidence, and no requirement is marked satisfied here.
@@ -304,6 +362,7 @@ def build_btmi_customer_diagnostic_preview(
             "diagnosis_available": False,
         },
         "diagnostic_evidence_requirements": evidence_requirements,
+        "observed_commercial_context": observed_commercial_context,
         "evidence_assessment": {
             "source_record_count": 1,
             "independent_sources_verified": False,
