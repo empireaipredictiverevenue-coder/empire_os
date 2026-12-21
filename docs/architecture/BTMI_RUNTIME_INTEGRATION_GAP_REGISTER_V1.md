@@ -115,3 +115,15 @@ No `buyers.entity_id`, canonical buyer-to-entity link, or tenant-binding-to-buye
 **Decision:** do not infer customer identity from lead allocation, buyer name, prospect name, website similarity, or CRM pipeline fields. Do not join buyer-level order/payment data to prospect-level customer diagnostics until a canonical, authenticated, independently evidenced buyer-to-business-entity relationship exists. The diagnostic inventory exposes this as `NO_CANONICAL_BUYER_TO_BUSINESS_ENTITY_MAPPING`, and the diagnostic evidence gate remains closed.
 
 No migration, database read, customer-data access, runtime activation, or authority change was performed.
+
+## 9. Buyer Scout candidate links — distinction from canonical customer identity
+
+A further inspection of migration 010 found two candidate-stage relationships that must not be omitted from the identity map:
+
+- `buyer_scout_candidates` stores `canonical_buyer_id` and `canonical_prospect_id`. It does not store `entity_id` or `tenant_id`. This is a reconciliation/candidate record, not a canonical tenant-bound buyer-to-business-entity relationship.
+- `buyer_candidate_reviews` stores `prospect_id` and nullable `entity_id`, but no `buyer_id` or `tenant_id`. Its entity is the business identity attached to the prospect under buyer review; it does not prove that the buyer organisation owns or operates that business.
+- Migration 035's Buyer Scout promotion explicitly promotes a candidate into a canonical prospect and states that it does not create a buyer. It therefore cannot establish buyer ownership of the promoted prospect.
+
+These candidate links are now represented in the BTMI diagnostic source inventory and regression-tested as inadmissible customer identity evidence. The previous conclusion remains: no canonical buyer-to-business-entity binding is proven by the inspected schema. A separately evidenced buyer's own legal entity/ownership/management relationship is required before buyer-level financial data can be joined to customer business diagnostics.
+
+No schema change, migration, customer read or runtime action was performed.
