@@ -92,125 +92,23 @@ ALTER TABLE public.empire_crm_tenant_memberships
     OR
     (
       human_principal_hmac_sha256 IS NOT NULL
-      AND human_principal_hmac_sha256 ~ '^[a-f0-9]{64}
-  );
-
--- A single active human principal cannot be attached to two accounts in one tenant.
--- HMAC keys are held by the trusted identity authority; never stored in this database.
-CREATE UNIQUE INDEX empire_crm_active_human_principal_uq
-  ON public.empire_crm_tenant_memberships
-    (tenant_id, human_principal_hmac_sha256)
-  WHERE human_principal_active IS TRUE;
-
-CREATE FUNCTION public.empire_crm_read_human_principal(
-  p_subject text, p_tenant uuid
-)
-RETURNS TABLE (
-  subject text,
-  tenant_id uuid,
-  principal_id_hmac_sha256 text,
-  evidence_ref text,
-  verified_at timestamptz,
-  verified_by text,
-  active boolean
-)
-LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = ''
-AS $fn$
-  SELECT m.subject, m.tenant_id, m.human_principal_hmac_sha256,
-         m.human_principal_evidence_ref, m.human_principal_verified_at,
-         m.human_principal_verified_by, m.human_principal_active
-  FROM public.empire_crm_tenant_memberships m
-  WHERE session_user = 'empire_crm_membership_login'
-    AND m.subject = p_subject
-    AND m.tenant_id = p_tenant
-    AND EXISTS (
-      SELECT 1
-      FROM public.empire_crm_read_member(p_subject, p_tenant)
-    )
-    AND m.human_principal_active IS TRUE
-    AND m.human_principal_hmac_sha256 ~ '^[a-f0-9]{64}$'
-    AND m.human_principal_evidence_ref IS NOT NULL
-    AND length(btrim(m.human_principal_evidence_ref)) BETWEEN 1 AND 1024
-    AND m.human_principal_verified_at <= CURRENT_TIMESTAMP
-    AND m.human_principal_verified_by <> m.subject
-  LIMIT 1
-$fn$;
-
-REVOKE ALL ON FUNCTION public.empire_crm_read_human_principal(text,uuid)
-  FROM PUBLIC;
-COMMENT ON FUNCTION public.empire_crm_read_human_principal(text,uuid) IS
-  'Narrow membership-login-only read of verified tenant human-principal HMAC and evidence provenance. No direct table grants or write authority.';
-COMMENT ON COLUMN public.empire_crm_tenant_memberships.human_principal_hmac_sha256 IS
-  'Pseudonymous HMAC-SHA256 from a separately protected first-party identity authority; HMAC key is never stored here.';
-COMMENT ON COLUMN public.empire_crm_tenant_memberships.human_principal_evidence_ref IS
-  'Immutable first-party human identity evidence reference; not client-supplied proof.';
-COMMIT;
-
+      AND length(human_principal_hmac_sha256) = 64
+      AND translate(human_principal_hmac_sha256, '0123456789abcdef', '') = ''
       AND human_principal_evidence_ref IS NOT NULL
       AND length(btrim(human_principal_evidence_ref)) BETWEEN 1 AND 1024
       AND human_principal_verified_at IS NOT NULL
       AND human_principal_verified_by IS NOT NULL
-      AND human_principal_verified_by ~ '^[A-Za-z0-9:@._/-]{1,128}
-  );
-
--- A single active human principal cannot be attached to two accounts in one tenant.
--- HMAC keys are held by the trusted identity authority; never stored in this database.
-CREATE UNIQUE INDEX empire_crm_active_human_principal_uq
-  ON public.empire_crm_tenant_memberships
-    (tenant_id, human_principal_hmac_sha256)
-  WHERE human_principal_active IS TRUE;
-
-CREATE FUNCTION public.empire_crm_read_human_principal(
-  p_subject text, p_tenant uuid
-)
-RETURNS TABLE (
-  subject text,
-  tenant_id uuid,
-  principal_id_hmac_sha256 text,
-  evidence_ref text,
-  verified_at timestamptz,
-  verified_by text,
-  active boolean
-)
-LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = ''
-AS $fn$
-  SELECT m.subject, m.tenant_id, m.human_principal_hmac_sha256,
-         m.human_principal_evidence_ref, m.human_principal_verified_at,
-         m.human_principal_verified_by, m.human_principal_active
-  FROM public.empire_crm_tenant_memberships m
-  WHERE session_user = 'empire_crm_membership_login'
-    AND m.subject = p_subject
-    AND m.tenant_id = p_tenant
-    AND EXISTS (
-      SELECT 1
-      FROM public.empire_crm_read_member(p_subject, p_tenant)
-    )
-    AND m.human_principal_active IS TRUE
-    AND m.human_principal_hmac_sha256 ~ '^[a-f0-9]{64}$'
-    AND m.human_principal_evidence_ref IS NOT NULL
-    AND length(btrim(m.human_principal_evidence_ref)) BETWEEN 1 AND 1024
-    AND m.human_principal_verified_at <= CURRENT_TIMESTAMP
-    AND m.human_principal_verified_by <> m.subject
-  LIMIT 1
-$fn$;
-
-REVOKE ALL ON FUNCTION public.empire_crm_read_human_principal(text,uuid)
-  FROM PUBLIC;
-COMMENT ON FUNCTION public.empire_crm_read_human_principal(text,uuid) IS
-  'Narrow membership-login-only read of verified tenant human-principal HMAC and evidence provenance. No direct table grants or write authority.';
-COMMENT ON COLUMN public.empire_crm_tenant_memberships.human_principal_hmac_sha256 IS
-  'Pseudonymous HMAC-SHA256 from a separately protected first-party identity authority; HMAC key is never stored here.';
-COMMENT ON COLUMN public.empire_crm_tenant_memberships.human_principal_evidence_ref IS
-  'Immutable first-party human identity evidence reference; not client-supplied proof.';
-COMMIT;
-
+      AND length(btrim(human_principal_verified_by)) BETWEEN 1 AND 128
+      AND translate(
+        human_principal_verified_by,
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789:@._/-',
+        ''
+      ) = ''
       AND human_principal_verified_by <> subject
     )
   );
 
--- A single active human principal cannot be attached to two accounts in one tenant.
+-- One active human principal cannot be attached to two accounts in one tenant.
 -- HMAC keys are held by the trusted identity authority; never stored in this database.
 CREATE UNIQUE INDEX empire_crm_active_human_principal_uq
   ON public.empire_crm_tenant_memberships
@@ -244,7 +142,8 @@ AS $fn$
       FROM public.empire_crm_read_member(p_subject, p_tenant)
     )
     AND m.human_principal_active IS TRUE
-    AND m.human_principal_hmac_sha256 ~ '^[a-f0-9]{64}$'
+    AND length(m.human_principal_hmac_sha256) = 64
+    AND translate(m.human_principal_hmac_sha256, '0123456789abcdef', '') = ''
     AND m.human_principal_evidence_ref IS NOT NULL
     AND length(btrim(m.human_principal_evidence_ref)) BETWEEN 1 AND 1024
     AND m.human_principal_verified_at <= CURRENT_TIMESTAMP
