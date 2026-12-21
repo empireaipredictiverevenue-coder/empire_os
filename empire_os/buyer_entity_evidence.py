@@ -430,10 +430,13 @@ class SignedBuyerEntityReviewerVerifier:
         *,
         trusted_public_keys: Mapping[str, bytes | Ed25519PublicKey],
         reviewer_ids: Mapping[str, str],
+        load_reviewer_authority: Callable[[str], Mapping[str, Any] | None],
         now: Callable[[], int] | None = None,
     ) -> None:
         if not trusted_public_keys or set(trusted_public_keys) != set(reviewer_ids):
             raise ValueError("pinned buyer-entity reviewer keys and identities required")
+        if not callable(load_reviewer_authority):
+            raise ValueError("trusted current reviewer-authority lookup required")
         self._keys: dict[str, Ed25519PublicKey] = {}
         self._reviewers: dict[str, str] = {}
         for key_id, material in trusted_public_keys.items():
@@ -449,6 +452,7 @@ class SignedBuyerEntityReviewerVerifier:
             self._keys[key_id] = public_key
             self._reviewers[key_id] = reviewer_id
         self._now = now or (lambda: int(time.time()))
+        self._load_reviewer_authority = load_reviewer_authority
 
     @staticmethod
     def _decode(segment: str, maximum: int) -> bytes:
@@ -549,6 +553,18 @@ class SignedBuyerEntityReviewerVerifier:
             or reviewer_id == collector
         ):
             raise ValueError("reviewer is not independent of evidence collector")
+        try:
+            authority = self._load_reviewer_authority(reviewer_id)
+        except Exception as exc:
+            raise ValueError("current reviewer authority unavailable") from exc
+        if (
+            not isinstance(authority, Mapping)
+            or authority.get("reviewer_id") != reviewer_id
+            or authority.get("active") is not True
+            or authority.get("role") != "legal_identity_reviewer"
+            or self.SCOPE not in (authority.get("scopes") or ())
+        ):
+            raise ValueError("current legal identity reviewer authority required")
         if (
             not isinstance(claims["jti"], str)
             or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", claims["jti"])
