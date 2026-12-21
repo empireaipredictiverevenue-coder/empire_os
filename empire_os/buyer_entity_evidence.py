@@ -439,8 +439,11 @@ class BuyerEntityCanonicalReviewerMembership:
         self._reader = authoritative_reader
         self._tenant = tenant
 
-    def __call__(self, reviewer_id: str) -> Mapping[str, Any] | None:
-        if not isinstance(reviewer_id, str) or not reviewer_id.strip():
+    def __call__(self, reviewer_id: str, tenant_id: str) -> Mapping[str, Any] | None:
+        if (
+            not isinstance(reviewer_id, str) or not reviewer_id.strip()
+            or tenant_id != self._tenant
+        ):
             return None
         try:
             membership = self._reader(reviewer_id, self._tenant)
@@ -486,7 +489,7 @@ class SignedBuyerEntityReviewerVerifier:
         *,
         trusted_public_keys: Mapping[str, bytes | Ed25519PublicKey],
         reviewer_ids: Mapping[str, str],
-        load_reviewer_authority: Callable[[str], Mapping[str, Any] | None],
+        load_reviewer_authority: Callable[[str, str], Mapping[str, Any] | None],
         now: Callable[[], int] | None = None,
     ) -> None:
         if not trusted_public_keys or set(trusted_public_keys) != set(reviewer_ids):
@@ -586,7 +589,7 @@ class SignedBuyerEntityReviewerVerifier:
 
         claims = self._json_object(self._decode(parts[1], 2048))
         required = {
-            "iss", "aud", "sub", "decision", "scope", "packet_sha256",
+            "iss", "aud", "sub", "tenant_id", "decision", "scope", "packet_sha256",
             "evidence_collected_by", "iat", "nbf", "exp", "jti",
         }
         if set(claims) != required:
@@ -602,6 +605,9 @@ class SignedBuyerEntityReviewerVerifier:
         reviewer_id = self._reviewers[key_id]
         if claims["sub"] != reviewer_id:
             raise ValueError("reviewer identity does not match pinned key")
+        packet_tenant = _uuid_text(packet.get("tenant_id"), "packet_tenant_id")
+        if claims["tenant_id"] != packet_tenant:
+            raise ValueError("reviewer token tenant does not match evidence packet")
         collector = str(packet.get("evidence_collected_by") or "").strip()
         if (
             not collector
@@ -610,7 +616,7 @@ class SignedBuyerEntityReviewerVerifier:
         ):
             raise ValueError("reviewer is not independent of evidence collector")
         try:
-            authority = self._load_reviewer_authority(reviewer_id)
+            authority = self._load_reviewer_authority(reviewer_id, packet_tenant)
         except Exception as exc:
             raise ValueError("current reviewer authority unavailable") from exc
         scopes = authority.get("scopes") if isinstance(authority, Mapping) else None
