@@ -204,7 +204,6 @@ def build_btmi_customer_diagnostic_preview(
             "binding_evidence_ref": binding_evidence_ref,
             "binding_lookup": "unique_active_tenant_scoped_binding" if binding is not None else "not_found_or_ambiguous",
             "binding_evidence_independently_verified": False,
-            "binding_evidence_ref": None,
         },
         "evidence_assessment": {
             "source_record_count": 1,
