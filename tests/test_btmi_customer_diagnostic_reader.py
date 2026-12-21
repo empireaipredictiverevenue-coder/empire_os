@@ -153,7 +153,7 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert registry["status"] == "EXACT_UK_REGISTRY_OBSERVATION_AVAILABLE_BUYER_AUTHORITY_UNPROVEN"
     assert any("do not prove signatory authority" in item for item in registry["limitations"])
     evidence_gate = identity_join["buyer_entity_evidence_verification"]
-    assert evidence_gate["status"] == "ED25519_VERIFIER_IMPLEMENTED_NO_TRUSTED_KEYS_CONFIGURED"
+    assert evidence_gate["status"] == "ED25519_SIGNATURE_VERIFICATION_WITH_HUMAN_INDEPENDENCE_HOLD"
     assert any("no trusted reviewer public keys" in item for item in evidence_gate["limitations"])
     reviewer_authority = identity_join["reviewer_authority_source"]
     assert reviewer_authority["status"] == "ROLE_DECLARED_SOURCE_ONLY_MIGRATION_078_HELD_NOT_PROVISIONED"
@@ -161,6 +161,9 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert reviewer_authority["dedicated_reviewer_permission"] == "buyer_entity_contracting_binding"
     assert reviewer_authority["membership_authority_adapter"] == "BuyerEntityCanonicalReviewerMembership"
     assert reviewer_authority["membership_migration"] == "078_legal_identity_reviewer_membership_role_held.sql"
+    assert reviewer_authority["membership_foundation_migration"] == "041_crm_membership_authority.sql"
+    assert reviewer_authority["human_principal_independence"] == "ACCOUNT_ID_SEPARATION_ONLY_NOT_HUMAN_IDENTITY_PROOF"
+    assert any("human-principal independence remains unproven" in item for item in reviewer_authority["limitations"])
     assert any("held and unapplied" in item for item in reviewer_authority["limitations"])
     assert reviewer_authority["existing_reviewer_permission"] == "gtm:independent-research-review"
     assert identity_join["first_party_identity_bridge"]["status"] == (
