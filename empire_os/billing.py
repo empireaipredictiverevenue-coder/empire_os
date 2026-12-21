@@ -307,11 +307,14 @@ def verify_crypto_payment(cfg: CryptoConfig, tx_signature: str,
     memo_found = False
     for instruction in message.get("instructions") or []:
         parsed = instruction.get("parsed")
-        memo = (
-            parsed.get("info", {}).get("memo")
-            if isinstance(parsed, dict)
-            else parsed if isinstance(parsed, str) else None
-        )
+        if isinstance(parsed, dict):
+            info = parsed.get("info")
+            memo = (
+                info.get("memo") if isinstance(info, dict)
+                else info if isinstance(info, str) else None
+            )
+        else:
+            memo = parsed if isinstance(parsed, str) else None
         if memo == expected_memo:
             memo_found = True
             break
