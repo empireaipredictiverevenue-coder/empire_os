@@ -122,8 +122,13 @@ def build_buyer_entity_evidence_packet(
     executed_agreement: Mapping[str, Any],
     signatory_authority: Mapping[str, Any],
     first_party_domain: Mapping[str, Any],
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """Build a deterministic review packet; never self-approve it."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise BuyerEntityEvidenceError("current_time_must_be_timezone_aware")
+    current = current.astimezone(timezone.utc)
     tenant = _uuid_text(tenant_id, "tenant_id")
     buyer = _uuid_text(buyer_id, "buyer_id")
     entity = _uuid_text(entity_id, "entity_id")
@@ -150,6 +155,10 @@ def build_buyer_entity_evidence_packet(
         or registry.get("source_adapter") != "companies_house_exact_company_number"
     ):
         raise BuyerEntityEvidenceError("uk_registry_exact_number_adapter_required")
+    registry_captured = _timestamp(registry.get("captured_at"), "registry_captured_at")
+    registry_age = current - datetime.fromisoformat(registry_captured)
+    if registry_age.total_seconds() < -300 or registry_age.total_seconds() > 30 * 86400:
+        raise BuyerEntityEvidenceError("registry_observation_stale_or_future")
     registry_receipt = {
         "registry": _text(registry.get("registry"), "registry", maximum=80),
         "jurisdiction": jurisdiction_code,
@@ -159,7 +168,7 @@ def build_buyer_entity_evidence_packet(
         ),
         "company_status": _text(registry.get("company_status"), "company_status", maximum=80),
         "source_url": _https_url(registry.get("source_url"), "registry_source_url"),
-        "captured_at": _timestamp(registry.get("captured_at"), "registry_captured_at"),
+        "captured_at": registry_captured,
         "payload_sha256": _digest(registry.get("payload_sha256"), "registry_payload_sha256"),
         "source_adapter": _text(registry.get("source_adapter"), "registry_source_adapter", maximum=120),
     }
@@ -171,6 +180,14 @@ def build_buyer_entity_evidence_packet(
         first_party_domain, "first_party_domain_control"
     )
     company_domain = _domain(first_party_domain.get("company_domain"))
+    domain_host = (urlsplit(domain_evidence["source_ref"]).hostname or "").casefold().removeprefix("www.")
+    if domain_host != company_domain:
+        raise BuyerEntityEvidenceError("first_party_domain_source_host_mismatch")
+    domain_captured = datetime.fromisoformat(domain_evidence["captured_at"])
+    if (current - domain_captured).total_seconds() < -300 or (
+        current - domain_captured
+    ).total_seconds() > 90 * 86400:
+        raise BuyerEntityEvidenceError("first_party_domain_evidence_stale_or_future")
     agreement_registration = _text(
         executed_agreement.get("counterparty_registration_id"),
         "agreement_counterparty_registration_id", maximum=64,
@@ -180,6 +197,17 @@ def build_buyer_entity_evidence_packet(
     )
     if agreement_registration != reg_id:
         raise BuyerEntityEvidenceError("agreement_counterparty_registration_mismatch")
+    if _uuid_text(executed_agreement.get("buyer_id"), "agreement_buyer_id") != buyer:
+        raise BuyerEntityEvidenceError("agreement_buyer_record_mismatch")
+    buyer_record_ref = _text(
+        executed_agreement.get("buyer_record_ref"), "agreement_buyer_record_ref"
+    )
+    agreement_email_domain = _domain(executed_agreement.get("buyer_email_domain"))
+    if agreement_email_domain != _domain(first_party_domain.get("company_domain")):
+        raise BuyerEntityEvidenceError("buyer_email_domain_company_domain_mismatch")
+    executed_at = _timestamp(executed_agreement.get("executed_at"), "agreement_executed_at")
+    if datetime.fromisoformat(executed_at) > current:
+        raise BuyerEntityEvidenceError("agreement_execution_date_in_future")
     if agreement_name != _legal_name(registry_receipt["registered_legal_name"]):
         raise BuyerEntityEvidenceError("agreement_counterparty_legal_name_mismatch")
     if executed_agreement.get("executed") is not True:
@@ -191,6 +219,16 @@ def build_buyer_entity_evidence_packet(
         raise BuyerEntityEvidenceError("signatory_authority_name_mismatch")
     if signatory_authority.get("authority_scope") != "binds_registered_entity":
         raise BuyerEntityEvidenceError("signatory_authority_scope_not_proven")
+    authority_from = datetime.fromisoformat(_timestamp(
+        signatory_authority.get("authority_valid_from"), "authority_valid_from"
+    ))
+    authority_until_raw = signatory_authority.get("authority_valid_until")
+    authority_until = (
+        datetime.fromisoformat(_timestamp(authority_until_raw, "authority_valid_until"))
+        if authority_until_raw else None
+    )
+    if authority_from > current or (authority_until and authority_until <= current):
+        raise BuyerEntityEvidenceError("signatory_authority_outside_validity")
     if first_party_domain.get("company_domain") is None:
         raise BuyerEntityEvidenceError("first_party_company_domain_missing")
     if first_party_domain.get("domain_entity_registration_id") != reg_id:
@@ -210,12 +248,18 @@ def build_buyer_entity_evidence_packet(
             "counterparty_registration_id": agreement_registration,
             "counterparty_registered_legal_name": registry_receipt["registered_legal_name"],
             "executed": True,
+            "executed_at": executed_at,
+            "buyer_id": buyer,
+            "buyer_record_ref": buyer_record_ref,
+            "buyer_email_domain": agreement_email_domain,
             "signatory_name": signatory,
         },
         "signatory_authority": {
             **authority,
             "authorised_signatory_name": signatory,
             "authority_scope": "binds_registered_entity",
+            "authority_valid_from": authority_from.isoformat(),
+            "authority_valid_until": authority_until.isoformat() if authority_until else None,
         },
         "first_party_domain": {
             **domain_evidence,
@@ -289,6 +333,8 @@ def admit_buyer_entity_evidence_packet(
         or decision.get("scope") != "buyer_entity_contracting_binding"
         or decision.get("packet_sha256") != supplied_digest
         or not str(decision.get("reviewer_id") or "").strip()
+        or decision.get("reviewer_authorised") is not True
+        or decision.get("reviewer_independent") is not True
         or not str(decision.get("attestation_id") or "").strip()
     ):
         return {
