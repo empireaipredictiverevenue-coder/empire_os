@@ -4,6 +4,8 @@ import pytest
 
 from empire_os import buyer_entity_evidence as evidence
 from empire_os import companies_house_identity as companies_house
+from empire_os.revenue_crm_signed_auth import EmpireDbCrmMembershipReader
+from empire_os.saas_scale import ROLE_PERMISSIONS, TenantMembership
 
 
 TENANT = "00000000-0000-0000-0000-000000000101"
@@ -650,3 +652,105 @@ def test_reviewer_authority_scope_must_be_a_structured_exact_scope_list():
         result, verify_attestation=verifier,
     )
     assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
+
+
+def test_legal_identity_reviewer_role_has_exactly_one_non_operational_permission():
+    assert ROLE_PERMISSIONS["legal_identity_reviewer"] == frozenset({
+        "buyer_entity_contracting_binding",
+    })
+    member = TenantMembership(
+        tenant_id=TENANT,
+        user_id="reviewer:legal-ops-1",
+        role="legal_identity_reviewer",
+    )
+    assert member.can("buyer_entity_contracting_binding") is True
+    for permission in ("read", "admin", "manage_members", "operate", "crm:read"):
+        assert member.can(permission) is False
+    disabled = TenantMembership(
+        tenant_id=TENANT,
+        user_id="reviewer:legal-ops-1",
+        role="legal_identity_reviewer",
+        status="disabled",
+    )
+    assert disabled.can("buyer_entity_contracting_binding") is False
+
+
+def test_canonical_legal_reviewer_membership_adapter_uses_existing_tenant_reader(monkeypatch):
+    reader = object.__new__(EmpireDbCrmMembershipReader)
+    memberships = {
+        "reviewer:legal-ops-1": TenantMembership(
+            tenant_id=TENANT,
+            user_id="reviewer:legal-ops-1",
+            role="legal_identity_reviewer",
+        ),
+        "reviewer:revoked": TenantMembership(
+            tenant_id=TENANT,
+            user_id="reviewer:revoked",
+            role="legal_identity_reviewer",
+            status="disabled",
+        ),
+        "reviewer:research": TenantMembership(
+            tenant_id=TENANT,
+            user_id="reviewer:research",
+            role="gtm_research_reviewer",
+        ),
+        "reviewer:wrong-tenant": TenantMembership(
+            tenant_id="00000000-0000-0000-0000-000000000102",
+            user_id="reviewer:wrong-tenant",
+            role="legal_identity_reviewer",
+        ),
+    }
+    calls = []
+    def load(self, subject, tenant_id):
+        calls.append((subject, tenant_id))
+        return memberships.get(subject)
+    monkeypatch.setattr(EmpireDbCrmMembershipReader, "__call__", load)
+    authority = evidence.BuyerEntityCanonicalReviewerMembership(
+        authoritative_reader=reader,
+        expected_tenant=TENANT,
+    )
+    assert authority("reviewer:legal-ops-1") == {
+        "reviewer_id": "reviewer:legal-ops-1",
+        "active": True,
+        "role": "legal_identity_reviewer",
+        "scopes": ["buyer_entity_contracting_binding"],
+    }
+    assert authority("reviewer:revoked") is None
+    assert authority("reviewer:research") is None
+    assert authority("reviewer:wrong-tenant") is None
+    assert authority("") is None
+    assert calls == [
+        ("reviewer:legal-ops-1", TENANT),
+        ("reviewer:revoked", TENANT),
+        ("reviewer:research", TENANT),
+        ("reviewer:wrong-tenant", TENANT),
+    ]
+
+
+def test_legal_reviewer_membership_adapter_rejects_untrusted_reader_and_tenant():
+    with pytest.raises(ValueError, match="existing_canonical_membership_reader_required"):
+        evidence.BuyerEntityCanonicalReviewerMembership(
+            authoritative_reader=object(),
+            expected_tenant=TENANT,
+        )
+    reader = object.__new__(EmpireDbCrmMembershipReader)
+    with pytest.raises(evidence.BuyerEntityEvidenceError):
+        evidence.BuyerEntityCanonicalReviewerMembership(
+            authoritative_reader=reader,
+            expected_tenant="not-a-tenant",
+        )
+
+
+def test_held_078_migration_only_adds_dedicated_legal_reviewer_role():
+    from pathlib import Path
+    sql = (Path(__file__).resolve().parents[1] /
+           "migrations/empiredb/078_legal_identity_reviewer_membership_role_held.sql").read_text()
+    assert "PREPARED ONLY" in sql
+    assert "CRM078_MEMBERSHIP_041_REQUIRED" in sql
+    assert "'legal_identity_reviewer'" in sql
+    assert "'buyer_entity_contracting_binding'" not in sql
+    assert "DROP CONSTRAINT empire_crm_tenant_memberships_role_check" in sql
+    assert "SET LOCAL ROLE empiredb_migrator" in sql
+    assert "REVOKE" not in sql and "GRANT" not in sql
+    for forbidden in ("CREATE ROLE", "ALTER ROLE", "INSERT INTO", "UPDATE ", "DELETE FROM", "PASSWORD"):
+        assert forbidden not in sql
