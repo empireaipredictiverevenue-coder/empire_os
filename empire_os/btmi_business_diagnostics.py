@@ -473,15 +473,32 @@ def build_btmi_customer_diagnostic_preview(
             },
             "official_registry_identity": {
                 "source": "empire_os/companies_house_identity.py",
-                "status": "OFFICER_RESEARCH_SEED_NOT_BUYER_AUTHORITY",
+                "status": "EXACT_UK_REGISTRY_OBSERVATION_AVAILABLE_BUYER_AUTHORITY_UNPROVEN",
                 "capabilities": [
-                    "company-name search with conservative fuzzy match threshold",
-                    "active company number and status returned with current officer records",
+                    "separate exact Companies House company-number lookup with returned identifier equality check",
+                    "timestamped registered legal name, current status and SHA-256 response digest",
+                    "legacy company-name fuzzy search remains an officer-research seed",
                 ],
                 "limitations": [
-                    "the current helper searches by company name rather than accepting an exact supplied registration number",
-                    "it returns officer search seeds and explicitly leaves buyer_authority_proven false",
-                    "officer association alone does not prove the buyer record is that legal counterparty or that a person may bind it to an Empire contract",
+                    "exact registry identity does not prove the Empire buyer record is that legal counterparty",
+                    "registry and officer observations do not prove signatory authority",
+                    "no US or other jurisdiction exact registry adapter is established",
+                ],
+            },
+            "buyer_entity_evidence_verification": {
+                "source": "empire_os/buyer_entity_evidence.py",
+                "status": "PACKET_BUILDER_READY_TRUSTED_SIGNATURE_VERIFIER_MISSING",
+                "capabilities": [
+                    "digest-bound packet for exact registry, canonical entity, buyer-specific executed agreement, signatory authority and first-party domain evidence",
+                    "exact buyer/entity/registration/name checks and timestamp freshness/validity gates",
+                    "attestation must bind the exact packet digest and legal contracting-entity scope",
+                    "reviewer must be independently authorised; default path remains held",
+                ],
+                "limitations": [
+                    "no production signature verifier, reviewer key registry, reviewer credentials or evidence writer is configured",
+                    "unit-test verifier callbacks do not prove cryptographic verification",
+                    "packet evidence and source assertions require independent review; no caller-supplied verified flag is trusted",
+                    "legal buyer identity does not establish a BTMI customer mandate or lawful data-processing scope",
                 ],
             },
             "first_party_identity_bridge": {
@@ -536,7 +553,7 @@ def build_btmi_customer_diagnostic_preview(
                 ],
             },
             "minimum_safe_extension": {
-                "status": "CONTRACT_DEFINED_SCHEMA_NOT_IMPLEMENTED",
+                "status": "SOURCE_CONTRACT_AND_HELD_SCHEMA_PREPARED",
                 "canonical_entity_owner": "existing business_entities",
                 "missing_relationship": "tenant_id + buyer_id + entity_id + relationship_kind + verified evidence provenance + effective validity",
                 "relationship_kind_initial_scope": "contracting_entity",
@@ -560,7 +577,7 @@ def build_btmi_customer_diagnostic_preview(
                     "require a separate verified customer mandate and lawful data-processing scope before customer diagnostics",
                     "never join lead recipient or intermediary records to downstream customer entities",
                 ],
-                "implementation_authority": "source_contract_only_no_migration_or_database_write",
+                "implementation_authority": "held_source_only_no_migration_application_or_database_write",
             },
             "canonical_buyer_entity_link_found": False,
             "tenant_entity_binding_to_buyer_link_found": False,
