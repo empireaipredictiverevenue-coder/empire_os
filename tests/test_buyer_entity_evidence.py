@@ -605,3 +605,48 @@ def test_pinned_ed25519_reviewer_verifier_rechecks_live_reviewer_authority():
         result, verify_attestation=verifier,
     )
     assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
+
+
+def test_reviewer_authority_scope_must_be_a_structured_exact_scope_list():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    private_key = Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(
+        Encoding.Raw, PublicFormat.Raw,
+    )
+    now = 1_798_000_000
+    verifier = evidence.SignedBuyerEntityReviewerVerifier(
+        trusted_public_keys={"reviewer-key": public_key},
+        reviewer_ids={"reviewer-key": "reviewer:legal-ops-5"},
+        load_reviewer_authority=lambda reviewer_id: {
+            "reviewer_id": reviewer_id,
+            "active": True,
+            "role": "legal_identity_reviewer",
+            "scopes": "not-buyer_entity_contracting_binding",
+        },
+        now=lambda: now,
+    )
+    result = packet()
+    claims = {
+        "iss": "empire-os",
+        "aud": "empire-buyer-entity-review",
+        "sub": "reviewer:legal-ops-5",
+        "decision": "APPROVE",
+        "scope": "buyer_entity_contracting_binding",
+        "packet_sha256": result["packet_sha256"],
+        "evidence_collected_by": "intake-operator:buyer-onboarding",
+        "iat": now,
+        "nbf": now,
+        "exp": now + 300,
+        "jti": "review-attestation-000006",
+    }
+    result["review_attestation"] = {
+        "token": _signed_review_token(
+            private_key, kid="reviewer-key", claims=claims,
+        ),
+    }
+    decision = evidence.admit_buyer_entity_evidence_packet(
+        result, verify_attestation=verifier,
+    )
+    assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
