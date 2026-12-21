@@ -487,7 +487,7 @@ def build_btmi_customer_diagnostic_preview(
             },
             "buyer_entity_evidence_verification": {
                 "source": "empire_os/buyer_entity_evidence.py",
-                "status": "ED25519_AND_CANONICAL_HMAC_PRINCIPAL_READER_DEFINED_NOT_PROVISIONED",
+                "status": "ED25519_AND_CANONICAL_HMAC_PRINCIPAL_READER_AND_DERIVATION_DEFINED_NOT_PROVISIONED",
                 "capabilities": [
                     "digest-bound packet for exact registry, canonical entity, buyer-specific executed agreement, signatory authority and first-party domain evidence",
                     "exact buyer/entity/registration/name checks and timestamp freshness/validity gates",
@@ -516,6 +516,8 @@ def build_btmi_customer_diagnostic_preview(
                 "membership_migration": "078_legal_identity_reviewer_membership_role_held.sql",
                 "human_principal_migration": "079_membership_human_principal_reader_held.sql",
                 "human_principal_reader": "EmpireDbHumanPrincipalReader",
+                "hmac_derivation": "derive_tenant_scoped_human_principal_hmac",
+                "hmac_key_delivery_pattern": "systemd_LoadCredential_pattern_existing_no_unit_or_key_provisioned",
                 "human_principal_independence": "CANONICAL_HMAC_MEMBERSHIP_READER_DEFINED_MIGRATION_079_HELD",
                 "limitations": [
                     "the existing research reviewer permission is not legal counterparty or signatory-authority approval",
