@@ -96,6 +96,39 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert result["customer_data_mutated"] is False
     assert result["external_execution_performed"] is False
     assert result["model_invoked"] is False
+    source_gaps = result["diagnostic_source_availability"]
+    assert source_gaps["inspection_mode"] == "SOURCE_CODE_INVENTORY_ONLY"
+    assert source_gaps["live_database_inspected"] is False
+    assert source_gaps["customer_records_read"] is False
+    assert source_gaps["satisfies_diagnostic_evidence_gate"] is False
+    finance = source_gaps["financial_performance"]
+    assert finance["customer_evidence_admitted"] is False
+    assert finance["status"] == "NO_ADMISSIBLE_CUSTOMER_FINANCE_READER"
+    assert {
+        item["component"] for item in finance["existing_candidates"]
+    } == {
+        "predictive_revenue_canonical_reader",
+        "paid_search_fulfilment_reader",
+        "economic_signal_reader",
+        "revenue_pulse",
+    }
+    event_reader = next(
+        item for item in finance["existing_candidates"]
+        if item["component"] == "predictive_revenue_canonical_reader"
+    )
+    assert event_reader["status"] == (
+        "PREPARED_ONLY_DEDICATED_ROLE_NOT_PROVISIONED"
+    )
+    operations = source_gaps["operational_performance"]
+    assert operations["customer_evidence_admitted"] is False
+    assert operations["status"] == "NO_ADMISSIBLE_CUSTOMER_OPERATIONS_READER"
+    retention = next(
+        item for item in operations["existing_candidates"]
+        if item["component"] == "revenue_crm_customer_success"
+    )
+    assert retention["status"] == (
+        "READINESS_ROUTER_ONLY_CALLER_SUPPLIED_EVIDENCE"
+    )
     assert result["execution_authority"] == "none"
 
 
