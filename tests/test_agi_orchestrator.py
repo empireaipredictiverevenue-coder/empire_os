@@ -118,3 +118,88 @@ def test_agi_orchestrator_builds_memory_query():
     assert query["task_type"] == "planning"
     assert query["entity_refs"] == ["buyer:1"]
     assert query["retrieval_only"] is True
+
+
+def test_agi_orchestrator_previews_read_only_research_dispatch():
+    result = build_agi_orchestration_packet(
+        **_base_kwargs(),
+        execution_job={
+            "job_id": "athena-research-1",
+            "capability": "public_research",
+            "department": "Intelligence",
+            "authority": "observe",
+            "source_ref": "plan:athena:1",
+            "evidence_domains": ["public_web"],
+            "success_condition": "Return source-attributed findings.",
+        },
+    )
+
+    preview = result["execution_route_preview"]
+    assert preview["route"]["worker_key"] == "agent_reach"
+    assert preview["route"]["eligible"] is True
+    assert preview["execution_performed"] is False
+    assert preview["lease_acquired"] is False
+    assert preview["authority_expanded"] is False
+    assert preview["execution_authority"] == "none"
+    assert result["execution_ready"] is False
+
+
+def test_agi_orchestrator_requires_bounded_repo_write_contract():
+    import pytest
+
+    from empire_os.agi_orchestrator import build_execution_route_preview
+
+    job = {
+        "job_id": "athena-code-1",
+        "capability": "backend_code",
+        "department": "Engineering",
+        "authority": "internal_write",
+        "source_ref": "plan:athena:code:1",
+        "success_condition": "Focused regression tests pass.",
+        "required_tests": ["tests/test_agi_orchestrator.py"],
+    }
+
+    with pytest.raises(ValueError, match="allowed_paths"):
+        build_execution_route_preview(job)
+
+
+def test_agi_orchestrator_routes_repo_work_with_lease_and_fallback():
+    from empire_os.agi_orchestrator import build_execution_route_preview
+
+    preview = build_execution_route_preview(
+        {
+            "job_id": "athena-code-2",
+            "capability": "backend_code",
+            "department": "Engineering",
+            "authority": "internal_write",
+            "source_ref": "plan:athena:code:2",
+            "allowed_paths": ["empire_os/agi_orchestrator.py"],
+            "success_condition": "Focused regression tests pass.",
+            "required_tests": ["tests/test_agi_orchestrator.py"],
+        },
+        unavailable_workers=["hermes"],
+    )
+
+    assert preview["route"]["worker_key"] == "pi"
+    assert preview["route"]["requires_mutation_lease"] is True
+    assert preview["execution_performed"] is False
+    assert preview["lease_acquired"] is False
+    assert preview["execution_authority"] == "none"
+
+
+def test_agi_orchestrator_rejects_external_execution_authority():
+    import pytest
+
+    from empire_os.agi_orchestrator import build_execution_route_preview
+
+    with pytest.raises(ValueError, match="observe/internal_write"):
+        build_execution_route_preview(
+            {
+                "job_id": "athena-external-1",
+                "capability": "outreach.send",
+                "department": "Outbound",
+                "authority": "governed_external",
+                "source_ref": "plan:athena:external:1",
+                "success_condition": "No external action in preview.",
+            }
+        )
