@@ -1,10 +1,10 @@
 # Empire AI — Business Transformation & Managed Intelligence Department V1
 
-**Status:** Founder-approved department; architecture design in progress.
+**Status:** Founder-approved department; canonical registry integration implemented in draft PR #186; runtime and commercial acceptance remain outstanding.
 **Parent:** Empire AI.
 **Canonical engineering home:** `empireaipredictiverevenue-coder/empire_os`.
 **Organisational position:** A permanent department reporting through Astra Executive.
-**Department key (proposed):** `business_transformation_managed_intelligence`.
+**Canonical department key:** `business_transformation_managed_intelligence`.
 **Department count:** 15, including the existing Outbound department omitted from the older top-level list.
 
 ## 1. Executive mandate
@@ -176,18 +176,18 @@ No vanity metric (agent count, task count, generated content volume or forecast 
 
 ## 11. Implementation plan
 
-### Phase 0 — Architecture and ownership (current)
-- Record the founder-approved department mandate.
-- Reconcile the canonical 14-department registry and add BTMI as department 15.
-- Update master architecture, department operating architecture and VentureForge/agency boundaries.
-- Define department contract, functional ownership, service lifecycle, P&L and scorecard.
-- Preserve PR #185 and all existing work; do not merge or activate production.
+### Phase 0 — Architecture and ownership (completed in the existing draft integration)
+- Founder-approved department mandate and ownership boundaries are recorded.
+- Canonical registry integration adds BTMI as department 15 while preserving the 14 existing departments.
+- Master architecture, department operating architecture and VentureForge/agency boundaries are documented.
+- Department contract, service lifecycle, P&L and scorecard are defined.
+- Changes remain in draft PRs; no merge or production activation has occurred.
 
-### Phase 1 — Registry and governance integration
-- Add one canonical DepartmentSpec and map it only to already-registered components.
-- Verify Control Fabric component registration and department routing.
-- Add registry, routing, count, schema and compatibility tests.
-- Do not create worker identities, credentials, message delivery, service units or new orchestration.
+### Phase 1 — Registry and governance integration (implemented in draft PR #186; CI verified)
+- One canonical DepartmentSpec is added and references only already-registered components.
+- Control Fabric component registration and shared-component department routing are covered by tests.
+- Registry, routing and count tests are included in the existing CI gate.
+- No worker identities, credentials, message delivery, service units or new orchestration have been created.
 
 ### Phase 2 — Commercial operating surface
 - Reuse Smart CRM, product catalogue, existing pipeline and customer workflows.
