@@ -192,7 +192,12 @@ def build_btmi_customer_diagnostic_preview(
         if not canonical_id:
             return None
         return {
-            "record_ref": f"empiredb:{prefix}:{tenant}:{canonical_id}",
+            # This is an identifier copied from the CRM projection, not a
+            # separately fetched or verified source-record reference.
+            "source_projection": "canonical_revenue_crm_prospects",
+            "record_key": canonical_id,
+            "underlying_source_record_read": False,
+            "record_identity_independently_verified": False,
             "state": str(state).strip() if state is not None else None,
             "observed_at": (
                 observed_at.isoformat()
