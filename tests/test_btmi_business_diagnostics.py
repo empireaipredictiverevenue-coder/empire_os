@@ -184,3 +184,10 @@ def test_btmi_diagnostic_rejects_evidence_not_bound_to_queue_item(tmp_path):
     assert result["state"] == "BLOCKED"
     assert result["blocker"] == "btmi_business_diagnostic_evidence_hold"
     assert queue.counts()["blocked"] == 1
+
+
+def test_btmi_diagnostic_rejects_malformed_or_boolean_score_inputs():
+    with pytest.raises(ValueError, match="btmi_diagnostic_niche_invalid"):
+        assess_btmi_business_diagnostic(packet(niche=None))
+    with pytest.raises(ValueError, match="btmi_diagnostic_buyer_intent_invalid"):
+        assess_btmi_business_diagnostic(packet(buyer_intent=True))
