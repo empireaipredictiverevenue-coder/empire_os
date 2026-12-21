@@ -213,7 +213,7 @@ class DepartmentWorkQueue:
                 if (
                     contract is None or candidates != [role]
                     or item.target_component not in contract["allowed_components"]
-                    or binding.get("allowed_components") != contract["allowed_components"]
+                    or binding.get("allowed_components") != list(contract["allowed_components"])
                     or binding.get("operating_mode") != "OBSERVE"
                     or binding.get("worker_instance_proven") is not False
                     or binding.get("credentials_proven") is not False
