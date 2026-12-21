@@ -49,6 +49,8 @@ def test_founder_tenant_probe_never_infers_identity_from_candidate(membership_pg
     raw = run(file=SQL)
     report = json.loads(raw[raw.index("{"):raw.rindex("}")+1])
     assert report["schema"] == "empire.crm.founder_candidate_inventory.v1"
+    assert report["canonical_db"] is False
+    assert report["fixture_database"] is True
     assert report["query_transaction_read_only"] is True
     assert report["mode"] == "OBSERVE"
     assert report["writes_performed"] is False
@@ -74,6 +76,8 @@ def test_founder_tenant_probe_never_infers_identity_from_candidate(membership_pg
     """)
     second = run(file=SQL)
     report2 = json.loads(second[second.index("{"):second.rindex("}")+1])
+    assert report2["canonical_db"] is False
+    assert report2["fixture_database"] is True
     assert report2["crm_membership_total"] == 1
     assert report2["candidate_tenants"][0]["active_crm_memberships"] == 1
     assert report2["human_founder_identity_verified"] is False
@@ -88,6 +92,8 @@ def test_founder_probe_readonly_limits_and_no_sensitive_output():
     assert "SET LOCAL statement_timeout='5000ms'" in sql
     assert "LIMIT 20" in sql
     assert "'tenant_candidates_truncated'" in sql
+    assert "'canonical_db',current_database()='empiredb'" in sql
+    assert "'fixture_database',current_database()='crm_membership_fixture'" in sql
     assert "'human_founder_identity_verified',false" in sql
     assert "'pilot_activation_authorized',false" in sql
     assert "'private_email_read',false" in sql
