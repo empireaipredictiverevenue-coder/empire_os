@@ -398,6 +398,7 @@ def test_pinned_ed25519_reviewer_verifier_accepts_only_independent_signed_attest
         "iss": "empire-os",
         "aud": "empire-buyer-entity-review",
         "sub": "reviewer:legal-ops-1",
+        "tenant_id": TENANT,
         "decision": "APPROVE",
         "scope": "buyer_entity_contracting_binding",
         "packet_sha256": result["packet_sha256"],
@@ -445,6 +446,7 @@ def test_pinned_ed25519_reviewer_verifier_rejects_collector_as_reviewer():
         "iss": "empire-os",
         "aud": "empire-buyer-entity-review",
         "sub": "intake-operator:buyer-onboarding",
+        "tenant_id": TENANT,
         "decision": "APPROVE",
         "scope": "buyer_entity_contracting_binding",
         "packet_sha256": result["packet_sha256"],
@@ -491,6 +493,7 @@ def test_pinned_ed25519_reviewer_verifier_rejects_expired_token():
         "iss": "empire-os",
         "aud": "empire-buyer-entity-review",
         "sub": "reviewer:legal-ops-2",
+        "tenant_id": TENANT,
         "decision": "APPROVE",
         "scope": "buyer_entity_contracting_binding",
         "packet_sha256": result["packet_sha256"],
@@ -544,6 +547,7 @@ def test_pinned_ed25519_reviewer_verifier_rejects_unpinned_signing_key():
         "iss": "empire-os",
         "aud": "empire-buyer-entity-review",
         "sub": "reviewer:legal-ops-3",
+        "tenant_id": TENANT,
         "decision": "APPROVE",
         "scope": "buyer_entity_contracting_binding",
         "packet_sha256": result["packet_sha256"],
@@ -589,6 +593,7 @@ def test_pinned_ed25519_reviewer_verifier_rechecks_live_reviewer_authority():
         "iss": "empire-os",
         "aud": "empire-buyer-entity-review",
         "sub": "reviewer:legal-ops-4",
+        "tenant_id": TENANT,
         "decision": "APPROVE",
         "scope": "buyer_entity_contracting_binding",
         "packet_sha256": result["packet_sha256"],
@@ -634,6 +639,7 @@ def test_reviewer_authority_scope_must_be_a_structured_exact_scope_list():
         "iss": "empire-os",
         "aud": "empire-buyer-entity-review",
         "sub": "reviewer:legal-ops-5",
+        "tenant_id": TENANT,
         "decision": "APPROVE",
         "scope": "buyer_entity_contracting_binding",
         "packet_sha256": result["packet_sha256"],
@@ -709,16 +715,16 @@ def test_canonical_legal_reviewer_membership_adapter_uses_existing_tenant_reader
         authoritative_reader=reader,
         expected_tenant=TENANT,
     )
-    assert authority("reviewer:legal-ops-1") == {
+    assert authority("reviewer:legal-ops-1", TENANT) == {
         "reviewer_id": "reviewer:legal-ops-1",
         "active": True,
         "role": "legal_identity_reviewer",
         "scopes": ["buyer_entity_contracting_binding"],
     }
-    assert authority("reviewer:revoked") is None
-    assert authority("reviewer:research") is None
-    assert authority("reviewer:wrong-tenant") is None
-    assert authority("") is None
+    assert authority("reviewer:revoked", TENANT) is None
+    assert authority("reviewer:research", TENANT) is None
+    assert authority("reviewer:wrong-tenant", TENANT) is None
+    assert authority("", TENANT) is None
     assert calls == [
         ("reviewer:legal-ops-1", TENANT),
         ("reviewer:revoked", TENANT),
@@ -754,3 +760,45 @@ def test_held_078_migration_only_adds_dedicated_legal_reviewer_role():
     assert "REVOKE" not in sql and "GRANT" not in sql
     for forbidden in ("CREATE ROLE", "ALTER ROLE", "INSERT INTO", "UPDATE ", "DELETE FROM", "PASSWORD"):
         assert forbidden not in sql
+
+
+def test_signed_reviewer_attestation_is_bound_to_packet_tenant():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    private_key = Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    now = 1_798_000_000
+    result = packet()
+    verifier = evidence.SignedBuyerEntityReviewerVerifier(
+        trusted_public_keys={"reviewer-key": public_key},
+        reviewer_ids={"reviewer-key": "reviewer:legal-ops-6"},
+        load_reviewer_authority=lambda reviewer_id, tenant_id: {
+            "reviewer_id": reviewer_id,
+            "active": True,
+            "role": "legal_identity_reviewer",
+            "scopes": ["buyer_entity_contracting_binding"],
+        } if tenant_id == TENANT else None,
+        now=lambda: now,
+    )
+    claims = {
+        "iss": "empire-os",
+        "aud": "empire-buyer-entity-review",
+        "sub": "reviewer:legal-ops-6",
+        "tenant_id": "00000000-0000-0000-0000-000000000102",
+        "decision": "APPROVE",
+        "scope": "buyer_entity_contracting_binding",
+        "packet_sha256": result["packet_sha256"],
+        "evidence_collected_by": "intake-operator:buyer-onboarding",
+        "iat": now,
+        "nbf": now,
+        "exp": now + 300,
+        "jti": "review-attestation-000007",
+    }
+    result["review_attestation"] = {
+        "token": _signed_review_token(private_key, kid="reviewer-key", claims=claims),
+    }
+    decision = evidence.admit_buyer_entity_evidence_packet(
+        result, verify_attestation=verifier,
+    )
+    assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
