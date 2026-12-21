@@ -2,7 +2,7 @@
 import pytest
 
 from empire_os.revenue_crm_transport import (
-    BUYER_LIST_SQL, PROSPECT_LIST_SQL, PROSPECT_ONE_SQL, ROLE,
+    BUYER_LIST_SQL, PROSPECT_LIST_SQL, PROSPECT_ONE_SQL,\n    PROSPECT_BINDING_EVIDENCE_SQL, ROLE,
     CRM_LOGIN_AUTHORITY_SQL,
     PostgresRevenueCrmRepository, RevenueCrmTransportError,
 )
@@ -191,6 +191,49 @@ def test_query_failure_after_connection_also_redacts():
     with pytest.raises(RevenueCrmTransportError, match="scope unverified"):
         repo.prospects(limit=10)
 
+
+
+def test_prospect_binding_evidence_uses_authenticated_tenant_function_only():
+    entity = "00000000-0000-0000-0000-000000000009"
+    evidence_ref = "signed-customer-relationship:case-123"
+    repo, cursor = repository(
+        [(TENANT, PROSPECT, entity, "customer", evidence_ref)],
+        ["tenant_id", "prospect_id", "entity_id", "binding_kind", "binding_evidence_ref"],
+    )
+    result = repo.prospect_binding_evidence(PROSPECT)
+    assert result["binding_kind"] == "customer"
+    assert result["binding_evidence_ref"] == evidence_ref
+    assert cursor.calls[-1] == (PROSPECT_BINDING_EVIDENCE_SQL, (PROSPECT,))
+    assert "tenant_id" not in PROSPECT_BINDING_EVIDENCE_SQL.split("FROM")[0].split("SELECT")[1]
+    assert "public.empire_crm_prospect_binding_evidence" in PROSPECT_BINDING_EVIDENCE_SQL
+    assert "tenant_id = %s" not in PROSPECT_BINDING_EVIDENCE_SQL
+
+
+def test_prospect_binding_evidence_missing_or_ambiguous_fails_closed():
+    repo, _ = repository([], [
+        "tenant_id", "prospect_id", "entity_id", "binding_kind", "binding_evidence_ref",
+    ])
+    assert repo.prospect_binding_evidence(PROSPECT) is None
+
+    entity = "00000000-0000-0000-0000-000000000009"
+    repo, _ = repository(
+        [(TENANT, PROSPECT, entity, "customer", "evidence:1"),
+         (TENANT, PROSPECT, entity, "prospect", "evidence:2")],
+        ["tenant_id", "prospect_id", "entity_id", "binding_kind", "binding_evidence_ref"],
+    )
+    with pytest.raises(RevenueCrmTransportError, match="scope unverified"):
+        repo.prospect_binding_evidence(PROSPECT)
+
+
+def test_prospect_binding_evidence_rejects_noncanonical_id_before_connect():
+    repo = PostgresRevenueCrmRepository(
+        "postgresql://test-only", tenant_id=TENANT,
+        connect_factory=lambda dsn: (_ for _ in ()).throw(
+            AssertionError("must not connect")
+        ),
+    )
+    with pytest.raises(RevenueCrmTransportError, match="canonical prospect_id UUID"):
+        repo.prospect_binding_evidence("not-a-uuid")
 
 def test_empty_valid_tenant_scope_may_return_no_rows_without_leaking():
     repo, cursor = repository([], ["tenant_id", "prospect_id"])
