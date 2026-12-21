@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""White-label config for Empire OS tenants.
-Lightweight: per-tenant brand (name, logo, colors, domain) stored + accessed.
-The tenant `white_label` feature flag (tenants.py) gates access.
-Portal/email rendering reads get_brand(tenant_id) to swap branding.
-"""
-import sqlite3, json
+"""White-label config stored in the same database as EmpireOS tenant records.
 
-DB = "/root/empire_os/empire_os.db"
+Per-tenant branding is read by tenant-aware portal and email renderers.
+The caller must enforce tenant authorization before reading or changing a brand.
+"""
+import json
+import os
+import sqlite3
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS si_whitelabel (
@@ -20,28 +21,49 @@ CREATE TABLE IF NOT EXISTS si_whitelabel (
 );
 """
 
-def init():
-    c = sqlite3.connect(DB, timeout=15)
-    c.executescript(SCHEMA); c.commit(); c.close()
 
-def set_brand(tenant_id, brand_name, logo_url="", primary_color="#39ff88", domain="", config=None):
-    init()
-    c = sqlite3.connect(DB, timeout=15)
-    c.execute("INSERT OR REPLACE INTO si_whitelabel "
-              "(tenant_id, brand_name, logo_url, primary_color, domain, config_json) "
-              "VALUES (?,?,?,?,?,?)",
-              (tenant_id, brand_name, logo_url, primary_color, domain, json.dumps(config or {})))
-    c.commit(); c.close()
+def _db_path(db_path=None):
+    return db_path or os.environ.get("EMPIRE_DB_PATH", "empire_os.db")
 
-def get_brand(tenant_id):
-    c = sqlite3.connect(DB, timeout=15)
-    row = c.execute("SELECT brand_name, logo_url, primary_color, domain, config_json "
-                    "FROM si_whitelabel WHERE tenant_id=?", (tenant_id,)).fetchone()
-    c.close()
-    if not row: return None
-    return {"brand_name": row[0], "logo_url": row[1],
-            "primary_color": row[2], "domain": row[3],
-            "config": json.loads(row[4] or "{}")}
+
+def init(db_path=None):
+    with sqlite3.connect(_db_path(db_path), timeout=15) as conn:
+        conn.executescript(SCHEMA)
+
+
+def set_brand(
+    tenant_id, brand_name, logo_url="", primary_color="#39ff88",
+    domain="", config=None, db_path=None,
+):
+    init(db_path)
+    with sqlite3.connect(_db_path(db_path), timeout=15) as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO si_whitelabel "
+            "(tenant_id, brand_name, logo_url, primary_color, domain, config_json) "
+            "VALUES (?,?,?,?,?,?)",
+            (tenant_id, brand_name, logo_url, primary_color, domain,
+             json.dumps(config or {})),
+        )
+
+
+def get_brand(tenant_id, db_path=None):
+    init(db_path)
+    with sqlite3.connect(_db_path(db_path), timeout=15) as conn:
+        row = conn.execute(
+            "SELECT brand_name, logo_url, primary_color, domain, config_json "
+            "FROM si_whitelabel WHERE tenant_id=?",
+            (tenant_id,),
+        ).fetchone()
+    if not row:
+        return None
+    return {
+        "brand_name": row[0],
+        "logo_url": row[1],
+        "primary_color": row[2],
+        "domain": row[3],
+        "config": json.loads(row[4] or "{}"),
+    }
+
 
 if __name__ == "__main__":
     init()
