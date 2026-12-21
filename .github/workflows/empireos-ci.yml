@@ -86,7 +86,7 @@ jobs:
             tests/test_btmi_business_diagnostics.py \
             tests/test_btmi_customer_diagnostic_reader.py \
             tests/test_btmi_buyer_entity_binding_reader.py \
-            tests/test_buyer_entity_evidence.py \\
+            tests/test_buyer_entity_evidence.py \
             tests/test_human_principal_identity.py \
             tests/test_crm_membership_authority_ephemeral.py \
             tests/test_revenue_crm_signed_auth.py \
