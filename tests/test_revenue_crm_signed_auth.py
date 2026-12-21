@@ -311,3 +311,19 @@ def test_verified_principal_carries_fresh_membership(signed):
     assert verifier.authenticate_principal(bearer).membership.role == "viewer"
     with pytest.raises(ValueError):
         verifier.authenticate_principal(bearer)
+
+
+def test_legal_identity_reviewer_membership_cannot_authenticate_crm_read(signed):
+    private, keys = signed
+    legal_reviewer = TenantMembership(
+        tenant_id=A,
+        user_id="reviewer:legal-ops-1",
+        role="legal_identity_reviewer",
+    )
+    verifier = SignedCrmTenantVerifier(
+        keys,
+        load_membership=lambda user_id, tenant_id: legal_reviewer,
+        now=lambda: NOW,
+    )
+    with pytest.raises(ValueError, match="active canonical CRM membership required"):
+        verifier.authenticate(token(private, claims={"sub": "reviewer:legal-ops-1"}))
