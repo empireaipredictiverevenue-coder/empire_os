@@ -205,7 +205,7 @@ def _acquire_singleton_lock() -> bool:
 async def lifespan(app: FastAPI):
     """Startup / shutdown lifecycle."""
     global backend, scout, revenue_worker, scout_agent
-    global tenant_store, billing_engine, payout_batch_store, payout_engine
+    global tenant_store, billing_engine, payout_engine
     db_path = os.environ.get("EMPIRE_DB_PATH", "empire_os.db")
     logger.info("Connecting to database: %s", db_path)
     backend = SQLiteBackend(db_path)
@@ -217,7 +217,6 @@ async def lifespan(app: FastAPI):
     # Only background loops are owned by the singleton-lock worker.
     tenant_store = TenantStore(db_path=db_path)
     billing_engine = BillingEngine()
-    payout_batch_store = PayoutBatchStore()
     payout_engine = PayoutEngine()
     logger.info("SaaS corridor: tenant, billing and payout stores ready")
 
@@ -370,7 +369,8 @@ async def lifespan(app: FastAPI):
         logger.info("Auto-pilot loop spawned")
 
         # Initialize Payout engine, Fee agent, Watcher
-        global fee_agent, watcher
+        global fee_agent, watcher, payout_batch_store
+        payout_batch_store = PayoutBatchStore()
         fee_agent = FeeAgent()
         watcher = WatcherAgent(
             hub_url=f"http://localhost:{int(os.environ.get('EMPIRE_PORT', '8080'))}",
@@ -412,6 +412,8 @@ async def lifespan(app: FastAPI):
 
     if agi_loop:
         await agi_loop.stop()
+    if tenant_store:
+        tenant_store.close()
     if backend:
         backend.close()
 
