@@ -1,5 +1,6 @@
 from copy import deepcopy
 import hashlib
+import hmac
 
 import pytest
 
@@ -105,9 +106,10 @@ def human_principal(subject, tenant_id):
     return {
         "subject": subject,
         "tenant_id": tenant_id,
-        "principal_id_sha256": hashlib.sha256(subject.encode("utf-8")).hexdigest(),
+        "principal_id_hmac_sha256": hmac.new(b"fixture-only-key", subject.encode("utf-8"), hashlib.sha256).hexdigest(),
         "evidence_ref": "fixture:human-principal:" + subject,
         "verified_at": "2026-01-01T00:00:00+00:00",
+        "verified_by": "fixture:identity-verifier",
         "active": True,
     }
 
@@ -877,9 +879,10 @@ def test_signed_reviewer_and_collector_accounts_mapped_to_same_human_are_rejecte
         return {
             "subject": subject,
             "tenant_id": tenant_id,
-            "principal_id_sha256": "a" * 64,
+            "principal_id_hmac_sha256": "a" * 64,
             "evidence_ref": "fixture:same-human:" + subject,
             "verified_at": "2026-01-01T00:00:00+00:00",
+            "verified_by": "fixture:identity-verifier",
             "active": True,
         }
     verifier = evidence.SignedBuyerEntityReviewerVerifier(
