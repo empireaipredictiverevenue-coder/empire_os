@@ -64,6 +64,8 @@ def authority(**overrides):
         "authority_scope": "binds_registered_entity",
         "authority_valid_from": "2026-01-01T00:00:00+00:00",
         "authority_valid_until": "2027-01-01T00:00:00+00:00",
+        "authority_valid_from": "2026-01-01T00:00:00+00:00",
+        "authority_valid_until": "2027-01-01T00:00:00+00:00",
     }
     result.update(overrides)
     return result
@@ -295,3 +297,30 @@ def test_caller_cannot_supply_a_verified_boolean_as_admission():
     decision = evidence.admit_buyer_entity_evidence_packet(result)
     assert decision["status"] == "HOLD_TRUSTED_REVIEWER_NOT_CONFIGURED"
     assert decision["admission_state"] != "VERIFIED"
+
+
+def test_packet_rejects_wrong_buyer_record_and_nonmatching_email_domain():
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="agreement_buyer_record_mismatch"):
+        packet(executed_agreement=agreement(
+            buyer_id="00000000-0000-0000-0000-000000000999",
+        ))
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="buyer_email_domain_company_domain_mismatch"):
+        packet(executed_agreement=agreement(buyer_email_domain="other.example"))
+
+
+def test_packet_rejects_stale_registry_and_expired_signatory_authority():
+    from datetime import datetime, timezone
+    current = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+    stale = registry_observation(captured_at="2026-10-01T00:00:00+00:00")
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="registry_observation_stale_or_future"):
+        packet(registry_observation=stale, now=current)
+    expired = authority(authority_valid_until="2026-12-21T11:59:00+00:00")
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="signatory_authority_outside_validity"):
+        packet(signatory_authority=expired, now=current)
+
+
+def test_packet_rejects_future_agreement_execution_date():
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="agreement_execution_date_in_future"):
+        packet(executed_agreement=agreement(
+            executed_at="2027-01-01T00:00:00+00:00",
+        ))
