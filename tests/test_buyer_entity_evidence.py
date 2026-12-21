@@ -1,0 +1,286 @@
+from copy import deepcopy
+import hashlib
+
+import pytest
+
+from empire_os import buyer_entity_evidence as evidence
+from empire_os import companies_house_identity as companies_house
+
+
+TENANT = "00000000-0000-0000-0000-000000000101"
+BUYER = "00000000-0000-0000-0000-000000000201"
+ENTITY = "00000000-0000-0000-0000-000000000301"
+REGISTRATION = "12345678"
+LEGAL_NAME = "Example Solar Limited"
+
+
+def registry_observation(**overrides):
+    result = {
+        "status": "REGISTRY_OBSERVED",
+        "jurisdiction": "GB",
+        "registry": "companies_house",
+        "company_number": REGISTRATION,
+        "registered_legal_name": LEGAL_NAME,
+        "company_status": "active",
+        "source_url": "https://find-and-update.company-information.service.gov.uk/company/12345678",
+        "captured_at": "2026-12-21T10:00:00+00:00",
+        "payload_sha256": "a" * 64,
+        "source_adapter": "companies_house_exact_company_number",
+        "exact_identifier_match": True,
+        "authoritative_registry_observation": True,
+        "buyer_authority_proven": False,
+    }
+    result.update(overrides)
+    return result
+
+
+def agreement(**overrides):
+    result = {
+        "evidence_kind": "executed_counterparty_agreement",
+        "source_ref": "https://evidence.example/agreement/1",
+        "content_sha256": "b" * 64,
+        "captured_at": "2026-12-21T10:01:00+00:00",
+        "review_note_ref": "review-note:agreement-1",
+        "counterparty_registration_id": REGISTRATION,
+        "counterparty_registered_legal_name": LEGAL_NAME,
+        "executed": True,
+        "signatory_name": "Jane Smith",
+    }
+    result.update(overrides)
+    return result
+
+
+def authority(**overrides):
+    result = {
+        "evidence_kind": "signatory_authority",
+        "source_ref": "https://evidence.example/authority/1",
+        "content_sha256": "c" * 64,
+        "captured_at": "2026-12-21T10:02:00+00:00",
+        "review_note_ref": "review-note:authority-1",
+        "authorised_signatory_name": "Jane Smith",
+        "authority_scope": "binds_registered_entity",
+    }
+    result.update(overrides)
+    return result
+
+
+def domain(**overrides):
+    result = {
+        "evidence_kind": "first_party_domain_control",
+        "source_ref": "https://example-solar.co.uk/legal",
+        "content_sha256": "d" * 64,
+        "captured_at": "2026-12-21T10:03:00+00:00",
+        "review_note_ref": "review-note:domain-1",
+        "company_domain": "example-solar.co.uk",
+        "domain_entity_registration_id": REGISTRATION,
+    }
+    result.update(overrides)
+    return result
+
+
+def packet(**overrides):
+    args = {
+        "tenant_id": TENANT,
+        "buyer_id": BUYER,
+        "entity_id": ENTITY,
+        "jurisdiction": "GB",
+        "registration_id": REGISTRATION,
+        "registry_observation": registry_observation(),
+        "executed_agreement": agreement(),
+        "signatory_authority": authority(),
+        "first_party_domain": domain(),
+    }
+    args.update(overrides)
+    return evidence.build_buyer_entity_evidence_packet(**args)
+
+
+def test_exact_companies_house_lookup_uses_identifier_endpoint_and_returns_hashed_observation(monkeypatch):
+    calls = []
+
+    def fake_request(path, *, params=None, api_key, timeout=8.0):
+        calls.append((path, params))
+        assert params is None
+        return {
+            "company_number": REGISTRATION,
+            "company_name": LEGAL_NAME,
+            "company_status": "active",
+            "type": "ltd",
+            "date_of_creation": "2018-01-01",
+            "registered_office_address": {"locality": "London"},
+        }
+
+    monkeypatch.setattr(companies_house, "_request_json", fake_request)
+    result = companies_house.fetch_company_by_exact_number(
+        company_number="12345678", api_key="test-key",
+    )
+
+    assert calls == [("/company/12345678", None)]
+    assert result["status"] == "REGISTRY_OBSERVED"
+    assert result["exact_identifier_match"] is True
+    assert result["authoritative_registry_observation"] is True
+    assert result["buyer_record_match_proven"] is False
+    assert result["signatory_authority_proven"] is False
+    assert len(result["payload_sha256"]) == 64
+
+
+def test_exact_companies_house_lookup_rejects_wrong_returned_identifier(monkeypatch):
+    monkeypatch.setattr(
+        companies_house, "_request_json",
+        lambda *args, **kwargs: {
+            "company_number": "87654321",
+            "company_name": LEGAL_NAME,
+            "company_status": "active",
+        },
+    )
+    result = companies_house.fetch_company_by_exact_number(
+        company_number=REGISTRATION, api_key="test-key",
+    )
+    assert result["status"] == "IDENTITY_MISMATCH"
+    assert result["buyer_authority_proven"] is False
+
+
+def test_exact_companies_house_lookup_requires_exact_number_and_api_key(monkeypatch):
+    monkeypatch.delenv("COMPANIES_HOUSE_API_KEY", raising=False)
+    result = companies_house.fetch_company_by_exact_number(
+        company_number="Example Solar Ltd",
+    )
+    assert result["status"] == "BLOCKED"
+
+
+def test_packet_is_digest_bound_and_never_self_approves():
+    result = packet()
+    assert result["admission_state"] == "PENDING_INDEPENDENT_REVIEW"
+    assert result["relationship_kind"] == "contracting_entity"
+    assert result["customer_mandate_proven"] is False
+    assert result["execution_authority"] == "none"
+    assert result["database_write_performed"] is False
+    admitted = evidence.admit_buyer_entity_evidence_packet(result)
+    assert admitted["status"] == "HOLD_TRUSTED_REVIEWER_NOT_CONFIGURED"
+    assert admitted["admission_state"] == "PENDING_INDEPENDENT_REVIEW"
+
+
+@pytest.mark.parametrize("registry,expected", [
+    ({"exact_identifier_match": False}, "registry_source_not_authoritative"),
+    ({"status": "REGISTRY_STATUS_NOT_ACTIVE"}, "registry_company_not_active"),
+    ({"company_number": "87654321"}, "registry_registration_id_mismatch"),
+    ({"jurisdiction": "US"}, "registry_jurisdiction_mismatch"),
+    ({"source_adapter": "fuzzy_company_name_search"}, "uk_registry_exact_number_adapter_required"),
+])
+def test_packet_rejects_weak_or_mismatched_registry_observation(registry, expected):
+    merged = registry_observation()
+    merged.update(registry)
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match=expected):
+        packet(registry_observation=merged)
+
+
+@pytest.mark.parametrize("agreement_override,expected", [
+    ({"executed": False}, "agreement_not_marked_executed"),
+    ({"counterparty_registration_id": "87654321"}, "agreement_counterparty_registration_mismatch"),
+    ({"counterparty_registered_legal_name": "Example Solar Services Limited"}, "agreement_counterparty_legal_name_mismatch"),
+    ({"signatory_name": "Other Person"}, "signatory_authority_name_mismatch"),
+])
+def test_packet_rejects_unexecuted_or_wrong_counterparty_agreement(agreement_override, expected):
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match=expected):
+        packet(executed_agreement=agreement(**agreement_override))
+
+
+@pytest.mark.parametrize("authority_override,expected", [
+    ({"authorised_signatory_name": "Other Person"}, "signatory_authority_name_mismatch"),
+    ({"authority_scope": "director_named_in_registry_only"}, "signatory_authority_scope_not_proven"),
+])
+def test_packet_rejects_unproven_signatory_authority(authority_override, expected):
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match=expected):
+        packet(signatory_authority=authority(**authority_override))
+
+
+def test_packet_rejects_missing_domain_to_entity_corroboration():
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="domain_to_registered_entity_link_missing"):
+        packet(first_party_domain=domain(domain_entity_registration_id="87654321"))
+
+
+def test_packet_rejects_untrusted_source_urls_and_malformed_hashes():
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="must_be_https_source"):
+        packet(executed_agreement=agreement(source_ref="http://evidence.example/agreement"))
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="must_be_sha256"):
+        packet(signatory_authority=authority(content_sha256="not-a-hash"))
+
+
+def test_packet_rejects_naive_timestamps():
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="timezone_aware"):
+        packet(first_party_domain=domain(captured_at="2026-12-21T10:00:00"))
+
+
+def test_packet_digest_tampering_is_rejected_even_if_attestation_is_present():
+    result = packet()
+    tampered = deepcopy(result)
+    tampered["executed_agreement"]["counterparty_registration_id"] = "87654321"
+    tampered["review_attestation"] = {"signature": "caller-asserted"}
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="digest_mismatch"):
+        evidence.admit_buyer_entity_evidence_packet(tampered)
+
+
+def test_unsigned_or_invalid_attestation_cannot_mark_binding_verified():
+    result = packet()
+    result["review_attestation"] = {"signature": "not-a-signature"}
+    decision = evidence.admit_buyer_entity_evidence_packet(
+        result, verify_attestation=lambda digest, attestation: {
+            "signature_valid": False,
+        },
+    )
+    assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
+    assert decision["admission_state"] == "PENDING_INDEPENDENT_REVIEW"
+
+
+def test_verified_state_requires_trusted_attestation_over_exact_packet_digest():
+    result = packet()
+    result["review_attestation"] = {"signature": "opaque-signed-attestation"}
+
+    def trusted_verifier(digest, attestation):
+        assert digest == result["packet_sha256"]
+        assert attestation["signature"] == "opaque-signed-attestation"
+        return {
+            "signature_valid": True,
+            "decision": "APPROVE",
+            "scope": "buyer_entity_contracting_binding",
+            "packet_sha256": digest,
+            "reviewer_id": "trusted-reviewer:legal-ops-1",
+            "reviewed_at": "2026-12-21T11:00:00+00:00",
+            "attestation_id": "attestation:abc123",
+        }
+
+    decision = evidence.admit_buyer_entity_evidence_packet(
+        result, verify_attestation=trusted_verifier,
+    )
+    assert decision["status"] == "VERIFIED_FOR_CONTRACTING_ENTITY_BINDING"
+    assert decision["admission_state"] == "VERIFIED"
+    assert decision["verified_by"] == "trusted-reviewer:legal-ops-1"
+    assert decision["database_write_performed"] is False
+    assert decision["customer_mandate_proven"] is False
+    assert decision["execution_authority"] == "none"
+
+
+def test_attestation_must_bind_exact_digest_scope_and_reviewer():
+    result = packet()
+    result["review_attestation"] = {"signature": "signed"}
+    bad = {
+        "signature_valid": True,
+        "decision": "APPROVE",
+        "scope": "buyer_entity_contracting_binding",
+        "packet_sha256": "0" * 64,
+        "reviewer_id": "reviewer:1",
+        "reviewed_at": "2026-12-21T11:00:00+00:00",
+        "attestation_id": "attestation:1",
+    }
+    decision = evidence.admit_buyer_entity_evidence_packet(
+        result, verify_attestation=lambda digest, attestation: bad,
+    )
+    assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
+
+
+def test_caller_cannot_supply_a_verified_boolean_as_admission():
+    result = packet()
+    result["verified"] = True
+    result["review_attestation"] = {"signature": "forged"}
+    decision = evidence.admit_buyer_entity_evidence_packet(result)
+    assert decision["status"] == "HOLD_TRUSTED_REVIEWER_NOT_CONFIGURED"
+    assert decision["admission_state"] != "VERIFIED"
