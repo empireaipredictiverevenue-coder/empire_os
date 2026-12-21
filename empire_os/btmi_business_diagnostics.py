@@ -340,6 +340,43 @@ def build_btmi_customer_diagnostic_preview(
     # Inventory existing source contracts without opening additional data
     # paths. These are candidate capabilities, not admitted customer evidence.
     diagnostic_source_availability = {
+        "customer_identity_join": {
+            "status": "NO_CANONICAL_BUYER_TO_BUSINESS_ENTITY_MAPPING",
+            "inspection_mode": "SOURCE_CODE_INVENTORY_ONLY",
+            "schema_evidence": {
+                "canonical_business_identity": (
+                    "business_entities plus prospect_entity_links "
+                    "(migrations/empiredb/001_identity_layer.sql)"
+                ),
+                "tenant_scope": (
+                    "tenant_business_entity_bindings "
+                    "(migrations/empiredb/037_tenant_business_entity_bindings.sql)"
+                ),
+                "buyer_tenant_scope": (
+                    "buyers.org_id via empire_current_tenant_id() "
+                    "(migrations/empiredb/018_tenant_context_foundation.sql)"
+                ),
+                "crm_read_boundary": (
+                    "migration 040 authorises prospect reads through canonical "
+                    "entity bindings and buyer reads separately through org_id"
+                ),
+                "allocation_relationship": (
+                    "fulfilment_orders.buyer_id plus prospect_id records lead "
+                    "allocation, not the buyer's own business identity"
+                ),
+            },
+            "canonical_buyer_entity_link_found": False,
+            "tenant_entity_binding_to_buyer_link_found": False,
+            "lead_allocation_is_customer_identity_evidence": False,
+            "customer_identity_join_admitted": False,
+            "limitations": [
+                "no buyer.entity_id or canonical buyer-to-entity mapping was found in inspected EmpireDB migrations",
+                "prospect_entity_links identifies a source prospect, not the buyer organisation",
+                "buyers.org_id proves tenant scope, not canonical business entity identity",
+                "joining a buyer to a prospect through a fulfilment order would confuse lead recipient with the lead business",
+                "no live database was inspected and no runtime mapping absence is asserted",
+            ],
+        },
         "financial_performance": {
             "status": "NO_ADMISSIBLE_CUSTOMER_FINANCE_READER",
             "existing_candidates": [
