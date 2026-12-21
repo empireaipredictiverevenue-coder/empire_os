@@ -474,12 +474,12 @@ class BuyerEntityCanonicalReviewerMembership:
 
 
 class SignedBuyerEntityReviewerVerifier:
-    """Pinned Ed25519 verifier for tenant-scoped legal-review account attestations.
+    """Pinned Ed25519 verifier with separate trusted human-principal resolution.
 
-    This verifies the signer account, packet digest, tenant and current
-    permission. It cannot prove that the reviewer and evidence collector are
-    different human principals; admission therefore remains held until a
-    separate trusted principal-binding source supplies that proof.
+    The membership reader proves the reviewer's current tenant role. A second,
+    server-owned resolver must bind both reviewer and collector account IDs to
+    verified human-principal hashes. Missing, stale, malformed or equal
+    principals fail closed; account-ID difference alone is insufficient.
     """
 
     ISSUER = "empire-os"
@@ -495,12 +495,15 @@ class SignedBuyerEntityReviewerVerifier:
         trusted_public_keys: Mapping[str, bytes | Ed25519PublicKey],
         reviewer_ids: Mapping[str, str],
         load_reviewer_authority: Callable[[str, str], Mapping[str, Any] | None],
+        load_human_principal: Callable[[str, str], Mapping[str, Any] | None],
         now: Callable[[], int] | None = None,
     ) -> None:
         if not trusted_public_keys or set(trusted_public_keys) != set(reviewer_ids):
             raise ValueError("pinned buyer-entity reviewer keys and identities required")
         if not callable(load_reviewer_authority):
             raise ValueError("trusted current reviewer-authority lookup required")
+        if not callable(load_human_principal):
+            raise ValueError("trusted human-principal resolver required")
         self._keys: dict[str, Ed25519PublicKey] = {}
         self._reviewers: dict[str, str] = {}
         for key_id, material in trusted_public_keys.items():
@@ -517,6 +520,7 @@ class SignedBuyerEntityReviewerVerifier:
             self._reviewers[key_id] = reviewer_id
         self._now = now or (lambda: int(time.time()))
         self._load_reviewer_authority = load_reviewer_authority
+        self._load_human_principal = load_human_principal
 
     @staticmethod
     def _decode(segment: str, maximum: int) -> bytes:
@@ -620,20 +624,6 @@ class SignedBuyerEntityReviewerVerifier:
             or reviewer_id == collector
         ):
             raise ValueError("reviewer is not independent of evidence collector")
-        try:
-            authority = self._load_reviewer_authority(reviewer_id, packet_tenant)
-        except Exception as exc:
-            raise ValueError("current reviewer authority unavailable") from exc
-        scopes = authority.get("scopes") if isinstance(authority, Mapping) else None
-        if (
-            not isinstance(authority, Mapping)
-            or authority.get("reviewer_id") != reviewer_id
-            or authority.get("active") is not True
-            or authority.get("role") != "legal_identity_reviewer"
-            or not isinstance(scopes, (list, tuple, set, frozenset))
-            or self.SCOPE not in scopes
-        ):
-            raise ValueError("current legal identity reviewer authority required")
         if (
             not isinstance(claims["jti"], str)
             or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", claims["jti"])
@@ -653,6 +643,53 @@ class SignedBuyerEntityReviewerVerifier:
             or not_before > expires
         ):
             raise ValueError("expired or invalid reviewer token lifetime")
+        try:
+            authority = self._load_reviewer_authority(reviewer_id, packet_tenant)
+        except Exception as exc:
+            raise ValueError("current reviewer authority unavailable") from exc
+        scopes = authority.get("scopes") if isinstance(authority, Mapping) else None
+        if (
+            not isinstance(authority, Mapping)
+            or authority.get("reviewer_id") != reviewer_id
+            or authority.get("active") is not True
+            or authority.get("role") != "legal_identity_reviewer"
+            or not isinstance(scopes, (list, tuple, set, frozenset))
+            or self.SCOPE not in scopes
+        ):
+            raise ValueError("current legal identity reviewer authority required")
+        def principal(subject: str) -> Mapping[str, Any]:
+            try:
+                record = self._load_human_principal(subject, packet_tenant)
+            except Exception as exc:
+                raise ValueError("trusted human-principal lookup unavailable") from exc
+            required_principal_fields = {
+                "subject", "tenant_id", "principal_id_sha256",
+                "evidence_ref", "verified_at", "active",
+            }
+            if (
+                not isinstance(record, Mapping)
+                or set(record) != required_principal_fields
+                or record.get("subject") != subject
+                or record.get("tenant_id") != packet_tenant
+                or record.get("active") is not True
+                or not isinstance(record.get("principal_id_sha256"), str)
+                or not _HEX_SHA256.fullmatch(record["principal_id_sha256"])
+            ):
+                raise ValueError("verified tenant-bound human principal required")
+            evidence_ref = _text(record.get("evidence_ref"), "human_principal_evidence_ref")
+            verified_at = datetime.fromisoformat(
+                _timestamp(record.get("verified_at"), "human_principal_verified_at")
+            )
+            if verified_at > datetime.fromtimestamp(now, timezone.utc):
+                raise ValueError("human-principal evidence is future dated")
+            return {
+                "principal_id_sha256": record["principal_id_sha256"],
+                "evidence_ref": evidence_ref,
+            }
+        reviewer_principal = principal(reviewer_id)
+        collector_principal = principal(collector)
+        if reviewer_principal["principal_id_sha256"] == collector_principal["principal_id_sha256"]:
+            raise ValueError("reviewer and evidence collector share human principal")
         reviewed_at = datetime.fromtimestamp(issued, timezone.utc).isoformat()
         return {
             "signature_valid": True,
@@ -661,11 +698,13 @@ class SignedBuyerEntityReviewerVerifier:
             "packet_sha256": packet_sha256,
             "reviewer_id": reviewer_id,
             "reviewer_authorised": True,
-            # Distinct account IDs do not prove distinct human principals.
-            # This verifier has no canonical personnel identity binding yet.
-            "reviewer_independent": False,
+            "reviewer_independent": True,
             "reviewer_account_distinct_from_collector": True,
-            "reviewer_human_independence_verified": False,
+            "reviewer_human_independence_verified": True,
+            "reviewer_independence_evidence_ref": {
+                "reviewer": reviewer_principal["evidence_ref"],
+                "collector": collector_principal["evidence_ref"],
+            },
             "reviewed_at": reviewed_at,
             "attestation_id": claims["jti"],
         }
