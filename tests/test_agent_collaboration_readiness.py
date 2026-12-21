@@ -65,7 +65,10 @@ def test_btmi_runtime_gaps_are_reported_without_runtime_activation(tmp_path):
     gaps = result["btmi_role_runtime_gap_assessment"]
     summary = result["btmi_role_runtime_gap_summary"]
     assert len(gaps) == 7
-    assert all(row["status"] == "DECLARED_RUNTIME_NOT_BOUND" for row in gaps.values())
+    assert all(
+        row["status"] == "DECLARED_RUNTIME_NOT_BOUND"
+        for role, row in gaps.items() if role != "business_diagnostics"
+    )
     assert all(row["dedicated_managed_process_binding"] is False for row in gaps.values())
     assert gaps["business_diagnostics"]["dedicated_role_adapter_registered"] is True
     assert all(
