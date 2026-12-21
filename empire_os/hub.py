@@ -4772,7 +4772,9 @@ def billing_subscribe(req: SubscribeRequest):
 
     # Store the provider reference only. Settlement confirmation activates it.
     payment_ref = result.get("subscription_id") or result.get("payment_request_id")
-    if payment_ref and not tenant_store.set_subscription_payment_ref(
+    if not payment_ref:
+        raise HTTPException(502, "payment provider response omitted its reference")
+    if not tenant_store.set_subscription_payment_ref(
         sub.subscription_id, payment_ref,
     ):
         raise HTTPException(409, "subscription state changed before payment reference was saved")
