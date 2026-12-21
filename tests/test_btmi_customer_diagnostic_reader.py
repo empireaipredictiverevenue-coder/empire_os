@@ -150,8 +150,11 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert reconciliation["status"] == "EMAIL_DOMAIN_HEURISTIC_NOT_LEGAL_IDENTITY"
     assert reconciliation["admissible_as_legal_entity_binding"] is False
     registry = identity_join["official_registry_identity"]
-    assert registry["status"] == "OFFICER_RESEARCH_SEED_NOT_BUYER_AUTHORITY"
-    assert any("buyer_authority_proven false" in item for item in registry["limitations"])
+    assert registry["status"] == "EXACT_UK_REGISTRY_OBSERVATION_AVAILABLE_BUYER_AUTHORITY_UNPROVEN"
+    assert any("does not prove signatory authority" in item for item in registry["limitations"])
+    evidence_gate = identity_join["buyer_entity_evidence_verification"]
+    assert evidence_gate["status"] == "PACKET_BUILDER_READY_TRUSTED_SIGNATURE_VERIFIER_MISSING"
+    assert any("no production signature verifier" in item for item in evidence_gate["limitations"])
     assert identity_join["first_party_identity_bridge"]["status"] == (
         "PROSPECT_TO_ENTITY_AND_PERSON_BRIDGE_NOT_BUYER_LINK"
     )
@@ -162,10 +165,10 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert crm_projection["status"] == "TENANT_SCOPED_BUYER_VIEW_WITHOUT_ENTITY_LINK"
     assert "entity_id" not in crm_projection["fields"]
     extension = identity_join["minimum_safe_extension"]
-    assert extension["status"] == "CONTRACT_DEFINED_SCHEMA_NOT_IMPLEMENTED"
+    assert extension["status"] == "SOURCE_CONTRACT_AND_HELD_SCHEMA_PREPARED"
     assert extension["relationship_kind_initial_scope"] == "contracting_entity"
     assert extension["implementation_authority"] == (
-        "source_contract_only_no_migration_or_database_write"
+        "held_source_only_no_migration_application_or_database_write"
     )
     assert any("separate verified customer mandate" in item for item in extension["diagnostic_boundary"])
     assert identity_join["canonical_buyer_entity_link_found"] is False
