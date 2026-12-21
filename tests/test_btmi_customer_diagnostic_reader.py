@@ -240,6 +240,9 @@ def test_held_migration_exposes_only_minimal_binding_function():
     assert "set search_path = ''" in sql
     assert "public.empire_current_tenant_id()" in sql
     assert "public.empire_crm_prospect_authorized(p_prospect_id) is true" in sql
+    assert "crm076_trusted_prospect_authorizer_required" in sql
+    assert "p.prosecdef is true" in sql
+    assert "owner.rolname='empiredb_migrator'" in sql
     assert "binding.binding_kind" in sql
     assert "binding.evidence_ref" in sql
     assert "count(*)" in sql
