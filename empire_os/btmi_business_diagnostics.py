@@ -356,6 +356,41 @@ def build_btmi_customer_diagnostic_preview(
                     ],
                 },
                 {
+                    "component": "predictive_revenue_tenant_order_cohort",
+                    "source_contract": "migrations/empiredb/069_predictive_revenue_tenant_order_cohort_held.sql",
+                    "status": "PREPARED_ONLY_DEDICATED_LOGIN_NOT_PROVISIONED",
+                    "coverage": "bounded buyer-owned order counts and present-state classifications",
+                    "limitations": [
+                        "not a customer ledger or recognised revenue statement",
+                        "does not return canonical business entity ID or tenant binding provenance",
+                        "historical order state at the window end is not verified",
+                        "settled cash and refunds are not independently verified",
+                    ],
+                },
+                {
+                    "component": "predictive_direct_bsc_cash_candidate",
+                    "source_contract": "migrations/empiredb/067_predictive_direct_bsc_cash_candidate_held.sql",
+                    "status": "PREPARED_ONLY_DEDICATED_LOGIN_NOT_PROVISIONED",
+                    "coverage": "explicitly selected direct BSC transfer candidates for up to eight buyer-owned orders",
+                    "limitations": [
+                        "candidate transfer evidence is not finance-confirmed collected cash",
+                        "refund finality and complete refund census are not verified",
+                        "does not return canonical business entity ID or tenant binding provenance",
+                        "not a customer-wide financial ledger",
+                    ],
+                },
+                {
+                    "component": "predictive_revenue_reversal_signals",
+                    "source_contract": "migrations/empiredb/068_predictive_revenue_operational_reversal_signals_held.sql",
+                    "status": "PREPARED_ONLY_DEDICATED_LOGIN_NOT_PROVISIONED",
+                    "coverage": "per-order refunded-like and failed/rejected delivery outcome counts",
+                    "limitations": [
+                        "operational delivery signals are not monetary refunds or chargebacks",
+                        "full refund census and net cash earned are not verified",
+                        "does not return canonical business entity ID or tenant binding provenance",
+                    ],
+                },
+                {
                     "component": "paid_search_fulfilment_reader",
                     "status": "EXISTING_DEDICATED_ROLE_READBACK_NOT_CUSTOMER_LEDGER",
                     "coverage": "one paid-search fulfilment order and linked payment evidence",
@@ -397,6 +432,18 @@ def build_btmi_customer_diagnostic_preview(
                     "limitations": [
                         "not a customer-wide service or operational KPI series",
                         "no baseline, period coverage or customer outcome census",
+                    ],
+                },
+                {
+                    "component": "predictive_revenue_reversal_signals",
+                    "source_contract": "migrations/empiredb/068_predictive_revenue_operational_reversal_signals_held.sql",
+                    "status": "PREPARED_ONLY_PER_ORDER_OPERATIONAL_SIGNALS",
+                    "coverage": "selected-order delivery outcome classifications",
+                    "limitations": [
+                        "dedicated login is not provisioned",
+                        "not a customer-wide operational KPI series or outcome census",
+                        "does not return canonical business entity ID or tenant binding provenance",
+                        "does not verify monetary reversals or net cash",
                     ],
                 },
                 {
