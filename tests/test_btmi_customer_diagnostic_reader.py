@@ -105,6 +105,26 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert identity_join["status"] == (
         "NO_CANONICAL_BUYER_TO_BUSINESS_ENTITY_MAPPING"
     )
+    candidate_links = identity_join["candidate_stage_relationships"]
+    scout_candidate = next(
+        item for item in candidate_links
+        if item["source"].endswith(":buyer_scout_candidates")
+    )
+    assert scout_candidate["fields"] == [
+        "canonical_buyer_id",
+        "canonical_prospect_id",
+    ]
+    assert scout_candidate["status"] == (
+        "CANDIDATE_RECONCILIATION_NOT_CANONICAL_ENTITY_BINDING"
+    )
+    review = next(
+        item for item in candidate_links
+        if item["source"].endswith(":buyer_candidate_reviews")
+    )
+    assert review["fields"] == ["prospect_id", "entity_id"]
+    assert review["status"] == (
+        "PROSPECT_REVIEW_ASSOCIATION_NOT_BUYER_BINDING"
+    )
     assert identity_join["canonical_buyer_entity_link_found"] is False
     assert identity_join["tenant_entity_binding_to_buyer_link_found"] is False
     assert identity_join["lead_allocation_is_customer_identity_evidence"] is False
