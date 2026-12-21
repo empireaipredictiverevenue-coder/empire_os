@@ -127,3 +127,17 @@ A further inspection of migration 010 found two candidate-stage relationships th
 These candidate links are now represented in the BTMI diagnostic source inventory and regression-tested as inadmissible customer identity evidence. The previous conclusion remains: no canonical buyer-to-business-entity binding is proven by the inspected schema. A separately evidenced buyer's own legal entity/ownership/management relationship is required before buyer-level financial data can be joined to customer business diagnostics.
 
 No schema change, migration, customer read or runtime action was performed.
+
+## 10. Buyer/entity co-reference in closer and conversation records
+
+A wider pass found additional existing relationships that contain both buyer and entity identifiers:
+
+- `closer_cases` (migration 012) stores `buyer_id`, `entity_id`, `prospect_id`, `outbound_intent_id` and `reply_id`.
+- `empire_conversations` (migration 015) stores `buyer_id`, `entity_id`, `prospect_id` and `closer_case_id`.
+- `commercial_evidence_registry` (migration 012) stores `buyer_id` plus closer-case/order lineage, but no `entity_id`.
+
+These are real existing co-reference paths and are now included in the source inventory. They are not ownership evidence: closer cases are anchored to an outbound intent/reply; conversations describe participants/context; commercial evidence is attached to a buyer and case/order. None defines a tenant-bound, independently verified legal ownership or management relationship between the buyer and the entity. Joining through these paths would turn commercial interaction context into an ownership assertion.
+
+The canonical buyer row in migration 000 includes `buyer_name`, `email`, `contact_name` and `org_id` among its identity-related fields. The inspected definition does not define a legal entity identifier, company registration number, verified company domain or `entity_id`. `org_id` remains tenant scope, not buyer legal identity.
+
+The diagnostic inventory and tests now distinguish these existing contextual relationships from an admissible buyer/entity binding. No new identity platform or schema change was introduced.
