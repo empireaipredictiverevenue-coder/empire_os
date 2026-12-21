@@ -141,3 +141,22 @@ These are real existing co-reference paths and are now included in the source in
 The canonical buyer row in migration 000 includes `buyer_name`, `email`, `contact_name` and `org_id` among its identity-related fields. The inspected definition does not define a legal entity identifier, company registration number, verified company domain or `entity_id`. `org_id` remains tenant scope, not buyer legal identity.
 
 The diagnostic inventory and tests now distinguish these existing contextual relationships from an admissible buyer/entity binding. No new identity platform or schema change was introduced.
+
+## 11. Buyer legal-entity identity — existing pipeline review and minimum extension
+
+A wider review of the existing Buyer Scout and identity components now clarifies why the remaining join cannot be inferred:
+
+- `buyer_scout_reconciliation.py` labels a candidate `EXISTING_CANONICAL_BUYER` when its website host matches a non-free email domain on a buyer record. This is a useful reconciliation hint, not legal-entity evidence.
+- `buyer_scout_review_readiness.py` verifies first-party business-name corroboration and official-source name consistency for new external candidates. It deliberately excludes candidates already carrying `canonical_buyer_id`; it is a research/review gate, not a legal buyer-to-entity binding.
+- `companies_house_identity.py` searches by company name, applies a conservative fuzzy match, and returns active officer records and company number. Its result explicitly leaves `buyer_authority_proven=false`; officer research does not prove the buyer record is the contracting entity or that a signatory can bind it.
+- `buyer_scout_canonical_person_bridge.py` resolves a canonical prospect to an existing business entity and binds first-party person/contact evidence to that entity. It does not bind a buyer ID to the entity.
+- `tenant_business_entity_bindings` (migration 037) has tenant/entity, relationship kind, evidence reference and validity fields, but no buyer ID. It establishes tenant scope, not which buyer record relates to the entity.
+- Migration 040's `revenue_crm_buyers` view derives tenant scope from `buyers.org_id` and the authenticated tenant resolver. Its buyer projection has no entity ID and remains separate from the prospect/entity projection.
+
+**Minimum safe extension defined (not implemented):** add one canonical, tenant-scoped buyer-to-entity relationship to the existing identity architecture, initially limited to `contracting_entity`. The relationship must carry tenant ID, buyer ID, canonical entity ID, an immutable evidence reference, verifier identity/time and effective validity. It must be supported by an exact authoritative legal registration identifier, matching legal name, a buyer-specific executed agreement/counterparty record, verified signatory authority and first-party domain/entity corroboration. The authenticated read path must derive tenant from the database session, confirm `buyers.org_id`, require the existing tenant/entity scope binding, and reject missing, stale, conflicting or multiple active links. Raw cross-tenant binding tables must remain inaccessible to application readers.
+
+A buyer's legal entity is still **not automatically a BTMI customer**. Customer diagnostics additionally require a separately verified customer mandate and lawful processing scope. A lead buyer or intermediary must never be joined to a downstream lead supplier/customer business merely because they share a closer case, conversation, email domain or fulfilment order.
+
+The present UK Companies House helper is not yet a complete source for this contract: it searches by name and returns officer seeds, not a buyer-specific, exact-registration-number verification packet. US registry support is not established by this inspected path. Unsupported jurisdictions or unverified counterparties must remain held.
+
+This is a source-contract and repository inspection only. No migration was added or applied, no live database or customer record was accessed, and no reader, login, credential or runtime was activated.
