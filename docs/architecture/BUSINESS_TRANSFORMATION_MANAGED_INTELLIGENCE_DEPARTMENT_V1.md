@@ -234,3 +234,9 @@ Founder-approved: department creation, mandate, design and bounded implementatio
 Not authorised by this approval: merging PRs, production deployment/activation, migrations, provisioning identities or credentials, external outreach, publishing, paid spend, binding contracts, payments or authority expansion.
 
 **Completion principle:** one department, one accountable customer-delivery owner, shared Empire infrastructure, verified customer outcomes and reconciled economics.
+
+### Phase 1 evidence classification addendum (21 December 2026)
+
+- The customer preview exposes conversation, closer-case, fulfilment, buyer-capacity, Empire offer-price and deal-probability fields only as Empire-side pipeline context. These fields do not satisfy customer operational or financial performance requirements. Customer recognised revenue and realised gross profit remain unpopulated and unverified.
+- CRM journey IDs are projection keys copied from the canonical prospect projection, not independently fetched source references. The preview marks underlying source records as not read and record identities as not independently verified.
+- Regression tests enforce these boundaries. The implementation remains source-only; CI for the latest head `71486d4` is pending, and no live customer read or production activation is claimed.
