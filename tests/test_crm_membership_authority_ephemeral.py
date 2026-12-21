@@ -560,6 +560,12 @@ def test_079_adds_read_only_human_principal_reader_on_existing_membership_login(
     assert reviewer["active"] is True
     assert reader("reviewer:legal-ops-1", B) is None
     assert reader("unknown:subject", A) is None
+    unbound_dsn = dsn.replace(
+        "user=empire_crm_membership_login", "user=crm_unbound_fixture"
+    )
+    assert EmpireDbHumanPrincipalReader(
+        unbound_dsn, expected_tenant=A,
+    )("reviewer:legal-ops-1", A) is None
     # A membership with no verified principal is not returned.
     run("""
         INSERT INTO public.empire_crm_tenant_memberships
@@ -570,6 +576,19 @@ def test_079_adds_read_only_human_principal_reader_on_existing_membership_login(
            'fixture:membership-only',now());
     """)
     assert reader("operator:without-principal", A) is None
+    run("""
+        UPDATE public.empire_crm_tenant_memberships
+        SET human_principal_active=false
+        WHERE tenant_id='00000000-0000-0000-0000-000000000101'
+          AND subject='reviewer:legal-ops-1';
+    """)
+    assert reader("reviewer:legal-ops-1", A) is None
+    run("""
+        UPDATE public.empire_crm_tenant_memberships
+        SET human_principal_active=true
+        WHERE tenant_id='00000000-0000-0000-0000-000000000101'
+          AND subject='reviewer:legal-ops-1';
+    """)
     # Duplicate active human principals across two accounts are rejected.
     run("""
         INSERT INTO public.empire_crm_tenant_memberships
