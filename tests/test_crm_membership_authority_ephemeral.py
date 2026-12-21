@@ -560,12 +560,14 @@ def test_079_adds_read_only_human_principal_reader_on_existing_membership_login(
     assert reviewer["active"] is True
     assert reader("reviewer:legal-ops-1", B) is None
     assert reader("unknown:subject", A) is None
+    run("CREATE ROLE crm_unbound_fixture LOGIN NOINHERIT;")
     unbound_dsn = dsn.replace(
         "user=empire_crm_membership_login", "user=crm_unbound_fixture"
     )
     assert EmpireDbHumanPrincipalReader(
         unbound_dsn, expected_tenant=A,
     )("reviewer:legal-ops-1", A) is None
+    run("DROP ROLE crm_unbound_fixture;")
     # A membership with no verified principal is not returned.
     run("""
         INSERT INTO public.empire_crm_tenant_memberships
