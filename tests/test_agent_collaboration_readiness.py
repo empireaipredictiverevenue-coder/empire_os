@@ -58,3 +58,22 @@ def test_btmi_role_contracts_are_visible_in_readiness_without_activation(tmp_pat
     assert result["trusted_agent_credentials_verified"] is False
     assert result["runtime_message_delivery_activated"] is False
     assert not (tmp_path / "runtime").exists()
+
+
+def test_btmi_runtime_gaps_are_reported_without_runtime_activation(tmp_path):
+    result = review_existing_agent_collaboration(tmp_path)
+    gaps = result["btmi_role_runtime_gap_assessment"]
+    summary = result["btmi_role_runtime_gap_summary"]
+    assert len(gaps) == 7
+    assert all(row["status"] == "DECLARED_RUNTIME_NOT_BOUND" for row in gaps.values())
+    assert all(row["dedicated_managed_process_binding"] is False for row in gaps.values())
+    assert all(row["dedicated_role_adapter_registered"] is False for row in gaps.values())
+    assert all(row["credential_provisioned"] is False for row in gaps.values())
+    assert all(row["runtime_process_inspected"] is False for row in gaps.values())
+    assert summary["dedicated_role_process_bindings"] == 0
+    assert summary["dedicated_role_adapters"] == 0
+    assert summary["dedicated_role_credentials"] == 0
+    assert summary["generic_safe_command_count"] == 4
+    assert summary["generic_safe_commands_are_btmi_role_adapters"] is False
+    assert summary["activation_performed"] is False
+    assert not (tmp_path / "runtime").exists()
