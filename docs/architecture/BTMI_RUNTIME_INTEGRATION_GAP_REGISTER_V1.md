@@ -194,3 +194,14 @@ Source-only implementation has advanced beyond the initial schema contract:
 - Prepared migration `078_legal_identity_reviewer_membership_role_held.sql` extends the existing 041 membership role constraint only. It creates no LOGIN, account, membership, credential, key, grant or reviewer record. Migration 078 remains unapplied; no reviewer is provisioned.
 
 **Status:** exact UK registry source and evidence-packet/review-gate code prepared; no production trust anchors, evidence writer, migration application, data backfill, live DB/customer access, reviewer key provisioning, runtime activation or customer mandate. Migration 077 remains held. New regression tests are included in Fast Gate; final CI must be checked against the exact PR head.
+
+
+## 12. Human-principal evidence writer — source-only preparation (21 Dec 2026)
+
+- Added `empire_os/human_principal_identity.py` with a pinned Ed25519 first-party identity assertion verifier, exact tenant/subject binding, opaque canonical principal UUID, immutable evidence reference, bounded assertion lifetime, verifier identity and JTI.
+- Added a strict HMAC key loader bound to the future dedicated systemd credential context `empire-human-principal-write.service`; no key, credential file or service unit exists.
+- Added `EmpireDbHumanPrincipalWriter`. It verifies the exact future writer database `session_user`, derives tenant-scoped HMAC-SHA256 and calls only the expected narrow function `public.empire_crm_write_human_principal(...)`. It issues no direct membership-table DML.
+- The database function and its attestation/replay ledger are NOT implemented. The dedicated writer LOGIN and EXECUTE grant are NOT provisioned. The source writer is intentionally non-operational until those separately reviewed controls exist.
+- Required database contract and security gates are documented in `docs/architecture/BTMI_HUMAN_PRINCIPAL_EVIDENCE_WRITER_SOURCE_CONTRACT_V1.md`. No migration 080 or SQL write function was added, and no existing migration was changed.
+- Tests in `tests/test_human_principal_identity.py` cover assertion signing/validation, tenant binding, self-attestation rejection, evidence freshness, key-file permissions, exact DB session identity, narrow function call, receipt validation and fail-closed absence of the function.
+- No live identity provider, customer/member data, database, credential or runtime was accessed. This is source-level preparation, not a verified live writer.
