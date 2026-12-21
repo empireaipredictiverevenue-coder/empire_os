@@ -90,7 +90,7 @@ def test_btmi_diagnostic_reuses_opportunity_factory_without_execution():
 
 
 def test_btmi_diagnostic_holds_insufficient_independent_evidence():
-    with pytest.raises(ValueError, match="two distinct evidence refs"):
+    with pytest.raises(ValueError, match="two_distinct_evidence_refs"):
         assess_btmi_business_diagnostic(packet(evidence_refs=["one-source"]))
 
 
