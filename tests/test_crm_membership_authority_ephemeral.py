@@ -454,9 +454,15 @@ def test_prepared_042_never_creates_accounts_or_public_route():
 
 def test_078_adds_only_legal_identity_reviewer_to_canonical_membership(membership_pg):
     run, sock, port = membership_pg
+    privilege_before = run("""
+        SELECT has_function_privilege(
+          'empire_crm_membership_login',
+          'public.empire_crm_read_member(text,uuid)', 'EXECUTE'
+        );
+    """)
     run(file=MIGRATION_078)
     # Role is accepted by the canonical membership table, but migration 078
-    # does not create memberships or grant the reader function.
+    # does not create memberships or change existing reader-function grants.
     assert run("""
         SELECT count(*) FROM public.empire_crm_tenant_memberships
         WHERE role='legal_identity_reviewer';
@@ -466,7 +472,7 @@ def test_078_adds_only_legal_identity_reviewer_to_canonical_membership(membershi
           'empire_crm_membership_login',
           'public.empire_crm_read_member(text,uuid)', 'EXECUTE'
         );
-    """) == "f"
+    """) == privilege_before
     run("""
         INSERT INTO public.empire_crm_tenant_memberships
           (tenant_id,subject,role,status,evidence_ref,verified_at)
