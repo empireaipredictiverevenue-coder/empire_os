@@ -33,6 +33,19 @@ def registry_observation(**overrides):
     return result
 
 
+def canonical_entity_record(**overrides):
+    result = {
+        "entity_id": ENTITY,
+        "registration_id": REGISTRATION,
+        "registered_legal_name": LEGAL_NAME,
+        "source_ref": "empiredb:business_entities:" + ENTITY,
+        "content_sha256": "e" * 64,
+        "captured_at": "2026-12-21T10:00:00+00:00",
+    }
+    result.update(overrides)
+    return result
+
+
 def agreement(**overrides):
     result = {
         "evidence_kind": "executed_counterparty_agreement",
@@ -96,6 +109,7 @@ def packet(**overrides):
         "executed_agreement": agreement(),
         "signatory_authority": authority(),
         "first_party_domain": domain(),
+        "canonical_entity_record": canonical_entity_record(),
     }
     args.update(overrides)
     return evidence.build_buyer_entity_evidence_packet(**args)
@@ -171,6 +185,7 @@ def test_packet_is_digest_bound_and_never_self_approves():
     ({"status": "REGISTRY_STATUS_NOT_ACTIVE"}, "registry_company_not_active"),
     ({"company_number": "87654321"}, "registry_registration_id_mismatch"),
     ({"jurisdiction": "US"}, "registry_jurisdiction_mismatch"),
+    ({"company_status": "dissolved"}, "registry_company_not_active"),
     ({"source_adapter": "fuzzy_company_name_search"}, "uk_registry_exact_number_adapter_required"),
 ])
 def test_packet_rejects_weak_or_mismatched_registry_observation(registry, expected):
@@ -323,4 +338,19 @@ def test_packet_rejects_future_agreement_execution_date():
     with pytest.raises(evidence.BuyerEntityEvidenceError, match="agreement_execution_date_in_future"):
         packet(executed_agreement=agreement(
             executed_at="2027-01-01T00:00:00+00:00",
+        ))
+
+
+def test_packet_rejects_canonical_entity_record_mismatch():
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="canonical_entity_id_mismatch"):
+        packet(canonical_entity_record=canonical_entity_record(
+            entity_id="00000000-0000-0000-0000-000000000999",
+        ))
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="canonical_entity_registration_mismatch"):
+        packet(canonical_entity_record=canonical_entity_record(
+            registration_id="87654321",
+        ))
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="canonical_entity_legal_name_mismatch"):
+        packet(canonical_entity_record=canonical_entity_record(
+            registered_legal_name="Different Company Limited",
         ))
