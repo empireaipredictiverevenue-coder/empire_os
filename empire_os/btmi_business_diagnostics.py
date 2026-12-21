@@ -487,7 +487,7 @@ def build_btmi_customer_diagnostic_preview(
             },
             "buyer_entity_evidence_verification": {
                 "source": "empire_os/buyer_entity_evidence.py",
-                "status": "PACKET_BUILDER_READY_TRUSTED_SIGNATURE_VERIFIER_MISSING",
+                "status": "ED25519_VERIFIER_IMPLEMENTED_NO_TRUSTED_KEYS_CONFIGURED",
                 "capabilities": [
                     "digest-bound packet for exact registry, canonical entity, buyer-specific executed agreement, signatory authority and first-party domain evidence",
                     "exact buyer/entity/registration/name checks and timestamp freshness/validity gates",
@@ -495,8 +495,8 @@ def build_btmi_customer_diagnostic_preview(
                     "reviewer must be independently authorised; default path remains held",
                 ],
                 "limitations": [
-                    "no production signature verifier, reviewer key registry, reviewer credentials or evidence writer is configured",
-                    "unit-test verifier callbacks do not prove cryptographic verification",
+                    "Ed25519 verifier code exists, but no trusted reviewer public keys, key lifecycle, reviewer credentials or evidence writer are configured",
+                    "unit tests prove Ed25519 signature validation with ephemeral keys; they do not establish production trust anchors or key custody",
                     "packet evidence and source assertions require independent review; no caller-supplied verified flag is trusted",
                     "legal buyer identity does not establish a BTMI customer mandate or lawful data-processing scope",
                 ],
