@@ -16,7 +16,18 @@ BEGIN
    SELECT 1 FROM pg_catalog.pg_roles
    WHERE rolname='empiredb_migrator' AND NOT rolcanlogin
      AND NOT rolsuper AND NOT rolbypassrls
+     AND NOT rolcreatedb AND NOT rolcreaterole
+     AND NOT rolinherit AND NOT rolreplication
  ) THEN RAISE EXCEPTION 'CRM076_UNSAFE_MIGRATOR'; END IF;
+ IF EXISTS (
+   SELECT 1 FROM pg_catalog.pg_roles privileged
+   WHERE (privileged.rolsuper OR privileged.rolbypassrls
+          OR privileged.rolcreatedb OR privileged.rolcreaterole
+          OR privileged.rolreplication)
+     AND pg_catalog.pg_has_role(
+       'empiredb_migrator', privileged.oid, 'MEMBER'
+     )
+ ) THEN RAISE EXCEPTION 'CRM076_MIGRATOR_PRIVILEGED_ROLE_MEMBERSHIP'; END IF;
  IF NOT EXISTS (
    SELECT 1 FROM pg_catalog.pg_roles
    WHERE rolname='empire_revenue_crm_reader'
