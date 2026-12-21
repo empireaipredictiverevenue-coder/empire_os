@@ -248,6 +248,8 @@ def build_buyer_entity_evidence_packet(
     buyer_record_ref = _text(
         executed_agreement.get("buyer_record_ref"), "agreement_buyer_record_ref"
     )
+    if buyer_record_ref != "empiredb:buyers:" + buyer:
+        raise BuyerEntityEvidenceError("agreement_buyer_record_ref_mismatch")
     agreement_email_domain = _domain(executed_agreement.get("buyer_email_domain"))
     if agreement_email_domain != _domain(first_party_domain.get("company_domain")):
         raise BuyerEntityEvidenceError("buyer_email_domain_company_domain_mismatch")
