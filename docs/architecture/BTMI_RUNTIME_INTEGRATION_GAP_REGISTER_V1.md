@@ -1,11 +1,11 @@
 # BTMI Runtime Integration Gap Register V1
 
 **Source of truth:** EmpireOS PR #186, head `738ec0c84a9ed4dc2f7d3c5611b65f126e2f9d3f` at inspection on 21 December 2026.
-**Status:** Architecture defined; runtime identity, role binding and message delivery held. This document is a bounded engineering specification, not an activation instruction.
+**Status:** Canonical role contracts, Astra plan binding and fail-closed queue enforcement are implemented in source. Dedicated BTMI process identities, role adapters, credentials, runtime inspection and message delivery remain unverified/held. This document is a bounded engineering specification, not an activation instruction.
 
 ## 1. Canonical department contract
 
-The canonical `business_transformation_managed_intelligence` DepartmentSpec declares seven roles and references twelve existing components. The role list and component list are separate declarations: the current DepartmentSpec does not define a role-to-component or role-to-worker binding. Do not infer one from list order or create seven agents to mirror the role names.
+The canonical `business_transformation_managed_intelligence` DepartmentSpec declares seven roles and references twelve existing components. `department_role_component_contracts()` now declares explicit component allowlists for each role. `existing_btmi_role_profile()` consumes those contracts without caller override. Astra plan steps carry either a unique role binding or an explicit ambiguous/no-match status; ambiguous bindings are not guessed. Queue admission revalidates bindings against the canonical registry, and BTMI pickup requires an exact department + role match. These are source-level contracts, not proof of an online agent.
 
 BTMI is the customer-delivery coordinator. Existing component owners retain their source systems, data, permissions and specialist authority. `component_department_map()` describes departments that reference a component; it is not an authoritative component-owner registry.
 
@@ -13,18 +13,19 @@ BTMI is the customer-delivery coordinator. Existing component owners retain thei
 
 - `agent_execution_plane.default_worker_registry()` declares nine worker capability profiles. Registry profiles are not live processes or authenticated agents.
 - `agent_runtime_identity_evidence.MANAGED_WORKERS` pins two existing process candidates: `empire_coder` and `department_executive`. The inventory contains no BTMI-specific managed-worker binding. This does not prove that no other process exists outside the pinned inventory.
-- `agent_collaboration_readiness.review_existing_agent_collaboration()` is explicitly read-only and reports role/worker catalogue counts, queue counts, credential and process-identity status, message-delivery status, and authority boundaries. Its default mode does not inspect managed runtime identity; the optional identity inspection uses bounded reads of pinned systemd units and `/proc`.
+- `agent_collaboration_readiness.review_existing_agent_collaboration()` is explicitly read-only and reports role/worker catalogue counts, queue counts, credentials, process identity, message delivery and authority boundaries. It now also exposes a per-role BTMI runtime gap assessment. The assessment is a static inventory; it does not inspect live processes. Its optional managed identity inspection uses bounded reads of pinned systemd units and `/proc`.
 - `department_collaboration.py` supports signed messages and existing queue/lease operations. Credentials are injected by a trusted local owner. The module does not provision credentials or activate a transport.
 - `department_worker.SAFE_COMMANDS` currently contains four explicit command targets: `commercial_product_catalog`, `buyer_capacity_readiness`, `predictive_cloud_opportunity_loop` and `predictive_cloud_status`. These are not four BTMI role adapters. Some scripts write snapshots/files; do not classify the whole set as read-only.
 - An unsupported target is blocked with `specialist_adapter_required`; preserve this fail-closed behaviour.
+- No dedicated BTMI role adapter or BTMI-specific managed process binding is currently registered. The four generic safe commands must not be represented as BTMI role adapters.
 
 ## 3. First safe runtime observation
 
-Use the existing `review_existing_agent_collaboration(root)` path in `OBSERVE` mode against the intended EmpireOS runtime root. Capture the canonical department/role counts, worker catalogue count, queue counts, and explicit false/held fields for credentials, per-agent process identity, message delivery, collaboration-triggered model/tool execution and execution authority. If process evidence is required, separately use the existing opt-in pinned identity inspection; it must remain read-only.
+Use the existing `review_existing_agent_collaboration(root)` path in `OBSERVE` mode against the intended EmpireOS runtime root. Capture the canonical department/role counts, seven role contracts, static per-role runtime gap assessment, worker catalogue count, queue counts, and explicit false/held fields for credentials, per-agent process identity, message delivery, collaboration-triggered model/tool execution and execution authority. If process evidence is required, separately use the existing opt-in pinned identity inspection; it must remain read-only. The static gap assessment is not a substitute for this runtime observation.
 
 This is an internal readiness observation only. It does not claim that BTMI is live, that a worker is connected, or that a customer workflow can execute. Do not dispatch work, claim leases, create nonce/message files, refresh catalogues, materialise reports or start processes as part of this observation.
 
-## 4. Required role-to-workflow contract before an adapter is built
+## 4. Remaining role-to-workflow contract before an adapter is built
 
 For each role that needs execution, record:
 
