@@ -1,5 +1,4 @@
 from copy import deepcopy
-import hashlib
 
 import pytest
 
@@ -44,6 +43,10 @@ def agreement(**overrides):
         "counterparty_registration_id": REGISTRATION,
         "counterparty_registered_legal_name": LEGAL_NAME,
         "executed": True,
+        "executed_at": "2026-12-20T10:00:00+00:00",
+        "buyer_id": BUYER,
+        "buyer_record_ref": "empiredb:buyers:" + BUYER,
+        "buyer_email_domain": "example-solar.co.uk",
         "signatory_name": "Jane Smith",
     }
     result.update(overrides)
@@ -59,6 +62,8 @@ def authority(**overrides):
         "review_note_ref": "review-note:authority-1",
         "authorised_signatory_name": "Jane Smith",
         "authority_scope": "binds_registered_entity",
+        "authority_valid_from": "2026-01-01T00:00:00+00:00",
+        "authority_valid_until": "2027-01-01T00:00:00+00:00",
     }
     result.update(overrides)
     return result
@@ -160,7 +165,7 @@ def test_packet_is_digest_bound_and_never_self_approves():
 
 
 @pytest.mark.parametrize("registry,expected", [
-    ({"exact_identifier_match": False}, "registry_source_not_authoritative"),
+    ({"exact_identifier_match": False}, "registry_identifier_not_exact"),
     ({"status": "REGISTRY_STATUS_NOT_ACTIVE"}, "registry_company_not_active"),
     ({"company_number": "87654321"}, "registry_registration_id_mismatch"),
     ({"jurisdiction": "US"}, "registry_jurisdiction_mismatch"),
@@ -196,6 +201,8 @@ def test_packet_rejects_unproven_signatory_authority(authority_override, expecte
 def test_packet_rejects_missing_domain_to_entity_corroboration():
     with pytest.raises(evidence.BuyerEntityEvidenceError, match="domain_to_registered_entity_link_missing"):
         packet(first_party_domain=domain(domain_entity_registration_id="87654321"))
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="first_party_domain_source_host_mismatch"):
+        packet(first_party_domain=domain(source_ref="https://attacker.example/legal"))
 
 
 def test_packet_rejects_untrusted_source_urls_and_malformed_hashes():
@@ -244,6 +251,8 @@ def test_verified_state_requires_trusted_attestation_over_exact_packet_digest():
             "scope": "buyer_entity_contracting_binding",
             "packet_sha256": digest,
             "reviewer_id": "trusted-reviewer:legal-ops-1",
+            "reviewer_authorised": True,
+            "reviewer_independent": True,
             "reviewed_at": "2026-12-21T11:00:00+00:00",
             "attestation_id": "attestation:abc123",
         }
@@ -268,6 +277,8 @@ def test_attestation_must_bind_exact_digest_scope_and_reviewer():
         "scope": "buyer_entity_contracting_binding",
         "packet_sha256": "0" * 64,
         "reviewer_id": "reviewer:1",
+        "reviewer_authorised": True,
+        "reviewer_independent": True,
         "reviewed_at": "2026-12-21T11:00:00+00:00",
         "attestation_id": "attestation:1",
     }
