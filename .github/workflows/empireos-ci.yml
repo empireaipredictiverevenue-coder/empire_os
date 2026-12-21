@@ -164,6 +164,7 @@ jobs:
             tests/test_public_intent_serp_evidence_bridge_20261025.py \
             tests/test_public_intent_offer_method_bridge_20261025.py
 
+  # Isolated PostgreSQL 18 fixture: never connects to production.
   crm-postgres18-probe-regression:
     name: CRM PostgreSQL 18 Probe Regression
     runs-on: ubuntu-24.04
