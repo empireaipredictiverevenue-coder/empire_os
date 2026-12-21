@@ -217,3 +217,83 @@ def find_companies_house_principals(
 
     rows.sort(key=lambda row: (row.person_name.casefold(), row.appointed_on))
     return [row.as_dict() for row in rows[:8]]
+
+
+def fetch_company_by_exact_number(
+    *,
+    company_number: str,
+    api_key: str | None = None,
+    timeout: float = 8.0,
+) -> dict[str, Any]:
+    """Fetch one UK company by exact Companies House registration number.
+
+    Unlike name search, this function never fuzzy-matches or chooses between
+    candidate companies. It returns a source observation, not proof that an
+    Empire buyer record is this company or that a representative can bind it.
+    """
+    from datetime import datetime, timezone
+
+    number = re.sub(r"\\s+", "", str(company_number or "")).upper()
+    key = str(api_key or os.environ.get("COMPANIES_HOUSE_API_KEY") or "").strip()
+    if not re.fullmatch(r"[A-Z0-9]{8}", number) or not key:
+        return {
+            "status": "BLOCKED",
+            "reason": "exact_company_number_and_api_key_required",
+            "buyer_authority_proven": False,
+        }
+
+    try:
+        payload = _request_json(
+            f"/company/{urllib.parse.quote(number, safe='')}",
+            api_key=key,
+            timeout=timeout,
+        )
+    except Exception:
+        return {
+            "status": "UNAVAILABLE",
+            "reason": "authoritative_registry_lookup_failed",
+            "buyer_authority_proven": False,
+        }
+
+    returned_number = re.sub(
+        r"\\s+", "", str(payload.get("company_number") or "")
+    ).upper()
+    legal_name = " ".join(str(payload.get("company_name") or "").split())
+    company_status = str(payload.get("company_status") or "").strip().casefold()
+    if returned_number != number or not legal_name or not company_status:
+        return {
+            "status": "IDENTITY_MISMATCH",
+            "reason": "registry_return_did_not_match_exact_identifier",
+            "requested_company_number": number,
+            "buyer_authority_proven": False,
+        }
+
+    canonical_payload = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    captured_at = datetime.now(timezone.utc).isoformat()
+    return {
+        "schema_version": "empire.companies_house_exact_company.v1",
+        "status": "REGISTRY_OBSERVED" if company_status == "active" else "REGISTRY_STATUS_NOT_ACTIVE",
+        "jurisdiction": "GB",
+        "registry": "companies_house",
+        "company_number": returned_number,
+        "registered_legal_name": legal_name,
+        "company_status": company_status,
+        "company_type": str(payload.get("type") or "").strip() or None,
+        "date_of_creation": str(payload.get("date_of_creation") or "").strip() or None,
+        "registered_office_address": (
+            dict(payload.get("registered_office_address") or {})
+            if isinstance(payload.get("registered_office_address"), dict)
+            else None
+        ),
+        "source_url": f"{SOURCE_BASE}/{returned_number}",
+        "captured_at": captured_at,
+        "payload_sha256": hashlib.sha256(canonical_payload).hexdigest(),
+        "source_adapter": "companies_house_exact_company_number",
+        "exact_identifier_match": True,
+        "authoritative_registry_observation": True,
+        "buyer_record_match_proven": False,
+        "signatory_authority_proven": False,
+        "buyer_authority_proven": False,
+    }
