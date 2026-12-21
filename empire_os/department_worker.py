@@ -1069,7 +1069,7 @@ def run_one_btmi_role_work(
     """Run one explicitly scoped BTMI role item; no process is provisioned."""
     if role not in BTMI_ROLE_ADAPTERS:
         raise ValueError("btmi_role_adapter_not_registered")
-    return run_one_department_work(
+    return _run_one_department_work_impl(
         repo_root,
         worker_id=worker_id or f"btmi:{role}",
         timeout_seconds=timeout_seconds,
