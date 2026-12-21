@@ -2,9 +2,10 @@
 
 The role worker screens caller-supplied opportunity packets through Opportunity
 Factory and does not fetch tenant data. A separate authenticated CRM preview
-reads one tenant-scoped prospect projection, then holds because customer-binding
-provenance and independent diagnostic evidence are not exposed. Neither path
-contacts buyers, mutates commercial records, invokes models or authorises work.
+reads one tenant-scoped prospect projection and a minimal unique-binding
+projection, then holds because the provenance reference is not independently
+verified and diagnostic evidence remains incomplete. Neither path contacts
+buyers, mutates commercial records, invokes models or authorises work.
 """
 from __future__ import annotations
 
@@ -119,12 +120,14 @@ def build_btmi_customer_diagnostic_preview(
     authenticated_tenant_id: str,
     prospect_id: str,
 ) -> dict[str, Any]:
-    """Read one already tenant-authorised CRM projection; hold diagnosis.
+    """Read tenant-authorised CRM and binding projections; hold diagnosis.
 
-    The existing CRM view proves a tenant-authorised relationship but does not
-    expose whether the binding is specifically a customer or its provenance
-    reference. This function therefore returns a minimal source snapshot and
-    an explicit evidence hold. It never scores or infers customer performance.
+    The existing CRM view provides the tenant-scoped prospect projection; the
+    restricted binding reader provides one unique active relationship kind and
+    provenance reference when available. Neither proves the reference itself,
+    customer objectives, financial or operational performance, or lawful
+    processing scope. Return a minimal source snapshot and explicit evidence
+    hold; never score or infer customer performance.
     """
     if not isinstance(repository, PostgresRevenueCrmRepository):
         raise ValueError("btmi_customer_authenticated_crm_repository_required")
