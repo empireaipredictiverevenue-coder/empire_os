@@ -165,6 +165,11 @@ def build_btmi_customer_diagnostic_preview(
     binding_kind = binding.get("binding_kind") if binding else None
     binding_evidence_ref = binding.get("binding_evidence_ref") if binding else None
     binding_entity_id = binding.get("entity_id") if binding else None
+    if binding is not None:
+        try:
+            binding_entity_id = str(UUID(str(binding_entity_id)))
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise RevenueCrmTransportError("canonical CRM binding entity identity invalid") from exc
     if binding is not None and (
         binding_kind not in {"owned", "managed", "customer", "prospect"}
         or not isinstance(binding_evidence_ref, str)
