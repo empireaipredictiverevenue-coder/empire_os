@@ -79,6 +79,7 @@ jobs:
             tests/test_department_worker.py \
             tests/test_btmi_business_diagnostics.py \
             tests/test_btmi_customer_diagnostic_reader.py \
+            tests/test_revenue_crm_transport.py \
             tests/test_revenue_crm_authenticated_router.py \
             tests/test_completion_capability_registry.py \
             tests/test_world_model_opportunity_projection.py
