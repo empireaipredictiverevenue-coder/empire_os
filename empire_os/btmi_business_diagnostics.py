@@ -337,6 +337,95 @@ def build_btmi_customer_diagnostic_preview(
         item["domain"] for item in evidence_requirements
         if not item["requirement_met"]
     ]
+    # Inventory existing source contracts without opening additional data
+    # paths. These are candidate capabilities, not admitted customer evidence.
+    diagnostic_source_availability = {
+        "financial_performance": {
+            "status": "NO_ADMISSIBLE_CUSTOMER_FINANCE_READER",
+            "existing_candidates": [
+                {
+                    "component": "predictive_revenue_canonical_reader",
+                    "source_contract": "migrations/empiredb/051_predictive_revenue_event_reader_held.sql",
+                    "status": "PREPARED_ONLY_DEDICATED_ROLE_NOT_PROVISIONED",
+                    "coverage": "single recognised event/order match",
+                    "limitations": [
+                        "not a complete customer ledger",
+                        "no full-period event census",
+                        "no settlement/refund/reversal finality",
+                        "no customer gross-profit calculation",
+                    ],
+                },
+                {
+                    "component": "paid_search_fulfilment_reader",
+                    "status": "EXISTING_DEDICATED_ROLE_READBACK_NOT_CUSTOMER_LEDGER",
+                    "coverage": "one paid-search fulfilment order and linked payment evidence",
+                    "limitations": [
+                        "not a customer-wide financial statement",
+                        "does not establish complete settlement/refund history",
+                        "does not establish customer recognised revenue or gross profit",
+                    ],
+                },
+                {
+                    "component": "economic_signal_reader",
+                    "status": "TENANT_SCOPED_OBSERVED_SIGNALS_BINDING_KIND_UNKNOWN",
+                    "coverage": "revenue-leak, idle-asset, market-gap and idle-waste signals",
+                    "limitations": [
+                        "not ledger transactions or recognised customer revenue",
+                        "reader returns binding_kind as unknown",
+                        "empty results do not prove entity binding",
+                    ],
+                },
+                {
+                    "component": "revenue_pulse",
+                    "status": "INTERNAL_AGGREGATE_SNAPSHOT_NOT_CUSTOMER_LEDGER",
+                    "coverage": "Empire-level aggregate revenue and fulfilment observations",
+                    "limitations": [
+                        "not customer-level ledger custody",
+                        "not an authoritative complete-day event census",
+                    ],
+                },
+            ],
+            "customer_evidence_admitted": False,
+        },
+        "operational_performance": {
+            "status": "NO_ADMISSIBLE_CUSTOMER_OPERATIONS_READER",
+            "existing_candidates": [
+                {
+                    "component": "paid_search_fulfilment_reader",
+                    "status": "SINGLE_ORDER_READBACK_NOT_CUSTOMER_OPERATIONS",
+                    "coverage": "one order state and delivery target",
+                    "limitations": [
+                        "not a customer-wide service or operational KPI series",
+                        "no baseline, period coverage or customer outcome census",
+                    ],
+                },
+                {
+                    "component": "revenue_crm_customer_success",
+                    "status": "READINESS_ROUTER_ONLY_CALLER_SUPPLIED_EVIDENCE",
+                    "coverage": "retention/expansion evidence completeness and freshness checks",
+                    "limitations": [
+                        "does not retrieve underlying buyer, payment, fulfilment or outcome records",
+                        "evidence references and booleans are supplied by caller",
+                    ],
+                },
+                {
+                    "component": "canonical_revenue_crm_prospects",
+                    "status": "EMPIRE_PIPELINE_PROJECTION_ONLY",
+                    "coverage": "prospect and Empire sales/fulfilment stage context",
+                    "limitations": [
+                        "not the customer's operational performance",
+                        "underlying journey records are not read by this preview",
+                    ],
+                },
+            ],
+            "customer_evidence_admitted": False,
+        },
+        "inspection_mode": "SOURCE_CODE_INVENTORY_ONLY",
+        "live_database_inspected": False,
+        "customer_records_read": False,
+        "source_custody_independently_verified": False,
+        "satisfies_diagnostic_evidence_gate": False,
+    }
     return {
         "schema_version": "empire.btmi.customer-diagnostic-preview.v2",
         "adapter": "btmi_customer_diagnostic_crm_evidence_preview",
@@ -375,6 +464,7 @@ def build_btmi_customer_diagnostic_preview(
             "diagnosis_available": False,
         },
         "diagnostic_evidence_requirements": evidence_requirements,
+        "diagnostic_source_availability": diagnostic_source_availability,
         "observed_commercial_context": observed_commercial_context,
         "evidence_assessment": {
             "source_record_count": 1,
