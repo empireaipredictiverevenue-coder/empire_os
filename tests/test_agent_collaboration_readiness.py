@@ -72,6 +72,7 @@ def test_btmi_runtime_gaps_are_reported_without_runtime_activation(tmp_path):
     assert all(row["runtime_process_inspected"] is False for row in gaps.values())
     assert summary["dedicated_role_process_bindings"] == 0
     assert summary["dedicated_role_adapters"] == 0
+    assert summary["registered_btmi_role_adapter_count"] == 0
     assert summary["dedicated_role_credentials"] == 0
     assert summary["generic_safe_command_count"] == 4
     assert summary["generic_safe_commands_are_btmi_role_adapters"] is False
