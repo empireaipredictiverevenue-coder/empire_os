@@ -221,7 +221,7 @@ def test_prospect_binding_evidence_missing_or_ambiguous_fails_closed():
          (TENANT, PROSPECT, entity, "prospect", "evidence:2")],
         ["tenant_id", "prospect_id", "entity_id", "binding_kind", "binding_evidence_ref"],
     )
-    with pytest.raises(RevenueCrmTransportError, match="scope unverified"):
+    with pytest.raises(RevenueCrmTransportError, match="ambiguous"):
         repo.prospect_binding_evidence(PROSPECT)
 
 
