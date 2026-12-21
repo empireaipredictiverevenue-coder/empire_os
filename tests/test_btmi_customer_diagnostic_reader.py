@@ -136,6 +136,13 @@ def test_customer_preview_exposes_crm_journey_as_context_not_customer_performanc
     assert economics["recognised_customer_revenue"] is None
     assert economics["realised_customer_gross_profit"] is None
     assert economics["source_is_customer_financial_performance"] is False
+    assert context["conversation"]["source_projection"] == (
+        "canonical_revenue_crm_prospects"
+    )
+    assert context["conversation"]["record_key"] == "conversation-17"
+    assert context["conversation"]["underlying_source_record_read"] is False
+    assert context["conversation"]["record_identity_independently_verified"] is False
+    assert "record_ref" not in context["conversation"]
     assert context["conversation"]["state"] == "engaged"
     assert context["closer_case"]["state"] == "proposal_ready"
     assert context["fulfilment_order"]["state"] == "delivered"
