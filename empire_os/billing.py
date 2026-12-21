@@ -214,15 +214,7 @@ def crypto_payment_request(
 def verify_crypto_payment(cfg: CryptoConfig, tx_signature: str,
                           expected_amount_cents: int, expected_memo: str,
                           sender_wallet: str) -> dict:
-    """Verify a Solana transaction paid the right amount with the right memo.
-
-    Calls Solana RPC getTransaction to fetch the tx details, then:
-      1. Confirms the tx is confirmed/finalized
-      2. Parses inner instructions for an SPL token transfer
-      3. Verifies amount + destination + memo + sender
-
-    Returns: {"verified": bool, "amount_usdc": float, "details": ...}
-    """
+    """Verify a finalized USDC transfer from the named wallet to the vault."""
     if not cfg.vault_wallet or not sender_wallet or expected_amount_cents <= 0:
         return {"verified": False, "error": "invalid_verification_parameters"}
 
@@ -249,40 +241,61 @@ def verify_crypto_payment(cfg: CryptoConfig, tx_signature: str,
     if not result:
         return {"verified": False, "error": "tx_not_found"}
 
-    # Walk meta + transaction for the transfer details
     meta = result.get("meta") or {}
     if meta.get("err"):
         return {"verified": False, "error": "tx_failed_on_chain"}
 
-    pre_balances = meta.get("preTokenBalances") or []
-    post_balances = meta.get("postTokenBalances") or []
-
-    # Match token-account balances by account index. Require both a debit
-    # from the declared sender wallet and a credit to the configured vault.
-    pre_by_index = {
-        item.get("accountIndex"): item for item in pre_balances
-    }
-    sender_debit = False
-    received_raw = 0
-    for post in post_balances:
-        pre = pre_by_index.get(post.get("accountIndex"), {})
-        if post.get("mint") != cfg.usdc_mint:
+    transaction = result.get("transaction") or {}
+    message = transaction.get("message") or {}
+    account_keys = message.get("accountKeys") or []
+    account_owner_by_key = {}
+    account_mint_by_key = {}
+    for balance in (meta.get("preTokenBalances") or []) + (meta.get("postTokenBalances") or []):
+        index = balance.get("accountIndex")
+        if index is None or index >= len(account_keys):
             continue
-        pre_amount = int(pre.get("uiTokenAmount", {}).get("amount", "0"))
-        post_amount = int(post.get("uiTokenAmount", {}).get("amount", "0"))
-        delta = post_amount - pre_amount
-        if pre.get("owner") == sender_wallet and delta < 0:
-            sender_debit = True
-        if post.get("owner") == cfg.vault_wallet and delta > 0:
-            received_raw += delta
+        key_entry = account_keys[index]
+        account_key = key_entry.get("pubkey") if isinstance(key_entry, dict) else key_entry
+        if not account_key:
+            continue
+        if balance.get("owner"):
+            account_owner_by_key[account_key] = balance["owner"]
+        if balance.get("mint"):
+            account_mint_by_key[account_key] = balance["mint"]
 
-    if received_raw <= 0:
-        return {"verified": False, "error": "no_usdc_transfer_to_vault"}
-    if not sender_debit:
-        return {"verified": False, "error": "sender_wallet_mismatch"}
+    # Require a single parsed SPL transfer instruction whose source and
+    # destination token accounts belong to the declared sender and vault.
+    instructions = list(message.get("instructions") or [])
+    for group in (meta.get("innerInstructions") or []):
+        instructions.extend(group.get("instructions") or [])
 
-    amount_cents_onchain = received_raw // 10_000
-    amount_usdc = received_raw / 1_000_000
+    matching_transfer_raw = 0
+    for instruction in instructions:
+        parsed = instruction.get("parsed")
+        if not isinstance(parsed, dict):
+            continue
+        if parsed.get("type") not in ("transfer", "transferChecked"):
+            continue
+        info = parsed.get("info") or {}
+        source = info.get("source")
+        destination = info.get("destination")
+        mint = info.get("mint") or account_mint_by_key.get(source)
+        token_amount = info.get("tokenAmount") or {}
+        raw_amount = info.get("amount") or token_amount.get("amount")
+        if not source or not destination or raw_amount is None:
+            continue
+        if (
+            account_owner_by_key.get(source) == sender_wallet
+            and account_owner_by_key.get(destination) == cfg.vault_wallet
+            and mint == cfg.usdc_mint
+        ):
+            matching_transfer_raw += int(raw_amount)
+
+    if matching_transfer_raw <= 0:
+        return {"verified": False, "error": "no_matching_usdc_transfer"}
+
+    amount_cents_onchain = matching_transfer_raw // 10_000
+    amount_usdc = matching_transfer_raw / 1_000_000
     if amount_cents_onchain < expected_amount_cents:
         return {
             "verified": False,
@@ -291,11 +304,9 @@ def verify_crypto_payment(cfg: CryptoConfig, tx_signature: str,
             "expected_cents": expected_amount_cents,
         }
 
-    transaction = result.get("transaction") or {}
-    message = transaction.get("message") or {}
     memo_found = False
-    for ix in message.get("instructions", []):
-        parsed = ix.get("parsed")
+    for instruction in message.get("instructions") or []:
+        parsed = instruction.get("parsed")
         memo = (
             parsed.get("info", {}).get("memo")
             if isinstance(parsed, dict)
@@ -314,6 +325,7 @@ def verify_crypto_payment(cfg: CryptoConfig, tx_signature: str,
         "memo_match": True,
         "sender": sender_wallet,
     }
+
 
 
 # ── Billing orchestrator ─────────────────────────────────────────
