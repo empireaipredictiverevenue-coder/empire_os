@@ -1,6 +1,6 @@
 from copy import deepcopy
 import hashlib
-import hmac
+from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
@@ -109,7 +109,11 @@ def human_principal(subject, tenant_id):
     return {
         "subject": subject,
         "tenant_id": tenant_id,
-        "principal_id_hmac_sha256": hmac.new(b"fixture-only-key", subject.encode("utf-8"), hashlib.sha256).hexdigest(),
+        "principal_id_hmac_sha256": evidence.derive_tenant_scoped_human_principal_hmac(
+            key=b"fixture-only-key-material-32-bytes!!",
+            tenant_id=tenant_id,
+            principal_id=str(uuid5(NAMESPACE_URL, "fixture-human-principal:" + subject)),
+        ),
         "evidence_ref": "fixture:human-principal:" + subject,
         "verified_at": "2026-01-01T00:00:00+00:00",
         "verified_by": "fixture:identity-verifier",
@@ -882,7 +886,11 @@ def test_signed_reviewer_and_collector_accounts_mapped_to_same_human_are_rejecte
         return {
             "subject": subject,
             "tenant_id": tenant_id,
-            "principal_id_hmac_sha256": "a" * 64,
+            "principal_id_hmac_sha256": evidence.derive_tenant_scoped_human_principal_hmac(
+                key=b"fixture-only-key-material-32-bytes!!",
+                tenant_id=TENANT,
+                principal_id="00000000-0000-0000-0000-000000000999",
+            ),
             "evidence_ref": "fixture:same-human:" + subject,
             "verified_at": "2026-01-01T00:00:00+00:00",
             "verified_by": "fixture:identity-verifier",
@@ -1019,3 +1027,30 @@ def test_held_079_migration_is_hmac_only_and_creates_no_authority():
     assert "GRANT EXECUTE ON FUNCTION" not in sql
     for forbidden in ("CREATE ROLE", "ALTER ROLE", "INSERT INTO", "UPDATE ", "DELETE FROM", "PASSWORD"):
         assert forbidden not in sql
+
+
+def test_human_principal_hmac_is_tenant_scoped_and_requires_opaque_uuid():
+    key = b"fixture-only-key-material-32-bytes!!"
+    principal_id = "00000000-0000-0000-0000-000000000123"
+    first = evidence.derive_tenant_scoped_human_principal_hmac(
+        key=key, tenant_id=TENANT, principal_id=principal_id,
+    )
+    repeated = evidence.derive_tenant_scoped_human_principal_hmac(
+        key=key, tenant_id=TENANT, principal_id=principal_id,
+    )
+    other_tenant = evidence.derive_tenant_scoped_human_principal_hmac(
+        key=key,
+        tenant_id="00000000-0000-0000-0000-000000000102",
+        principal_id=principal_id,
+    )
+    assert first == repeated
+    assert first != other_tenant
+    assert len(first) == 64
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="minimum_32_bytes"):
+        evidence.derive_tenant_scoped_human_principal_hmac(
+            key=b"short", tenant_id=TENANT, principal_id=principal_id,
+        )
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="canonical_uuid"):
+        evidence.derive_tenant_scoped_human_principal_hmac(
+            key=key, tenant_id=TENANT, principal_id="person@example.com",
+        )
