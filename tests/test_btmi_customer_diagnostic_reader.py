@@ -153,7 +153,7 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert registry["status"] == "EXACT_UK_REGISTRY_OBSERVATION_AVAILABLE_BUYER_AUTHORITY_UNPROVEN"
     assert any("do not prove signatory authority" in item for item in registry["limitations"])
     evidence_gate = identity_join["buyer_entity_evidence_verification"]
-    assert evidence_gate["status"] == "ED25519_AND_CANONICAL_HMAC_PRINCIPAL_READER_DEFINED_NOT_PROVISIONED"
+    assert evidence_gate["status"] == "ED25519_AND_CANONICAL_HMAC_PRINCIPAL_READER_AND_DERIVATION_DEFINED_NOT_PROVISIONED"
     assert any("no trusted reviewer public keys" in item for item in evidence_gate["limitations"])
     reviewer_authority = identity_join["reviewer_authority_source"]
     assert reviewer_authority["status"] == "ROLE_DECLARED_SOURCE_ONLY_MIGRATION_078_HELD_NOT_PROVISIONED"
@@ -165,6 +165,8 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert reviewer_authority["human_principal_independence"] == "CANONICAL_HMAC_MEMBERSHIP_READER_DEFINED_MIGRATION_079_HELD"
     assert reviewer_authority["human_principal_migration"] == "079_membership_human_principal_reader_held.sql"
     assert reviewer_authority["human_principal_reader"] == "EmpireDbHumanPrincipalReader"
+    assert reviewer_authority["hmac_derivation"] == "derive_tenant_scoped_human_principal_hmac"
+    assert reviewer_authority["hmac_key_delivery_pattern"] == "systemd_LoadCredential_pattern_existing_no_unit_or_key_provisioned"
     assert any("migration 079 reader grant" in item for item in reviewer_authority["limitations"])
     assert any("held and unapplied" in item for item in reviewer_authority["limitations"])
     assert reviewer_authority["existing_reviewer_permission"] == "gtm:independent-research-review"
