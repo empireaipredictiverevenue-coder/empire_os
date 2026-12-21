@@ -388,6 +388,8 @@ def admit_buyer_entity_evidence_packet(
         or not str(decision.get("reviewer_id") or "").strip()
         or decision.get("reviewer_authorised") is not True
         or decision.get("reviewer_independent") is not True
+        or decision.get("reviewer_human_independence_verified") is not True
+        or not str(decision.get("reviewer_independence_evidence_ref") or "").strip()
         or not str(decision.get("attestation_id") or "").strip()
     ):
         return {
@@ -656,7 +658,11 @@ class SignedBuyerEntityReviewerVerifier:
             "packet_sha256": packet_sha256,
             "reviewer_id": reviewer_id,
             "reviewer_authorised": True,
-            "reviewer_independent": True,
+            # Distinct account IDs do not prove distinct human principals.
+            # This verifier has no canonical personnel identity binding yet.
+            "reviewer_independent": False,
+            "reviewer_account_distinct_from_collector": True,
+            "reviewer_human_independence_verified": False,
             "reviewed_at": reviewed_at,
             "attestation_id": claims["jti"],
         }
