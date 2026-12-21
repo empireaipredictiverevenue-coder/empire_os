@@ -74,7 +74,7 @@ def membership_pg():
         try:
             run("CREATE DATABASE crm_membership_fixture;", database="postgres")
             run("""
-                CREATE ROLE empiredb_migrator NOLOGIN;
+                CREATE ROLE empiredb_migrator NOLOGIN NOINHERIT;
                 CREATE ROLE empiredb_app NOLOGIN;
                 CREATE ROLE empiredb_readonly NOLOGIN;
                 CREATE ROLE empiredb_tenant_reader NOLOGIN;
