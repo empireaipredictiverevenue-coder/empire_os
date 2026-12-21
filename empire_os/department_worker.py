@@ -35,6 +35,10 @@ from empire_os.predictive_intelligence import (
 from empire_os.sb import request_json
 
 
+# No BTMI role adapter is currently approved/registered. Keep this empty until
+# a role-specific adapter has a bounded contract, evidence tests and approval.
+BTMI_ROLE_ADAPTERS: dict[str, Any] = {}
+
 SAFE_COMMANDS = {
     "commercial_product_catalog": (
         "scripts/refresh_commercial_product_catalog.py",
@@ -321,6 +325,29 @@ def _run_one_department_work_impl(
             "ok": True,
             "state": "IDLE",
             "work_processed": False,
+            "queue_counts": queue.counts(),
+            "execution_authority": "none",
+        }
+
+    if "business_transformation_managed_intelligence" in item.department_keys:
+        # Dedicated BTMI role adapters are intentionally absent. Do not let a
+        # BTMI item fall through to Coder or generic safe-command execution.
+        blocked = queue.block(
+            item,
+            "btmi_role_adapter_not_registered",
+            {
+                "btmi_role_binding": item.btmi_role_binding,
+                "registered_btmi_role_adapter_count": len(BTMI_ROLE_ADAPTERS),
+                "generic_safe_commands_are_btmi_role_adapters": False,
+                "execution_authority": "none",
+                "external_execution_performed": False,
+            },
+        )
+        return {
+            "ok": True,
+            "state": "BLOCKED",
+            "work_id": blocked.id,
+            "blocker": blocked.error,
             "queue_counts": queue.counts(),
             "execution_authority": "none",
         }
