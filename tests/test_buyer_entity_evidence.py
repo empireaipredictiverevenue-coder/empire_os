@@ -77,8 +77,6 @@ def authority(**overrides):
         "authority_scope": "binds_registered_entity",
         "authority_valid_from": "2026-01-01T00:00:00+00:00",
         "authority_valid_until": "2027-01-01T00:00:00+00:00",
-        "authority_valid_from": "2026-01-01T00:00:00+00:00",
-        "authority_valid_until": "2027-01-01T00:00:00+00:00",
     }
     result.update(overrides)
     return result
