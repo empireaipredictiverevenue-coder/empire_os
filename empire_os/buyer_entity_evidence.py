@@ -8,18 +8,24 @@ writes a database row or provisions reviewer credentials.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import base64
+import binascii
 import hashlib
 import json
 import re
+import time
 from typing import Any, Callable, Mapping
 from urllib.parse import urlsplit
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 
 class BuyerEntityEvidenceError(ValueError):
     """Buyer/entity evidence packet is malformed or fails closed."""
 
 
-AttestationVerifier = Callable[[str, Mapping[str, Any]], Mapping[str, Any]]
+AttestationVerifier = Callable[[str, Mapping[str, Any], Mapping[str, Any]], Mapping[str, Any]]
 
 _HEX_SHA256 = re.compile(r"^[a-f0-9]{64}$")
 _COMPANY_NUMBER = re.compile(r"^[A-Z0-9]{8}$")
@@ -123,6 +129,7 @@ def build_buyer_entity_evidence_packet(
     signatory_authority: Mapping[str, Any],
     first_party_domain: Mapping[str, Any],
     canonical_entity_record: Mapping[str, Any],
+    evidence_collected_by: str,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Build a deterministic review packet; never self-approve it."""
@@ -133,6 +140,7 @@ def build_buyer_entity_evidence_packet(
     tenant = _uuid_text(tenant_id, "tenant_id")
     buyer = _uuid_text(buyer_id, "buyer_id")
     entity = _uuid_text(entity_id, "entity_id")
+    collector = _text(evidence_collected_by, "evidence_collected_by", maximum=128)
     jurisdiction_code = _text(jurisdiction, "jurisdiction", maximum=12).upper()
     reg_id = _text(registration_id, "registration_id", maximum=64).upper()
 
@@ -278,6 +286,7 @@ def build_buyer_entity_evidence_packet(
         "tenant_id": tenant,
         "buyer_id": buyer,
         "entity_id": entity,
+        "evidence_collected_by": collector,
         "jurisdiction": jurisdiction_code,
         "registration_id": reg_id,
         "registry_observation": registry_receipt,
@@ -363,7 +372,7 @@ def admit_buyer_entity_evidence_packet(
             "execution_authority": "none",
         }
     try:
-        decision = verify_attestation(supplied_digest, attestation)
+        decision = verify_attestation(supplied_digest, attestation, candidate)
     except Exception:
         decision = None
     if not isinstance(decision, Mapping) or (
@@ -397,3 +406,175 @@ def admit_buyer_entity_evidence_packet(
         "customer_mandate_proven": False,
         "execution_authority": "none",
     }
+
+
+
+class SignedBuyerEntityReviewerVerifier:
+    """Pinned Ed25519 verifier for independent legal-identity review attestations.
+
+    Key material and reviewer allowlists must be supplied by trusted server
+    configuration. No keys are loaded from request payloads or repository files.
+    """
+
+    ISSUER = "empire-os"
+    AUDIENCE = "empire-buyer-entity-review"
+    SCOPE = "buyer_entity_contracting_binding"
+    MAX_TOKEN_BYTES = 4096
+    MAX_LIFETIME_SECONDS = 900
+    CLOCK_SKEW_SECONDS = 30
+
+    def __init__(
+        self,
+        *,
+        trusted_public_keys: Mapping[str, bytes | Ed25519PublicKey],
+        reviewer_ids: Mapping[str, str],
+        now: Callable[[], int] | None = None,
+    ) -> None:
+        if not trusted_public_keys or set(trusted_public_keys) != set(reviewer_ids):
+            raise ValueError("pinned buyer-entity reviewer keys and identities required")
+        self._keys: dict[str, Ed25519PublicKey] = {}
+        self._reviewers: dict[str, str] = {}
+        for key_id, material in trusted_public_keys.items():
+            if not isinstance(key_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", key_id):
+                raise ValueError("invalid buyer-entity reviewer key ID")
+            reviewer_id = _text(reviewer_ids[key_id], "reviewer_id", maximum=128)
+            if isinstance(material, Ed25519PublicKey):
+                public_key = material
+            elif isinstance(material, bytes) and len(material) == 32:
+                public_key = Ed25519PublicKey.from_public_bytes(material)
+            else:
+                raise ValueError("invalid pinned buyer-entity Ed25519 public key")
+            self._keys[key_id] = public_key
+            self._reviewers[key_id] = reviewer_id
+        self._now = now or (lambda: int(time.time()))
+
+    @staticmethod
+    def _decode(segment: str, maximum: int) -> bytes:
+        if (
+            not isinstance(segment, str) or not segment or "=" in segment
+            or not re.fullmatch(r"[A-Za-z0-9_-]+", segment)
+            or len(segment) > maximum * 2
+        ):
+            raise ValueError("invalid reviewer token segment")
+        try:
+            raw = base64.b64decode(
+                segment + ("=" * (-len(segment) % 4)),
+                altchars=b"-_", validate=True,
+            )
+        except (binascii.Error, ValueError) as exc:
+            raise ValueError("invalid reviewer token encoding") from exc
+        if (
+            len(raw) > maximum
+            or base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii") != segment
+        ):
+            raise ValueError("noncanonical reviewer token segment")
+        return raw
+
+    @staticmethod
+    def _json_object(raw: bytes) -> dict[str, Any]:
+        def no_duplicates(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError("duplicate reviewer token claim")
+                result[key] = value
+            return result
+        value = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=no_duplicates,
+            parse_constant=lambda _: (_ for _ in ()).throw(
+                ValueError("invalid reviewer token constant")
+            ),
+        )
+        if not isinstance(value, dict):
+            raise ValueError("reviewer token object required")
+        return value
+
+    def __call__(
+        self,
+        packet_sha256: str,
+        attestation: Mapping[str, Any],
+        packet: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        if not isinstance(attestation, Mapping) or set(attestation) != {"token"}:
+            raise ValueError("signed reviewer token required")
+        token = attestation.get("token")
+        if not isinstance(token, str) or len(token) > self.MAX_TOKEN_BYTES:
+            raise ValueError("invalid signed reviewer token")
+        parts = token.split(".")
+        if len(parts) != 3:
+            raise ValueError("malformed signed reviewer token")
+        header = self._json_object(self._decode(parts[0], 384))
+        if set(header) != {"alg", "typ", "kid"}:
+            raise ValueError("unexpected reviewer token headers")
+        if header.get("alg") != "EdDSA" or header.get("typ") != "JWT":
+            raise ValueError("unsupported reviewer token algorithm")
+        key_id = header.get("kid")
+        if not isinstance(key_id, str) or key_id not in self._keys:
+            raise ValueError("untrusted reviewer signing key")
+        signature = self._decode(parts[2], 64)
+        if len(signature) != 64:
+            raise ValueError("invalid reviewer signature length")
+        try:
+            self._keys[key_id].verify(
+                signature, (parts[0] + "." + parts[1]).encode("ascii")
+            )
+        except (InvalidSignature, ValueError) as exc:
+            raise ValueError("invalid reviewer signature") from exc
+
+        claims = self._json_object(self._decode(parts[1], 2048))
+        required = {
+            "iss", "aud", "sub", "decision", "scope", "packet_sha256",
+            "evidence_collected_by", "iat", "nbf", "exp", "jti",
+        }
+        if set(claims) != required:
+            raise ValueError("unexpected reviewer token claims")
+        if (
+            claims["iss"] != self.ISSUER
+            or claims["aud"] != self.AUDIENCE
+            or claims["decision"] != "APPROVE"
+            or claims["scope"] != self.SCOPE
+            or claims["packet_sha256"] != packet_sha256
+        ):
+            raise ValueError("reviewer token scope or packet digest mismatch")
+        reviewer_id = self._reviewers[key_id]
+        if claims["sub"] != reviewer_id:
+            raise ValueError("reviewer identity does not match pinned key")
+        collector = str(packet.get("evidence_collected_by") or "").strip()
+        if (
+            not collector
+            or claims["evidence_collected_by"] != collector
+            or reviewer_id == collector
+        ):
+            raise ValueError("reviewer is not independent of evidence collector")
+        if (
+            not isinstance(claims["jti"], str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", claims["jti"])
+        ):
+            raise ValueError("invalid reviewer attestation ID")
+        timestamps = (claims["iat"], claims["nbf"], claims["exp"])
+        if any(type(value) is not int for value in timestamps):
+            raise ValueError("integer reviewer token timestamps required")
+        issued, not_before, expires = timestamps
+        now = int(self._now())
+        if (
+            expires <= issued
+            or expires - issued > self.MAX_LIFETIME_SECONDS
+            or issued > now + self.CLOCK_SKEW_SECONDS
+            or not_before > now + self.CLOCK_SKEW_SECONDS
+            or expires <= now - self.CLOCK_SKEW_SECONDS
+            or not_before > expires
+        ):
+            raise ValueError("expired or invalid reviewer token lifetime")
+        reviewed_at = datetime.fromtimestamp(issued, timezone.utc).isoformat()
+        return {
+            "signature_valid": True,
+            "decision": "APPROVE",
+            "scope": self.SCOPE,
+            "packet_sha256": packet_sha256,
+            "reviewer_id": reviewer_id,
+            "reviewer_authorised": True,
+            "reviewer_independent": True,
+            "reviewed_at": reviewed_at,
+            "attestation_id": claims["jti"],
+        }
