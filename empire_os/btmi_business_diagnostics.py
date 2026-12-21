@@ -495,10 +495,22 @@ def build_btmi_customer_diagnostic_preview(
                     "reviewer must be independently authorised; default path remains held",
                 ],
                 "limitations": [
-                    "Ed25519 verifier and live-authority lookup contract exist, but no trusted reviewer public keys, key lifecycle, authoritative reviewer directory, reviewer credentials or evidence writer are configured",
+                    "Ed25519 verifier and live-authority lookup contract exist, but no trusted reviewer public keys, key lifecycle, authoritative reviewer directory, legal identity reviewer role, reviewer credentials or evidence writer are configured",
                     "unit tests prove Ed25519 signature validation with ephemeral keys; they do not establish production trust anchors or key custody",
                     "packet evidence and source assertions require independent review; no caller-supplied verified flag is trusted",
                     "legal buyer identity does not establish a BTMI customer mandate or lawful data-processing scope",
+                ],
+            },
+            "reviewer_authority_source": {
+                "source": "empire_os/saas_scale.py:ROLE_PERMISSIONS and empire_os/revenue_crm_signed_auth.py",
+                "status": "NO_EXISTING_LEGAL_IDENTITY_REVIEWER_ROLE",
+                "existing_reviewer_role": "gtm_research_reviewer",
+                "existing_reviewer_permission": "gtm:independent-research-review",
+                "limitations": [
+                    "the existing research reviewer permission is not legal counterparty or signatory-authority approval",
+                    "owner/admin permissions are not a substitute for a dedicated legal identity review scope",
+                    "no legal_identity_reviewer role or buyer_entity_contracting_binding permission is present",
+                    "do not broaden existing tenant roles or reuse GTM research review as legal approval",
                 ],
             },
             "first_party_identity_bridge": {
