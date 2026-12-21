@@ -175,6 +175,47 @@ def test_executive_delegates_to_existing_components_with_memory_scope():
         assert row["success_condition"]
 
 
+def test_astra_plan_carries_only_unambiguous_btmi_role_scope():
+    result = build_executive_snapshot(
+        predictive_status=status(),
+        evidence_routes=routes(),
+        next_best_action=nba(),
+        revenue_pulse=pulse(),
+    )
+    identity = next(
+        row for row in result["plan"]
+        if row["target_component"] == "identity_enrichment"
+    )
+    assert identity["btmi_role_binding"] == {
+        "status": "UNIQUE_DECLARED_SCOPE_MATCH",
+        "department_key": "business_transformation_managed_intelligence",
+        "role": "business_diagnostics",
+        "allowed_components": [
+            "opportunity_factory", "identity_enrichment", "revenue_pulse",
+        ],
+        "operating_mode": "OBSERVE",
+        "execution_authority": "none",
+        "worker_instance_proven": False,
+        "credentials_proven": False,
+    }
+
+    fulfilment = next(
+        row for row in result["plan"]
+        if row["target_component"] == "fulfilment_readiness"
+    )
+    assert fulfilment["btmi_role_binding"]["status"] == "AMBIGUOUS_ROLE_SCOPE"
+    assert fulfilment["btmi_role_binding"]["role"] is None
+    assert set(fulfilment["btmi_role_binding"]["candidate_roles"]) == {
+        "transformation_programme", "managed_services", "service_quality",
+    }
+    assert all(
+        row["btmi_role_binding"] is None
+        for row in result["plan"]
+        if "business_transformation_managed_intelligence"
+        not in row["department_keys"]
+    )
+
+
 def test_founder_gate_next_action_is_never_auto_dispatch_eligible():
     gated = nba()
     gated["actions"][0] = {
