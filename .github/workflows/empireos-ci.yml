@@ -75,6 +75,9 @@ jobs:
             tests/test_resend_webhook_app.py \
             tests/test_astra_executive.py \
             tests/test_departments.py \
+            tests/test_agent_collaboration_readiness.py \
+            tests/test_department_worker.py \
+            tests/test_btmi_business_diagnostics.py \
             tests/test_completion_capability_registry.py \
             tests/test_world_model_opportunity_projection.py
 
