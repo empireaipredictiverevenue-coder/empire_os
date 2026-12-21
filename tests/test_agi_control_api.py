@@ -158,6 +158,15 @@ def test_agi_orchestration_preview_is_nonexecuting():
             },
             "entity_refs": ["buyer:1"],
             "topic_keys": ["predictive_revenue", "quantum"],
+            "execution_job": {
+                "job_id": "athena-research-1",
+                "capability": "public_research",
+                "department": "Intelligence",
+                "authority": "observe",
+                "source_ref": "plan:athena:1",
+                "evidence_domains": ["public_web"],
+                "success_condition": "Return source-attributed findings.",
+            },
         },
     )
     assert response.status_code == 200
@@ -166,6 +175,11 @@ def test_agi_orchestration_preview_is_nonexecuting():
     assert body["execution_ready"] is False
     assert body["external_action_performed"] is False
     assert body["execution_authority"] == "none"
+    route_preview = body["execution_route_preview"]
+    assert route_preview["route"]["worker_key"] == "agent_reach"
+    assert route_preview["execution_performed"] is False
+    assert route_preview["lease_acquired"] is False
+    assert route_preview["execution_authority"] == "none"
     assert body["verification_requirements"][
         "classical_reference_required_for_quantum_claim"
     ] is True
