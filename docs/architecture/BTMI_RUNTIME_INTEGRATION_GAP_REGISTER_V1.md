@@ -160,3 +160,18 @@ A buyer's legal entity is still **not automatically a BTMI customer**. Customer 
 The present UK Companies House helper is not yet a complete source for this contract: it searches by name and returns officer seeds, not a buyer-specific, exact-registration-number verification packet. US registry support is not established by this inspected path. Unsupported jurisdictions or unverified counterparties must remain held.
 
 This is a source-contract and repository inspection only. No migration was added or applied, no live database or customer record was accessed, and no reader, login, credential or runtime was activated.
+
+
+## 12. Buyer legal-entity binding — held schema and reader prepared (21 December 2026)
+
+The minimum buyer-to-entity relationship is now implemented as source-only, held work in migration 077 and the existing Revenue CRM transport. This extends the canonical identity architecture; it does not add a company directory or a second CRM.
+
+- `migrations/empiredb/077_buyer_entity_identity_binding_reader_held.sql` defines `buyer_entity_identity_bindings` with tenant, buyer, canonical entity, the single initial relationship kind `contracting_entity`, evidence reference, verification state, verifier/time and validity. It has a partial unique index for one active verified contracting-entity binding per tenant/buyer.
+- Migration 077 fails closed unless the existing trusted tenant resolver, migration 040/076 CRM boundary, canonical buyer/entity tables and safe migrator/reader roles are present. It must be applied only after its prerequisites have been independently verified through the owner-controlled migration process.
+- `public.empire_crm_buyer_entity_identity_binding(uuid)` is a stable SECURITY DEFINER projection with an empty search path. It derives tenant from authenticated `session_user`, requires `buyers.org_id` to match, requires one current verified contracting-entity binding and exactly one current evidenced tenant/entity scope binding, and returns only the narrow identity/evidence projection.
+- The CRM reader receives function execution only. The new table is not granted to the application, tenant-reader or CRM-reader roles. No writer, verifier, backfill or credential path is included.
+- `PostgresRevenueCrmRepository.buyer_entity_identity_binding()` reuses the existing dedicated CRM login checks and read-only transaction. It accepts only a canonical buyer UUID; tenant identity is checked using the established authenticated database session. The new regression suite is included in Fast Gate.
+- A stored `verification_state='verified'` is not self-authenticating. No trusted evidence verifier exists in this change; no row may be marked verified until the exact-registration, executed-counterparty and signatory-authority evidence process is separately implemented and reviewed.
+- The legal-entity edge does not prove a BTMI customer mandate and must not be used to join lead buyers/intermediaries to downstream prospect businesses or to unlock customer diagnostics.
+
+**Status:** migration 077 and source reader prepared in PR #186 only. Migration unapplied; no data backfill, live DB access, customer-record read, runtime activation, verifier identity, credentials, customer mandate or diagnostic authority. CI results must be tied to the exact final PR head before this change is considered tested.
