@@ -192,6 +192,45 @@ class DepartmentWorkQueue:
             created_at=now,
             updated_at=now,
         )
+        if "business_transformation_managed_intelligence" in item.department_keys:
+            binding = item.btmi_role_binding
+            if not isinstance(binding, Mapping):
+                raise DepartmentWorkQueueError("btmi_role_binding_required")
+            from empire_os.departments import department_role_component_contracts
+            contracts = department_role_component_contracts()["contracts"]
+            candidates = sorted(
+                role for role, contract in contracts.items()
+                if item.target_component in contract["allowed_components"]
+            )
+            status = binding.get("status")
+            if binding.get("department_key") != "business_transformation_managed_intelligence":
+                raise DepartmentWorkQueueError("btmi_role_department_mismatch")
+            if binding.get("execution_authority") != "none":
+                raise DepartmentWorkQueueError("btmi_role_binding_cannot_grant_authority")
+            if status == "UNIQUE_DECLARED_SCOPE_MATCH":
+                role = binding.get("role")
+                contract = contracts.get(role)
+                if (
+                    contract is None or candidates != [role]
+                    or item.target_component not in contract["allowed_components"]
+                    or binding.get("allowed_components") != contract["allowed_components"]
+                    or binding.get("operating_mode") != "OBSERVE"
+                    or binding.get("worker_instance_proven") is not False
+                    or binding.get("credentials_proven") is not False
+                ):
+                    raise DepartmentWorkQueueError("btmi_role_binding_not_canonical")
+            elif status in {"AMBIGUOUS_ROLE_SCOPE", "NO_ROLE_SCOPE_MATCH"}:
+                expected_status = "AMBIGUOUS_ROLE_SCOPE" if candidates else "NO_ROLE_SCOPE_MATCH"
+                if (
+                    status != expected_status or binding.get("role") is not None
+                    or binding.get("candidate_roles", []) != candidates
+                    or binding.get("worker_instance_proven") is not False
+                    or binding.get("credentials_proven") is not False
+                ):
+                    raise DepartmentWorkQueueError("btmi_role_binding_not_canonical")
+            else:
+                raise DepartmentWorkQueueError("btmi_role_binding_status_invalid")
+
         provenance = step.get("commercial_decision_provenance")
         if provenance is not None:
             if not isinstance(provenance, Mapping) or provenance.get("execution_authority") != "none":
