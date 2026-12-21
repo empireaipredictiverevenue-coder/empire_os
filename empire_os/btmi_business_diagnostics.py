@@ -54,7 +54,7 @@ def assess_btmi_business_diagnostic(
         str(ref).strip() for ref in refs if str(ref).strip()
     )
     if len(set(evidence_refs)) < 2:
-        raise ValueError("btmi_diagnostic_requires_two_independent_evidence_refs")
+        raise ValueError("btmi_diagnostic_requires_two_distinct_evidence_refs")
     candidate_data = dict(raw)
     candidate_data["evidence_refs"] = evidence_refs
     candidate = OpportunityCandidate(**candidate_data)
@@ -70,6 +70,10 @@ def assess_btmi_business_diagnostic(
         "assessment": assessment.as_dict(),
         "evidence_refs": list(dict.fromkeys(candidate.evidence_refs)),
         "evidence_source": "caller_supplied_packet",
+        "evidence_reference_count": len(set(candidate.evidence_refs)),
+        "evidence_references_independently_verified": False,
+        "score_inputs_source": "caller_supplied_unverified",
+        "score_inputs_independently_verified": False,
         "revenue_verified": False,
         "tenant_data_accessed": False,
         "customer_data_mutated": False,
