@@ -490,3 +490,10 @@ def test_pinned_ed25519_reviewer_verifier_rejects_wrong_key_and_expired_token():
         result, verify_attestation=verifier,
     )
     assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
+
+
+def test_packet_rejects_agreement_reference_not_bound_to_canonical_buyer():
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="agreement_buyer_record_ref_mismatch"):
+        packet(executed_agreement=agreement(
+            buyer_record_ref="empiredb:buyers:00000000-0000-0000-0000-000000000999",
+        ))
