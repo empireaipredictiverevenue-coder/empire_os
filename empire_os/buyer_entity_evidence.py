@@ -122,6 +122,7 @@ def build_buyer_entity_evidence_packet(
     executed_agreement: Mapping[str, Any],
     signatory_authority: Mapping[str, Any],
     first_party_domain: Mapping[str, Any],
+    canonical_entity_record: Mapping[str, Any],
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Build a deterministic review packet; never self-approve it."""
@@ -142,7 +143,9 @@ def build_buyer_entity_evidence_packet(
         raise BuyerEntityEvidenceError("registry_source_not_authoritative")
     if registry.get("exact_identifier_match") is not True:
         raise BuyerEntityEvidenceError("registry_identifier_not_exact")
-    if registry.get("status") != "REGISTRY_OBSERVED":
+    if registry.get("status") != "REGISTRY_OBSERVED" or str(
+        registry.get("company_status") or ""
+    ).casefold() != "active":
         raise BuyerEntityEvidenceError("registry_company_not_active")
     if str(registry.get("jurisdiction") or "").upper() != jurisdiction_code:
         raise BuyerEntityEvidenceError("registry_jurisdiction_mismatch")
@@ -171,6 +174,35 @@ def build_buyer_entity_evidence_packet(
         "captured_at": registry_captured,
         "payload_sha256": _digest(registry.get("payload_sha256"), "registry_payload_sha256"),
         "source_adapter": _text(registry.get("source_adapter"), "registry_source_adapter", maximum=120),
+    }
+    if not isinstance(canonical_entity_record, Mapping):
+        raise BuyerEntityEvidenceError("canonical_entity_record_required")
+    canonical_entity_id = _uuid_text(
+        canonical_entity_record.get("entity_id"), "canonical_entity_id"
+    )
+    if canonical_entity_id != entity:
+        raise BuyerEntityEvidenceError("canonical_entity_id_mismatch")
+    if str(canonical_entity_record.get("registration_id") or "").upper() != reg_id:
+        raise BuyerEntityEvidenceError("canonical_entity_registration_mismatch")
+    if _legal_name(canonical_entity_record.get("registered_legal_name")) != _legal_name(
+        registry.get("registered_legal_name")
+    ):
+        raise BuyerEntityEvidenceError("canonical_entity_legal_name_mismatch")
+    canonical_entity_receipt = {
+        "entity_id": canonical_entity_id,
+        "registration_id": reg_id,
+        "registered_legal_name": registry_receipt["registered_legal_name"],
+        "source_ref": _text(
+            canonical_entity_record.get("source_ref"), "canonical_entity_source_ref"
+        ),
+        "content_sha256": _digest(
+            canonical_entity_record.get("content_sha256"),
+            "canonical_entity_content_sha256",
+        ),
+        "captured_at": _timestamp(
+            canonical_entity_record.get("captured_at"),
+            "canonical_entity_captured_at",
+        ),
     }
     agreement = _evidence_item(
         executed_agreement, "executed_counterparty_agreement"
@@ -243,6 +275,7 @@ def build_buyer_entity_evidence_packet(
         "jurisdiction": jurisdiction_code,
         "registration_id": reg_id,
         "registry_observation": registry_receipt,
+        "canonical_entity_record": canonical_entity_receipt,
         "executed_agreement": {
             **agreement,
             "counterparty_registration_id": agreement_registration,
