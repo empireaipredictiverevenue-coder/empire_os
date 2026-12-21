@@ -271,6 +271,8 @@ def test_verified_state_requires_trusted_attestation_over_exact_packet_digest():
             "reviewer_id": "trusted-reviewer:legal-ops-1",
             "reviewer_authorised": True,
             "reviewer_independent": True,
+            "reviewer_human_independence_verified": True,
+            "reviewer_independence_evidence_ref": "fixture:independent-human-principal-review",
             "reviewed_at": "2026-12-21T11:00:00+00:00",
             "attestation_id": "attestation:abc123",
         }
@@ -373,7 +375,7 @@ def _signed_review_token(private_key, *, kid, claims):
     return head + "." + body + "." + encoded_signature
 
 
-def test_pinned_ed25519_reviewer_verifier_accepts_only_independent_signed_attestation():
+def test_pinned_ed25519_reviewer_verifier_holds_without_human_identity_binding():
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
@@ -413,11 +415,18 @@ def test_pinned_ed25519_reviewer_verifier_accepts_only_independent_signed_attest
             private_key, kid="legal-review-2026", claims=claims,
         ),
     }
+    verified_signature = verifier(
+        result["packet_sha256"], result["review_attestation"], result,
+    )
+    assert verified_signature["signature_valid"] is True
+    assert verified_signature["reviewer_account_distinct_from_collector"] is True
+    assert verified_signature["reviewer_independent"] is False
+    assert verified_signature["reviewer_human_independence_verified"] is False
     admitted = evidence.admit_buyer_entity_evidence_packet(
         result, verify_attestation=verifier,
     )
-    assert admitted["status"] == "VERIFIED_FOR_CONTRACTING_ENTITY_BINDING"
-    assert admitted["verified_by"] == "reviewer:legal-ops-1"
+    assert admitted["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
+    assert admitted["admission_state"] == "PENDING_INDEPENDENT_REVIEW"
     assert admitted["database_write_performed"] is False
 
 
@@ -802,3 +811,26 @@ def test_signed_reviewer_attestation_is_bound_to_packet_tenant():
         result, verify_attestation=verifier,
     )
     assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
+
+
+def test_distinct_reviewer_account_without_human_principal_evidence_cannot_admit():
+    result = packet()
+    result["review_attestation"] = {"signature": "opaque"}
+    decision = {
+        "signature_valid": True,
+        "decision": "APPROVE",
+        "scope": "buyer_entity_contracting_binding",
+        "packet_sha256": result["packet_sha256"],
+        "reviewer_id": "reviewer:separate-account",
+        "reviewer_authorised": True,
+        "reviewer_independent": True,
+        "reviewer_account_distinct_from_collector": True,
+        "reviewer_human_independence_verified": False,
+        "reviewed_at": "2026-12-21T11:00:00+00:00",
+        "attestation_id": "attestation:separate-account",
+    }
+    admitted = evidence.admit_buyer_entity_evidence_packet(
+        result,
+        verify_attestation=lambda digest, attestation, packet: decision,
+    )
+    assert admitted["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
