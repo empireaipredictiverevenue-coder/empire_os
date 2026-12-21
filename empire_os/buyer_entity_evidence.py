@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 import base64
 import binascii
 import hashlib
+import hmac
 import json
 import re
 import time
@@ -58,6 +59,29 @@ def _uuid_text(value: Any, field: str) -> str:
         return str(UUID(str(value or "").strip()))
     except (TypeError, ValueError, AttributeError) as exc:
         raise BuyerEntityEvidenceError(field + "_must_be_canonical_uuid") from exc
+
+
+
+def derive_tenant_scoped_human_principal_hmac(
+    *,
+    key: bytes,
+    tenant_id: str,
+    principal_id: str,
+) -> str:
+    """Derive a tenant-scoped pseudonymous human-principal identity.
+
+    The principal ID must be an opaque canonical UUID from a trusted
+    first-party identity source. The HMAC key is supplied by a protected
+    credential provider and is never stored or logged here.
+    """
+    if not isinstance(key, bytes) or len(key) < 32:
+        raise BuyerEntityEvidenceError("human_principal_hmac_key_minimum_32_bytes")
+    tenant = _uuid_text(tenant_id, "human_principal_tenant_id")
+    principal = _uuid_text(principal_id, "human_principal_id")
+    if tenant != tenant_id or principal != principal_id:
+        raise BuyerEntityEvidenceError("human_principal_ids_must_be_canonical")
+    payload = f"empire-human-principal:v1:{tenant}:{principal}".encode("ascii")
+    return hmac.new(key, payload, hashlib.sha256).hexdigest()
 
 
 def _timestamp(value: Any, field: str) -> str:
