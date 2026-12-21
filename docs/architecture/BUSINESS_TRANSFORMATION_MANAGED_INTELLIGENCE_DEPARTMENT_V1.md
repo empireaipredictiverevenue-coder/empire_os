@@ -187,7 +187,7 @@ No vanity metric (agent count, task count, generated content volume or forecast 
 - One canonical DepartmentSpec is added and references only already-registered components.
 - Control Fabric component registration and shared-component department routing are covered by tests.
 - Registry, routing and count tests are included in the existing CI gate.
-- One `business_diagnostics` adapter reuses the existing Opportunity Factory to score a strict, caller-supplied opportunity packet; it requires two independent evidence references and is restricted to `OBSERVE`.
+- One `business_diagnostics` adapter reuses the existing Opportunity Factory to score a strict, caller-supplied opportunity packet; it requires two distinct caller-supplied evidence references and is restricted to `OBSERVE`.
 - The adapter does not read tenant records, invoke a model, mutate customer/commercial data, contact buyers, recognise revenue or authorise implementation. It is an opportunity-viability assessment, not a complete customer business diagnosis.
 - Generic workers cannot claim BTMI work; an explicit role-scoped entry point is required. No worker identity, credentials, message delivery, service unit or process has been provisioned or activated.
 
