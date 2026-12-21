@@ -21,7 +21,10 @@ from urllib.parse import urlsplit
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from empire_os.revenue_crm_signed_auth import EmpireDbCrmMembershipReader
+from empire_os.revenue_crm_signed_auth import (
+    EmpireDbCrmMembershipReader,
+    EmpireDbHumanPrincipalReader,
+)
 from empire_os.saas_scale import TenantMembership
 
 
@@ -330,6 +333,39 @@ def build_buyer_entity_evidence_packet(
         json.dumps(packet, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
     return packet
+
+
+
+def build_buyer_entity_reviewer_verifier(
+    *,
+    trusted_public_keys: Mapping[str, bytes | Ed25519PublicKey],
+    reviewer_ids: Mapping[str, str],
+    membership_dsn: str,
+    expected_tenant: str,
+    now: Callable[[], int] | None = None,
+) -> "SignedBuyerEntityReviewerVerifier":
+    """Compose existing read-only membership and human-principal readers.
+
+    No keys, DSNs, memberships or authority are provisioned here. Callers must
+    supply server-owned trust anchors and a dedicated membership-login DSN.
+    The underlying human-principal reader remains unavailable until migration
+    079 and its separate EXECUTE grant are approved and applied.
+    """
+    membership_reader = EmpireDbCrmMembershipReader(membership_dsn)
+    authority = BuyerEntityCanonicalReviewerMembership(
+        authoritative_reader=membership_reader,
+        expected_tenant=expected_tenant,
+    )
+    principal_reader = EmpireDbHumanPrincipalReader(
+        membership_dsn, expected_tenant=expected_tenant,
+    )
+    return SignedBuyerEntityReviewerVerifier(
+        trusted_public_keys=trusted_public_keys,
+        reviewer_ids=reviewer_ids,
+        load_reviewer_authority=authority,
+        load_human_principal=principal_reader,
+        now=now,
+    )
 
 
 def admit_buyer_entity_evidence_packet(
@@ -668,8 +704,8 @@ class SignedBuyerEntityReviewerVerifier:
             except Exception as exc:
                 raise ValueError("trusted human-principal lookup unavailable") from exc
             required_principal_fields = {
-                "subject", "tenant_id", "principal_id_sha256",
-                "evidence_ref", "verified_at", "active",
+                "subject", "tenant_id", "principal_id_hmac_sha256",
+                "evidence_ref", "verified_at", "verified_by", "active",
             }
             if (
                 not isinstance(record, Mapping)
@@ -677,8 +713,11 @@ class SignedBuyerEntityReviewerVerifier:
                 or record.get("subject") != subject
                 or record.get("tenant_id") != packet_tenant
                 or record.get("active") is not True
-                or not isinstance(record.get("principal_id_sha256"), str)
-                or not _HEX_SHA256.fullmatch(record["principal_id_sha256"])
+                or not isinstance(record.get("principal_id_hmac_sha256"), str)
+                or not _HEX_SHA256.fullmatch(record["principal_id_hmac_sha256"])
+                or not isinstance(record.get("verified_by"), str)
+                or not re.fullmatch(r"[A-Za-z0-9:@._/-]{1,128}", record["verified_by"])
+                or record["verified_by"] == subject
             ):
                 raise ValueError("verified tenant-bound human principal required")
             evidence_ref = _text(record.get("evidence_ref"), "human_principal_evidence_ref")
@@ -688,12 +727,12 @@ class SignedBuyerEntityReviewerVerifier:
             if verified_at > datetime.fromtimestamp(now, timezone.utc):
                 raise ValueError("human-principal evidence is future dated")
             return {
-                "principal_id_sha256": record["principal_id_sha256"],
+                "principal_id_hmac_sha256": record["principal_id_hmac_sha256"],
                 "evidence_ref": evidence_ref,
             }
         reviewer_principal = principal(reviewer_id)
         collector_principal = principal(collector)
-        if reviewer_principal["principal_id_sha256"] == collector_principal["principal_id_sha256"]:
+        if reviewer_principal["principal_id_hmac_sha256"] == collector_principal["principal_id_hmac_sha256"]:
             raise ValueError("reviewer and evidence collector share human principal")
         reviewed_at = datetime.fromtimestamp(issued, timezone.utc).isoformat()
         return {
