@@ -434,13 +434,11 @@ class BillingEngine:
         )
 
         if result.get("verified"):
-            cfg_store.mark_invoice_paid(
-                invoice["invoice_id"], reference=tx_signature,
+            settled = cfg_store.complete_subscription_payment(
+                subscription_id, invoice["invoice_id"], tx_signature,
             )
-            cfg_store.activate_subscription(
-                subscription_id, payment_ref=tx_signature,
-            )
-            cfg_store.update_tenant(tenant_id, plan=sub["plan"])
+            if not settled:
+                return {"ok": False, "error": "subscription_payment_state_changed"}
             return {"ok": True, "subscription_id": subscription_id, "verified": result}
 
         return {"ok": False, "verification": result}
