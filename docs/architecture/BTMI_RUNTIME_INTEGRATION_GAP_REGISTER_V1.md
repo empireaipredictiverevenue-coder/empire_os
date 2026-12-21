@@ -17,7 +17,7 @@ BTMI is the customer-delivery coordinator. Existing component owners retain thei
 - `department_collaboration.py` supports signed messages and existing queue/lease operations. Credentials are injected by a trusted local owner. The module does not provision credentials or activate a transport.
 - `department_worker.SAFE_COMMANDS` currently contains four explicit command targets: `commercial_product_catalog`, `buyer_capacity_readiness`, `predictive_cloud_opportunity_loop` and `predictive_cloud_status`. These are not four BTMI role adapters. Some scripts write snapshots/files; do not classify the whole set as read-only.
 - An unsupported target is blocked with `specialist_adapter_required`; preserve this fail-closed behaviour.
-- No dedicated BTMI role adapter or BTMI-specific managed process binding is currently registered. The four generic safe commands must not be represented as BTMI role adapters.
+- No dedicated BTMI role adapter or BTMI-specific managed process binding is currently registered. `BTMI_ROLE_ADAPTERS` is intentionally empty, and the department worker blocks BTMI items before generic Coder or safe-command execution with `btmi_role_adapter_not_registered`. The four generic safe commands must not be represented as BTMI role adapters.
 
 ## 3. First safe runtime observation
 
