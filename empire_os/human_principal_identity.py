@@ -241,6 +241,8 @@ class SignedHumanPrincipalEvidenceVerifier:
         if claims["tenant_id"] != self._tenant:
             raise HumanPrincipalEvidenceError("identity_assertion_tenant_mismatch")
         principal_id = _canonical_uuid(claims["principal_id"], "principal_id")
+        if subject == self._verifiers[key_id]:
+            raise HumanPrincipalEvidenceError("identity_subject_must_differ_from_verifier")
         evidence_ref = claims["evidence_ref"]
         if not isinstance(evidence_ref, str) or not _EVIDENCE_REF.fullmatch(evidence_ref):
             raise HumanPrincipalEvidenceError("identity_assertion_evidence_ref_invalid")
@@ -385,6 +387,9 @@ class EmpireDbHumanPrincipalWriter:
                         or row[4] != evidence["verified_at"]
                         or row[5] != evidence["verified_by"]
                         or row[6] is not True
+                        or not isinstance(row[4], datetime)
+                        or row[4].tzinfo is None
+                        or row[4].utcoffset() is None
                     ):
                         raise HumanPrincipalEvidenceError(
                             "human_principal_write_receipt_mismatch"
