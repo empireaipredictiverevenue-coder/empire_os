@@ -452,13 +452,12 @@ def test_pinned_ed25519_reviewer_verifier_rejects_collector_as_reviewer():
     assert decision["admission_state"] == "PENDING_INDEPENDENT_REVIEW"
 
 
-def test_pinned_ed25519_reviewer_verifier_rejects_wrong_key_and_expired_token():
+def test_pinned_ed25519_reviewer_verifier_rejects_expired_token():
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
     signing_key = Ed25519PrivateKey.generate()
-    other_key = Ed25519PrivateKey.generate()
-    public_key = other_key.public_key().public_bytes(
+    public_key = signing_key.public_key().public_bytes(
         Encoding.Raw, PublicFormat.Raw,
     )
     now = 1_798_000_000
@@ -497,3 +496,43 @@ def test_packet_rejects_agreement_reference_not_bound_to_canonical_buyer():
         packet(executed_agreement=agreement(
             buyer_record_ref="empiredb:buyers:00000000-0000-0000-0000-000000000999",
         ))
+
+
+def test_pinned_ed25519_reviewer_verifier_rejects_unpinned_signing_key():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    pinned_key = Ed25519PrivateKey.generate()
+    untrusted_key = Ed25519PrivateKey.generate()
+    public_key = pinned_key.public_key().public_bytes(
+        Encoding.Raw, PublicFormat.Raw,
+    )
+    now = 1_798_000_000
+    verifier = evidence.SignedBuyerEntityReviewerVerifier(
+        trusted_public_keys={"pinned-key": public_key},
+        reviewer_ids={"pinned-key": "reviewer:legal-ops-3"},
+        now=lambda: now,
+    )
+    result = packet()
+    claims = {
+        "iss": "empire-os",
+        "aud": "empire-buyer-entity-review",
+        "sub": "reviewer:legal-ops-3",
+        "decision": "APPROVE",
+        "scope": "buyer_entity_contracting_binding",
+        "packet_sha256": result["packet_sha256"],
+        "evidence_collected_by": "intake-operator:buyer-onboarding",
+        "iat": now,
+        "nbf": now,
+        "exp": now + 300,
+        "jti": "review-attestation-000004",
+    }
+    result["review_attestation"] = {
+        "token": _signed_review_token(
+            untrusted_key, kid="pinned-key", claims=claims,
+        ),
+    }
+    decision = evidence.admit_buyer_entity_evidence_packet(
+        result, verify_attestation=verifier,
+    )
+    assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
