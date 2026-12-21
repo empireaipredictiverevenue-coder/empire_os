@@ -14,6 +14,8 @@ ROLE_PERMISSIONS = {
     # Dedicated research-only principal; not a CRM reader and not a
     # founder/financial/outbound approver. DB migration is PREPARED ONLY.
     "gtm_research_reviewer": frozenset({"gtm:independent-research-review"}),
+    # Dedicated legal counterparty reviewer; no CRM, admin or operational access.
+    "legal_identity_reviewer": frozenset({"buyer_entity_contracting_binding"}),
 }
 
 
