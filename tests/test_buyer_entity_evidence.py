@@ -308,9 +308,8 @@ def test_caller_cannot_supply_a_verified_boolean_as_admission():
     result = packet()
     result["verified"] = True
     result["review_attestation"] = {"signature": "forged"}
-    decision = evidence.admit_buyer_entity_evidence_packet(result)
-    assert decision["status"] == "HOLD_TRUSTED_REVIEWER_NOT_CONFIGURED"
-    assert decision["admission_state"] != "VERIFIED"
+    with pytest.raises(evidence.BuyerEntityEvidenceError, match="digest_mismatch"):
+        evidence.admit_buyer_entity_evidence_packet(result)
 
 
 def test_packet_rejects_wrong_buyer_record_and_nonmatching_email_domain():
