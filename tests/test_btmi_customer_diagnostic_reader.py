@@ -146,6 +146,28 @@ def test_customer_preview_uses_one_tenant_scoped_record_and_holds_diagnosis():
     assert identity_join["buyer_base_identity_fields"] == [
         "buyer_name", "email", "contact_name", "org_id",
     ]
+    reconciliation = identity_join["buyer_identity_reconciliation"]
+    assert reconciliation["status"] == "EMAIL_DOMAIN_HEURISTIC_NOT_LEGAL_IDENTITY"
+    assert reconciliation["admissible_as_legal_entity_binding"] is False
+    registry = identity_join["official_registry_identity"]
+    assert registry["status"] == "OFFICER_RESEARCH_SEED_NOT_BUYER_AUTHORITY"
+    assert any("buyer_authority_proven false" in item for item in registry["limitations"])
+    assert identity_join["first_party_identity_bridge"]["status"] == (
+        "PROSPECT_TO_ENTITY_AND_PERSON_BRIDGE_NOT_BUYER_LINK"
+    )
+    tenant_binding = identity_join["tenant_entity_binding"]
+    assert tenant_binding["status"] == "TENANT_TO_ENTITY_SCOPE_ONLY"
+    assert "buyer_id" not in tenant_binding["fields"]
+    crm_projection = identity_join["revenue_crm_buyer_projection"]
+    assert crm_projection["status"] == "TENANT_SCOPED_BUYER_VIEW_WITHOUT_ENTITY_LINK"
+    assert "entity_id" not in crm_projection["fields"]
+    extension = identity_join["minimum_safe_extension"]
+    assert extension["status"] == "CONTRACT_DEFINED_SCHEMA_NOT_IMPLEMENTED"
+    assert extension["relationship_kind_initial_scope"] == "contracting_entity"
+    assert extension["implementation_authority"] == (
+        "source_contract_only_no_migration_or_database_write"
+    )
+    assert any("separate verified customer mandate" in item for item in extension["diagnostic_boundary"])
     assert identity_join["canonical_buyer_entity_link_found"] is False
     assert identity_join["tenant_entity_binding_to_buyer_link_found"] is False
     assert identity_join["lead_allocation_is_customer_identity_evidence"] is False
