@@ -189,4 +189,6 @@ Source-only implementation has advanced beyond the initial schema contract:
 - The verifier callback is an internal server-owned trust boundary; it must never be exposed to or selected by an API client. Test callbacks validate the interface contract only, not cryptographic security.
 - US/other jurisdiction exact registry adapters are not implemented. No registry result, fuzzy match, officer record, domain match or agreement upload alone proves the buyer/entity relationship.
 
+- Reviewed the existing `saas_scale.ROLE_PERMISSIONS`: `gtm_research_reviewer` only has `gtm:independent-research-review`. There is no `legal_identity_reviewer` role or `buyer_entity_contracting_binding` permission. Do not repurpose the GTM role or broaden owner/admin/research permissions as a shortcut. A separate least-privilege legal reviewer authority and authoritative directory are required.
+ 
 **Status:** exact UK registry source and evidence-packet/review-gate code prepared; no production trust anchors, evidence writer, migration application, data backfill, live DB/customer access, reviewer key provisioning, runtime activation or customer mandate. Migration 077 remains held. New regression tests are included in Fast Gate; final CI must be checked against the exact PR head.
