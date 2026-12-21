@@ -36,3 +36,25 @@ def test_no_secret_values_or_private_task_bodies_emitted(tmp_path):
     result = review_existing_agent_collaboration(tmp_path)
     assert result["unbound_canonical_queue_counts"]["ready"] == 1
     assert "NEVER_IN_READINESS" not in str(result)
+
+
+
+def test_btmi_role_contracts_are_visible_in_readiness_without_activation(tmp_path):
+    result = review_existing_agent_collaboration(tmp_path)
+    assert result["btmi_role_component_contract_status"] == "DECLARED_NOT_ACTIVATED"
+    contracts = result["btmi_role_component_contracts"]
+    assert result["btmi_role_component_contract_count"] == 7
+    assert set(contracts) == {
+        "business_diagnostics",
+        "transformation_programme",
+        "managed_services",
+        "ai_workforce_supervision",
+        "customer_outcomes",
+        "service_quality",
+        "service_economics",
+    }
+    assert all(row["initial_operating_mode"] == "OBSERVE" for row in contracts.values())
+    assert all(row["execution_authority"] == "none" for row in contracts.values())
+    assert result["trusted_agent_credentials_verified"] is False
+    assert result["runtime_message_delivery_activated"] is False
+    assert not (tmp_path / "runtime").exists()
