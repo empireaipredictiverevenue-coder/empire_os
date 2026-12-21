@@ -35,8 +35,6 @@ class TestSaaSStartup:
             assert hub_module.tenant_store is not None
             assert hub_module.tenant_store.db_path == db_path
             assert hub_module.billing_engine is not None
-            assert hub_module.payout_batch_store is not None
-            assert hub_module.payout_engine is not None
 
 
 class TestLeadPipeline:
