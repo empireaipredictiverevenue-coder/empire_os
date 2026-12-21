@@ -204,6 +204,14 @@ def build_btmi_customer_diagnostic_preview(
     observed_commercial_context = {
         "classification": "empire_crm_pipeline_context_not_customer_performance",
         "prospect_status": prospect_status.strip(),
+        "empire_offer_pipeline_economics": {
+            "classification": "empire_proposed_or_expected_deal_value_not_customer_financial_performance",
+            "price_cents": row.get("price_cents"),
+            "deal_probability": row.get("deal_probability"),
+            "recognised_customer_revenue": None,
+            "realised_customer_gross_profit": None,
+            "source_is_customer_financial_performance": False,
+        },
         "conversation": observed_stage(
             "empire_conversations",
             row.get("conversation_id"),
