@@ -80,6 +80,7 @@ jobs:
             tests/test_btmi_business_diagnostics.py \
             tests/test_btmi_customer_diagnostic_reader.py \
             tests/test_btmi_buyer_entity_binding_reader.py \
+            tests/test_buyer_entity_evidence.py \
             tests/test_revenue_crm_transport.py \
             tests/test_revenue_crm_authenticated_router.py \
             tests/test_completion_capability_registry.py \
