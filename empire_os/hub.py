@@ -218,7 +218,7 @@ async def lifespan(app: FastAPI):
     tenant_store = TenantStore(db_path=db_path)
     billing_engine = BillingEngine()
     payout_engine = PayoutEngine()
-    logger.info("SaaS corridor: tenant, billing and payout stores ready")
+    logger.info("Tenant and billing services ready for request workers")
 
     # ── CRM schema ──
     try:
