@@ -62,3 +62,11 @@ The first worker adapter deliberately reuses the existing Opportunity Factory ra
 A read-only BTMI runtime pilot is accepted only when its evidence shows: canonical department and component integrity; explicit role/workflow mapping; authenticated identity where required; tenant-scoped reads; no state-changing side effects; provenance-complete output; independent review; and `execution_authority: none`.
 
 A connected agent workforce, customer delivery or production readiness must not be claimed from registry definitions, CI success or this readiness report alone.
+
+## 7. CRM projection classification hardening (21 December 2026)
+
+The customer diagnostic preview now exposes selected CRM journey fields strictly as Empire-side commercial pipeline context: conversation, closer case, fulfilment stage, buyer capacity, Empire offer price and deal probability. These are not the customer's operational or financial performance. Recognised customer revenue and realised customer gross profit remain null; no CRM pipeline metric satisfies either diagnostic evidence gate.
+
+Conversation, closer-case and fulfilment identifiers in the prospect projection are now labelled as projection keys copied from `canonical_revenue_crm_prospects`. They are not emitted as fabricated canonical record references. The preview explicitly states that the underlying source records were not read and their identities were not independently verified. This avoids implying source-level corroboration where only a joined CRM projection is available.
+
+Regression tests cover both classifications. This remains source-level code with a fake repository in tests; no live customer row, underlying conversation/order source or production tenant isolation has been independently verified. The latest commits are `29045ce`, `a0ad268`, `aefb36d` and `71486d4`. CI for `71486d4` is pending at the time of this update.
