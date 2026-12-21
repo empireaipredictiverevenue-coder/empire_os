@@ -290,19 +290,26 @@ def build_execution_route_preview(
     This connects cognitive planning to the existing worker router. It does
     not acquire a lease, invoke a worker, execute a tool, or grant authority.
     """
-    raw = dict(job_data or {})
+    if not isinstance(job_data, Mapping):
+        raise ValueError("execution route job_data must be a mapping")
+    raw = dict(job_data)
     authority = _text(raw.get("authority") or "observe").lower()
     if authority not in {"observe", "internal_write"}:
         raise ValueError("AGI dispatch preview permits observe/internal_write only")
 
+    def values(key: str) -> tuple[str, ...]:
+        value = raw.get(key)
+        if value is None:
+            return ()
+        if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
+            raise ValueError(f"execution route {key} must be a sequence")
+        return tuple(_text(item) for item in value if _text(item))
+
     source_ref = _text(raw.get("source_ref"))
     success_condition = _text(raw.get("success_condition"))
-    allowed_paths = tuple(
-        _text(value) for value in raw.get("allowed_paths", ()) if _text(value)
-    )
-    required_tests = tuple(
-        _text(value) for value in raw.get("required_tests", ()) if _text(value)
-    )
+    allowed_paths = values("allowed_paths")
+    required_tests = values("required_tests")
+    evidence_domains = values("evidence_domains")
     if not source_ref:
         raise ValueError("execution route source_ref required")
     if not success_condition:
@@ -321,9 +328,7 @@ def build_execution_route_preview(
         authority=authority,
         source_ref=source_ref,
         allowed_paths=allowed_paths,
-        evidence_domains=tuple(
-            _text(value) for value in raw.get("evidence_domains", ()) if _text(value)
-        ),
+        evidence_domains=evidence_domains,
         success_condition=success_condition,
         required_tests=required_tests,
         traceparent=_text(raw.get("traceparent")) or None,
