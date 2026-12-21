@@ -6,7 +6,10 @@ import pytest
 
 from empire_os import buyer_entity_evidence as evidence
 from empire_os import companies_house_identity as companies_house
-from empire_os.revenue_crm_signed_auth import EmpireDbCrmMembershipReader
+from empire_os.revenue_crm_signed_auth import (
+    EmpireDbCrmMembershipReader,
+    EmpireDbHumanPrincipalReader,
+)
 from empire_os.saas_scale import ROLE_PERMISSIONS, TenantMembership
 
 
@@ -977,3 +980,42 @@ def test_human_principal_resolver_must_return_exact_tenant_and_subject():
         result, verify_attestation=verifier,
     )
     assert decision["status"] == "HOLD_REVIEW_ATTESTATION_INVALID"
+
+
+def test_reviewer_verifier_factory_composes_existing_canonical_readers_without_connecting():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    key = Ed25519PrivateKey.generate().public_key().public_bytes(
+        Encoding.Raw, PublicFormat.Raw,
+    )
+    verifier = evidence.build_buyer_entity_reviewer_verifier(
+        trusted_public_keys={"reviewer-key": key},
+        reviewer_ids={"reviewer-key": "reviewer:legal-ops-10"},
+        membership_dsn="host=localhost dbname=held_fixture user=empire_crm_membership_login",
+        expected_tenant=TENANT,
+        now=lambda: 1_798_000_000,
+    )
+    assert isinstance(verifier, evidence.SignedBuyerEntityReviewerVerifier)
+    assert isinstance(
+        verifier._load_reviewer_authority,
+        evidence.BuyerEntityCanonicalReviewerMembership,
+    )
+    assert isinstance(verifier._load_human_principal, EmpireDbHumanPrincipalReader)
+
+
+def test_held_079_migration_is_hmac_only_and_creates_no_authority():
+    from pathlib import Path
+    sql = (Path(__file__).resolve().parents[1] /
+           "migrations/empiredb/079_membership_human_principal_reader_held.sql").read_text()
+    assert "PREPARED ONLY" in sql
+    assert "CRM079_MEMBERSHIP_078_REQUIRED" in sql
+    assert "human_principal_hmac_sha256" in sql
+    assert "principal_id_hmac_sha256" in sql
+    assert "empire_crm_read_human_principal(text,uuid)" in sql
+    assert "session_user = 'empire_crm_membership_login'" in sql
+    assert "CREATE UNIQUE INDEX empire_crm_active_human_principal_uq" in sql
+    assert "REVOKE ALL ON FUNCTION" in sql
+    assert "GRANT EXECUTE ON FUNCTION" not in sql
+    for forbidden in ("CREATE ROLE", "ALTER ROLE", "INSERT INTO", "UPDATE ", "DELETE FROM", "PASSWORD"):
+        assert forbidden not in sql
