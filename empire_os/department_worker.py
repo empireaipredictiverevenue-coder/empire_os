@@ -396,6 +396,8 @@ def _run_one_department_work_impl(
             }
         try:
             result = adapter(item.intelligence_request)
+            if not set(result["evidence_refs"]) <= set(item.evidence_refs):
+                raise ValueError("btmi_diagnostic_evidence_not_bound_to_work_item")
         except (ValueError, TypeError, KeyError) as exc:
             blocked = queue.block(
                 item,
