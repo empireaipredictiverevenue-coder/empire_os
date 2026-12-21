@@ -73,6 +73,7 @@ class AgiOrchestrationRequest(BaseModel):
     quantum_optimization: dict[str, Any] = Field(default_factory=dict)
     economic_memory: dict[str, Any] = Field(default_factory=dict)
     entity_refs: list[str] = Field(default_factory=list)
+    execution_job: dict[str, Any] | None = None
     topic_keys: list[str] = Field(default_factory=list)
 
 
@@ -148,6 +149,7 @@ def create_agi_control_router() -> APIRouter:
                 economic_memory=req.economic_memory,
                 entity_refs=req.entity_refs,
                 topic_keys=req.topic_keys,
+                execution_job=req.execution_job,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
