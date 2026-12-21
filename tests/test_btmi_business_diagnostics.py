@@ -77,6 +77,9 @@ def test_btmi_diagnostic_reuses_opportunity_factory_without_execution():
     assert result["adapter"] == "btmi_business_diagnostics_opportunity_factory"
     assert result["assessment"]["decision"] == "build_smallest_useful_mvp"
     assert result["assessment"]["revenue_verified"] is False
+    assert result["evidence_reference_count"] == 2
+    assert result["evidence_references_independently_verified"] is False
+    assert result["score_inputs_independently_verified"] is False
     assert result["mode"] == "OBSERVE"
     assert result["tenant_data_accessed"] is False
     assert result["customer_data_mutated"] is False
@@ -87,7 +90,7 @@ def test_btmi_diagnostic_reuses_opportunity_factory_without_execution():
 
 
 def test_btmi_diagnostic_holds_insufficient_independent_evidence():
-    with pytest.raises(ValueError, match="two independent evidence refs"):
+    with pytest.raises(ValueError, match="two distinct evidence refs"):
         assess_btmi_business_diagnostic(packet(evidence_refs=["one-source"]))
 
 
