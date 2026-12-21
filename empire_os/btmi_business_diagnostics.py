@@ -183,6 +183,89 @@ def build_btmi_customer_diagnostic_preview(
     record_ref = (
         f"empiredb:revenue_crm_prospects:{tenant}:{prospect}"
     )
+    # Make every missing diagnostic prerequisite explicit to downstream
+    # reviewers. A present CRM field or binding reference is not admitted as
+    # independent evidence, and no requirement is marked satisfied here.
+    evidence_requirements = [
+        {
+            "domain": "customer_relationship",
+            "status": (
+                "CUSTOMER_BINDING_REFERENCE_PRESENT_UNVERIFIED"
+                if binding_kind == "customer"
+                else (
+                    "BINDING_PRESENT_BUT_NOT_CUSTOMER"
+                    if binding is not None
+                    else "BINDING_NOT_FOUND_OR_AMBIGUOUS"
+                )
+            ),
+            "source": "tenant_scoped_prospect_binding_projection",
+            "independently_verified": False,
+            "requirement_met": False,
+            "required_evidence": (
+                "Independent verification of the customer agreement, "
+                "counterparty identity, scope and binding provenance."
+            ),
+        },
+        {
+            "domain": "business_identity",
+            "status": "CRM_IDENTITY_PRESENT_NOT_INDEPENDENTLY_VERIFIED",
+            "source": "canonical_revenue_crm_prospects",
+            "independently_verified": False,
+            "requirement_met": False,
+            "required_evidence": (
+                "Independent business identity and source-provenance evidence."
+            ),
+        },
+        {
+            "domain": "financial_performance",
+            "status": "NOT_SUPPLIED_TO_DIAGNOSTIC_PREVIEW",
+            "source": None,
+            "independently_verified": False,
+            "requirement_met": False,
+            "required_evidence": (
+                "Current customer-level financial records reconciled to "
+                "authoritative ledger, payment, settlement, refund and "
+                "recognised-event sources."
+            ),
+        },
+        {
+            "domain": "operational_performance",
+            "status": "NOT_SUPPLIED_TO_DIAGNOSTIC_PREVIEW",
+            "source": None,
+            "independently_verified": False,
+            "requirement_met": False,
+            "required_evidence": (
+                "Current customer-level operational records with defined "
+                "coverage, timestamps, baselines and outcome measures."
+            ),
+        },
+        {
+            "domain": "customer_objectives",
+            "status": "NOT_SUPPLIED_TO_DIAGNOSTIC_PREVIEW",
+            "source": None,
+            "independently_verified": False,
+            "requirement_met": False,
+            "required_evidence": (
+                "Customer-acknowledged objectives, success measures and "
+                "approved diagnostic scope."
+            ),
+        },
+        {
+            "domain": "lawful_processing_scope",
+            "status": "NOT_SUPPLIED_TO_DIAGNOSTIC_PREVIEW",
+            "source": None,
+            "independently_verified": False,
+            "requirement_met": False,
+            "required_evidence": (
+                "Documented lawful processing basis, purpose, data categories, "
+                "retention and permitted access for this diagnostic."
+            ),
+        },
+    ]
+    blocking_domains = [
+        item["domain"] for item in evidence_requirements
+        if not item["requirement_met"]
+    ]
     return {
         "schema_version": "empire.btmi.customer-diagnostic-preview.v2",
         "adapter": "btmi_customer_diagnostic_crm_evidence_preview",
@@ -208,6 +291,19 @@ def build_btmi_customer_diagnostic_preview(
             "binding_lookup": "unique_active_tenant_scoped_binding" if binding is not None else "not_found_or_ambiguous",
             "binding_evidence_independently_verified": False,
         },
+        "diagnostic_readiness": {
+            "status": "HOLD_INDEPENDENT_EVIDENCE_INCOMPLETE",
+            "requirement_count": len(evidence_requirements),
+            "requirements_met_count": sum(
+                item["requirement_met"] for item in evidence_requirements
+            ),
+            "independently_verified_requirement_count": sum(
+                item["independently_verified"] for item in evidence_requirements
+            ),
+            "blocking_domains": blocking_domains,
+            "diagnosis_available": False,
+        },
+        "diagnostic_evidence_requirements": evidence_requirements,
         "evidence_assessment": {
             "source_record_count": 1,
             "independent_sources_verified": False,
