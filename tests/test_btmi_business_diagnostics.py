@@ -84,6 +84,8 @@ def test_btmi_diagnostic_reuses_opportunity_factory_without_execution():
     assert result["evidence_references_independently_verified"] is False
     assert result["score_inputs_independently_verified"] is False
     assert result["mode"] == "OBSERVE"
+    assert result["decision_semantics"] == "unverified_screening_recommendation_only"
+    assert result["next_event_is_not_dispatched"] is True
     assert result["tenant_data_accessed"] is False
     assert result["customer_data_mutated"] is False
     assert result["external_execution_performed"] is False
