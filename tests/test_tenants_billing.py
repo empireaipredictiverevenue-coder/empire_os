@@ -217,7 +217,7 @@ class TestCryptoConfig:
 
 
 class TestCryptoPaymentRequest:
-    def test_verifies_finalized_sender_debit_vault_credit_and_memo(self, monkeypatch):
+    def test_verifies_finalized_sender_to_vault_transfer_and_memo(self, monkeypatch):
         memo = "empire-os:tenant1:starter:request1"
         rpc_result = {
             "result": {
@@ -334,7 +334,7 @@ class TestCryptoPaymentRequest:
             CryptoConfig(vault_wallet="vault", usdc_mint="mint"),
             "signature", 10000, "expected", "spoofed-sender",
         )
-        assert result == {"verified": False, "error": "sender_wallet_mismatch"}
+        assert result == {"verified": False, "error": "no_matching_usdc_transfer"}
 
 
     def test_builds_request(self):
