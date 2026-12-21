@@ -138,7 +138,7 @@ def load_human_principal_hmac_key(
     if delivered_by_systemd:
         unsafe = bool(file_mode & 0o222) or bool(directory_mode & 0o007)
     else:
-        unsafe = bool(file_mode & 0o077) or bool(file_mode & 0o222)
+        unsafe = bool(file_mode & 0o077) or bool(file_mode & 0o222) or bool(directory_mode & 0o077)
     if unsafe or not 32 <= stat.st_size <= 128:
         raise HumanPrincipalEvidenceError("human_principal_hmac_key_permissions_or_size_invalid")
     try:
@@ -328,31 +328,6 @@ class EmpireDbHumanPrincipalWriter:
         if evidence["tenant_id"] != self._tenant:
             raise HumanPrincipalEvidenceError("writer_tenant_mismatch")
         try:
-            key = self._load_key()
-            if not isinstance(key, bytes) or len(key) < 32:
-                raise HumanPrincipalEvidenceError("human_principal_hmac_key_invalid")
-            principal_hmac = derive_tenant_scoped_human_principal_hmac(
-                key=key,
-                tenant_id=self._tenant,
-                principal_id=evidence["principal_id"],
-            )
-        except (OSError, BuyerEntityEvidenceError, HumanPrincipalEvidenceError):
-            raise HumanPrincipalEvidenceError("human_principal_key_or_derivation_unavailable") from None
-        finally:
-            # Python cannot guarantee zeroisation of immutable bytes; never log or retain.
-            key = None
-
-        params = (
-            evidence["subject"],
-            self._tenant,
-            principal_hmac,
-            evidence["evidence_ref"],
-            evidence["verified_at"],
-            evidence["verified_by"],
-            evidence["jti"],
-            evidence["assertion_sha256"],
-        )
-        try:
             with self._connect(self._dsn) as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("SET LOCAL statement_timeout = '3000ms'")
@@ -363,11 +338,45 @@ class EmpireDbHumanPrincipalWriter:
                         or len(identity) != 1
                         or identity[0] != self.DATABASE_LOGIN
                     ):
-                        raise HumanPrincipalEvidenceError("dedicated_writer_database_identity_required")
+                        raise HumanPrincipalEvidenceError(
+                            "dedicated_writer_database_identity_required"
+                        )
+                    # Only load the HMAC key after the dedicated DB identity is proven.
+                    try:
+                        key = self._load_key()
+                        if not isinstance(key, bytes) or len(key) < 32:
+                            raise HumanPrincipalEvidenceError(
+                                "human_principal_hmac_key_invalid"
+                            )
+                        principal_hmac = derive_tenant_scoped_human_principal_hmac(
+                            key=key,
+                            tenant_id=self._tenant,
+                            principal_id=evidence["principal_id"],
+                        )
+                    except (OSError, BuyerEntityEvidenceError, HumanPrincipalEvidenceError):
+                        raise HumanPrincipalEvidenceError(
+                            "human_principal_key_or_derivation_unavailable"
+                        ) from None
+                    finally:
+                        # Python cannot guarantee zeroisation of immutable bytes.
+                        key = None
+
+                    params = (
+                        evidence["subject"],
+                        self._tenant,
+                        principal_hmac,
+                        evidence["evidence_ref"],
+                        evidence["verified_at"],
+                        evidence["verified_by"],
+                        evidence["jti"],
+                        evidence["assertion_sha256"],
+                    )
                     cursor.execute(self.SQL, params)
                     row = cursor.fetchone()
                     if row is None or len(row) != 8 or cursor.fetchone() is not None:
-                        raise HumanPrincipalEvidenceError("human_principal_write_receipt_invalid")
+                        raise HumanPrincipalEvidenceError(
+                            "human_principal_write_receipt_invalid"
+                        )
                     if (
                         row[0] != evidence["subject"]
                         or str(row[1]) != self._tenant
@@ -376,10 +385,20 @@ class EmpireDbHumanPrincipalWriter:
                         or row[4] != evidence["verified_at"]
                         or row[5] != evidence["verified_by"]
                         or row[6] is not True
-                        or not isinstance(row[7], str)
-                        or not _JTI.fullmatch(row[7])
                     ):
-                        raise HumanPrincipalEvidenceError("human_principal_write_receipt_mismatch")
+                        raise HumanPrincipalEvidenceError(
+                            "human_principal_write_receipt_mismatch"
+                        )
+                    try:
+                        receipt_id = str(UUID(str(row[7])))
+                    except (TypeError, ValueError, AttributeError):
+                        raise HumanPrincipalEvidenceError(
+                            "human_principal_write_receipt_id_invalid"
+                        ) from None
+                    if receipt_id != str(row[7]):
+                        raise HumanPrincipalEvidenceError(
+                            "human_principal_write_receipt_id_noncanonical"
+                        )
                     return {
                         "status": "WRITTEN",
                         "subject": row[0],
@@ -389,7 +408,7 @@ class EmpireDbHumanPrincipalWriter:
                         "verified_at": row[4].astimezone(timezone.utc).isoformat(),
                         "verified_by": row[5],
                         "active": True,
-                        "receipt_id": row[7],
+                        "receipt_id": receipt_id,
                         "assertion_sha256": evidence["assertion_sha256"],
                         "database_function_contract": "empire_crm_write_human_principal_v1",
                     }
