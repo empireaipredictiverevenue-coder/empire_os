@@ -5,8 +5,9 @@
 **Parent:** Qwen-directed Master Executive Completion, Product Development, Intelligence & Revenue Activation Directive (18 parts, 56 sections; 24 November 2026)
 **Purpose:** Bounded World Model / JEPA integration note; not a new platform or master architecture
 **Canonical operating architecture:** EmpireOS → Predictive Cloud → Intelligence Forge → Predictive Revenue → Commercial Execution → Customer Fulfilment → Verified Financial Outcomes → Economic Memory → Continuous Learning
-**Canonical intelligence system:** IFOR (Empire Decision Engine is a component)
-**Canonical inference programme:** IFOS / Empire Inference Fabric (EIF)
+**Canonical intelligence system:** IFOR / Intelligence Forge (Empire Decision Engine is a component)
+**Internal inference-execution capability:** EIF / Empire Inference Fabric (Empire AI engineering capability)
+**Separate standalone product:** IFOS / Inference Fabric OS (distinct repository, product identity and release decisions; not automatically integrated into Empire AI)
 
 ## 1. Purpose
 
@@ -20,13 +21,13 @@ The master directive's canonical operating flow remains:
 
 **EmpireOS → Predictive Cloud → Intelligence Forge → Predictive Revenue → Commercial Execution → Customer Fulfilment → Verified Financial Outcomes → Economic Memory → Continuous Learning.**
 
-The World Model and JEPA are integrated intelligence capabilities within this architecture. IFOR owns the wider intelligence system/product; IFOS owns inference execution; neither replaces the full ecosystem.
+The World Model and JEPA are integrated intelligence capabilities within this architecture. IFOR owns the wider intelligence system/product; EIF is the internal inference-execution capability; IFOS remains a separate standalone product. None replaces the full ecosystem.
 
 The following established architecture and components are inherited, not replaced.
 
 ### EmpireOS and cognitive / agentic control
 - EmpireOS kernel and Control Fabric.
-- Astra executive coordination, Founder Directive OS and Founder Console.
+- ATHENA is the central intelligence and command authority across Empire AI. Existing Astra Executive code and interfaces are preserved as bounded EmpireOS implementation under ATHENA, not as a peer or competing authority; Founder Directive OS and Founder Console remain existing components.
 - Empire Coder and Autonomous Execution Bus.
 - Agent Web, MCP, A2A and the existing specialist agent workforce.
 - IFOR / Decision Engine as part of the wider intelligence and decision architecture. IFOR is not IFOS, and neither is the complete Empire system.
@@ -86,7 +87,7 @@ Represent measured or source-backed:
 - camera/sensor geometry and source calibration where available;
 - digital-twin geometry and state over time.
 
-Existing IFOS EIF spatial foundations are relevant: EIF-017 geometric vector primitives; EIF-018 coordinate frames, units and rigid transforms; EIF-019 spatial tensor metadata; EIF-020 executable rigid transforms; EIF-021 frame-safe point operations. The separate `review/eif-021` branch has since advanced to roadmap milestones through EIF-077, including worker/queue control, verification evidence, model selection/registry, KV leases, model residency, asynchronous execution, artifact-backed decoder inference and mapped-BF16 execution. The branch is 420 commits ahead of IFOS `main`; its later milestones are predominantly local verification, not production evidence. EIF-032 durable execution recovery remains specification-only. These are meaningful inference and geometry foundations, but they do not establish a complete visual reconstruction, physical simulation, general world understanding or a persistent production runtime.
+Relevant spatial execution research exists in the separate IFOS `review/eif-021` branch: EIF-017 geometric vector primitives; EIF-018 coordinate frames, units and rigid transforms; EIF-019 spatial tensor metadata; EIF-020 executable rigid transforms; EIF-021 frame-safe point operations. These are IFOS product-branch assets, not proof that the same interfaces are integrated into Empire AI's internal EIF. The branch has recorded later milestones through EIF-077, including worker/queue control, verification evidence, model selection/registry, KV leases, model residency, asynchronous execution, artifact-backed decoder inference and mapped-BF16 execution. Its later milestones are predominantly local verification, not production evidence. EIF-032 durable execution recovery remains specification-only. These are meaningful inference and geometry foundations, but they do not establish a complete visual reconstruction, physical simulation, general world understanding or a persistent production runtime.
 
 ### 3.2 Natural and physical dynamics
 Represent evidence-backed conditions and dynamics involving weather, storms, climate, water, flooding, heat, thermal transfer, energy, HVAC load, material/roof/structural condition, forces, motion, contact, support, load, deformation, degradation, solar exposure, terrain, surface and asset condition, maintenance, reliability and resource constraints.
@@ -149,22 +150,17 @@ Every experiment requires a bounded task and target; permitted dataset/source ma
 
 A result on a narrow dataset proves only that measured task performance. It does not prove general world understanding or AGI.
 
-## 6. IFOS / EIF — inference and execution boundary
+## 6. EIF internal inference execution and IFOS product boundary
 
-IFOS is the dedicated inference product and EIF engineering programme. Its responsibility is model inference and execution: request/control/execution/state-memory/evidence planes, model/runtime selection, EIF-IR, kernels, backends, scheduling, memory/device residency, lifecycle, verification and execution telemetry.
+**EIF / Empire Inference Fabric** is the internal Empire AI engineering capability for inference execution. Its responsibility is the inference execution lifecycle: request admission, model/workload execution, EIF-IR, kernels, backend coordination, scheduling, state/KV lifecycle, verification and execution evidence. The dedicated `Empire-Inference-Fabric` repository is private engineering and explicitly not yet a production inference service.
 
-EmpireOS and canonical domain systems own task intent, world/business semantics, scientific governance, canonical records, commercial decisions and execution authority.
+**IFOS / Inference Fabric OS** is a separate standalone product with distinct product identity, repository, branding and release decisions. Shared historical development does not imply that IFOS is the runtime owner for Empire AI or that its repository may be merged into EIF.
 
-The current IFOS review/eif-021 branch is materially ahead of its main README:
-- branch tree contains EIF-001 through EIF-077 documentation and implementation paths;
-- EIF-077 records a 716-test full-suite run (713 pass, 3 skipped) and a bounded synthetic decoder parity result;
-- the IFOS README on that branch still describes an earlier 402-test state and needs owner reconciliation;
-- this branch is not the open IFOS PR #1 head. PR #1 is an older draft from founder/ifos-private-launch-prep-20261212; review/eif-021 is a separate review branch;
-- no production runtime, supported SDK, hosted service, customer deployment, GPU execution or commercial serving qualification is established by those records.
+EmpireOS and IFOR own task intent, world/business semantics, scientific governance, canonical records, commercial decisions and execution authority. Existing ModelRouter / IntelligenceRouter own model identity, eligibility and route selection; internal EIF executes eligible workloads through actual, versioned contracts. IFOS may be evaluated separately only through an explicit, reviewed integration decision.
 
-Treat the 716-test result as a recorded branch verification claim, not a fresh independent test run in this programme. Do not merge, rebase, modify or promote the IFOS branch as part of this EmpireOS documentation work.
+The IFOS `review/eif-021` branch records substantial bounded reference engineering through EIF-077, including a 716-test full-suite run (713 pass, 3 skipped) and a synthetic decoder-parity result. This is a branch-recorded verification claim, not a fresh independent test run or production qualification. The branch is not the open IFOS PR #1 head; PR #1 is an older draft from `founder/ifos-private-launch-prep-20261212`. The review branch is separate and currently has uncommitted local work; do not reset, merge, rebase, modify or promote it as part of this EmpireOS documentation work.
 
-Use IFOS to execute eligible inference tasks. Do not place Empire world semantics, scientific governance, Predictive Revenue, Economic Memory or business workflows inside a competing IFOS orchestration/database layer.
+No production runtime, supported SDK, hosted service, customer deployment, GPU execution or commercial serving qualification is established by those records. Do not place Empire world semantics, scientific governance, Predictive Revenue, Economic Memory or business workflows inside a competing inference orchestration/database layer.
 
 Before any adapter implementation, retrieve actual EIF request/result contracts, model registry identity, authentication, tenant propagation, resource admission, cancellation, evidence, error and versioning contracts from the current IFOS owner branch. No guessed API.
 
@@ -196,7 +192,9 @@ Trend Jacking is a governed commercial response to validated demand: create or a
 
 Use the existing commercial architecture:
 
-**SENSOR MESH → EVIDENCE / ENTITY GRAPH → OPPORTUNITY RADAR → OPPORTUNITY FACTORY → OMEGA / CORTEX → QUANT / ECONOMIC EVALUATION → ASTRA → RESEARCH / BUILD → PRODUCT / GTM / BUYER → AI CLOSER / CONVERSATION OS → GOVERNED EXECUTION → CUSTOMER → PAYMENT → FULFILMENT → VERIFIED OUTCOME → RECOGNIZED REVENUE → REALIZED GROSS PROFIT → ECONOMIC MEMORY → LEARNING → NEXT OPPORTUNITY.**
+**SENSOR MESH → EVIDENCE / ENTITY GRAPH → OPPORTUNITY RADAR → OPPORTUNITY FACTORY → OMEGA / CORTEX → QUANT / ECONOMIC EVALUATION → ATHENA → RESEARCH / BUILD → PRODUCT / GTM / BUYER → AI CLOSER / CONVERSATION OS → GOVERNED EXECUTION → CUSTOMER → PAYMENT → FULFILMENT → VERIFIED OUTCOME → RECOGNIZED REVENUE → REALIZED GROSS PROFIT → ECONOMIC MEMORY → LEARNING → NEXT OPPORTUNITY.**
+
+Existing Astra Executive interfaces remain bounded implementation under ATHENA; they do not create a parallel command authority.
 
 Autonomous Ventures may research and recommend building a product/service, buying/acquiring an existing business, partnering/licensing/distributing, operating and improving an existing venture, or scaling/harvesting/retiring an opportunity.
 
