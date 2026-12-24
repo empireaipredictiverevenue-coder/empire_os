@@ -134,9 +134,9 @@ No candidate is activated by being present in Git.
 | Executive intelligence and command | **ATHENA is the central intelligence and command authority**, per founder direction dated 24 December 2026. | Existing Astra Executive code and older documents are preserved as pre-existing implementation. Map Astra under ATHENA as a bounded component/compatibility path; it is not a competing or peer command authority. Do not duplicate, silently delete or silently replace it. |
 | Cognitive architecture | Existing AGI control plane and orchestrator | Source contracts exist; full cross-system runtime integration remains to be verified. |
 | Knowledge and reasoning | G-Brain | The connected `g-brain` repository is a Git-backed Markdown knowledge store. A supported, authenticated runtime API/adapter was not established by this audit. |
-| Durable memory and continuity | MEMOS | Canonical ownership is established in the architecture. No MEMOS repository or direct runtime adapter was identified in the inspected repository inventory. `agi_memory.py` is retrieval-only, not persistence. |
-| Structured datasets and experiment/evaluation records | OLATH DB (spelling to be checked against the canonical owner record) | Canonical ownership is specified; live schema/API and tenant-bound integration were not verified. Do not create a substitute data lake or experiment registry. |
-| Inference execution | Empire Inference Fabric (EIF) / IFOS | Separate private repository and reference runtime exist. The current documented implementation is bounded reference execution, not a production, distributed, authenticated inference service. |
+| Durable memory and continuity | MEMOS | Canonical ownership is established. The local folder named `MEMOS-source-repo` is not the MEMOS implementation: its committed HEAD contains only a generic `empire-ai-os` README and unrelated API/sniper files, while its working tree has tracked deletions. A separate MEMOS candidate is referenced by OLATH's connection contract but has not yet been recovered. `agi_memory.py` is retrieval-only, not persistence. Preserve the dirty folder; do not reset it. |
+| PostgreSQL-native data platform | OLATH DB | Separate private product (`olathdb/olathdb`), not the canonical EmpireDB and not a replacement enterprise data authority. Local `main` is clean at `b1e5a632` (4 December 2026); its README records private v0.1.0, isolated PostgreSQL 18.6 acceptance, and production readiness/release/licensing still outstanding. `REPOSITORY_CONNECTION_CONTRACT.md` defines a narrow bound connection seam for a separately preserved MEMOS candidate; it does not itself authenticate tenant/project or complete MEMOS integration. |
+| Wider intelligence system | IFOR / Intelligence Forge | Owns the wider intelligence system/product; Empire Decision Engine is a component. It is not EIF or IFOS. |\n| Internal inference execution | Empire Inference Fabric (EIF) | Dedicated Empire AI engineering capability/repository for inference request, control, execution, state/KV, hardware abstraction, verification and evidence. Current repository is private engineering, not a production inference service. |\n| Separate inference product | IFOS (Inference Fabric OS) | Separate standalone product with distinct identity, repository and release decisions. Shared historical development does not imply integration into Empire AI or permission to merge EIF/IFOS repositories. |
 | Model selection | Existing EmpireOS ModelRouter / IntelligenceRouter / registry | Reuse these; EIF owns execution, not a competing model-selection authority. |
 | Agent workforce | AgentOS / Agent Reach / existing Agent & Tool Execution Plane | Existing execution-plane contracts and workers are present. Do not create another agent workforce. |
 | Skills and method lifecycle | SkillForge / Skills Library / trust registry | Existing engineering is documented as closed/verified; use it. Do not create another skill system. |
@@ -177,19 +177,43 @@ Research reviewed for this audit:
 - Predictive Revenue consumes validated commercial predictions and verified outcomes.
 - A JEPA encoder/predictor must not be treated as a complete general business forecaster. Video/physical latent prediction and structured commercial time-series/causal prediction are complementary workloads with different data and metrics.
 
-### 6.4 JEPA gap
+### 6.4 Existing World Model work recovered
 
-No Empire-owned JEPA implementation, checkpoint, dataset manifest, experiment run, benchmark result or production interface was identified in the connected repository source inspected for this audit. This does not prove that no asset exists elsewhere. The original server/assets and prior experiment registry must be recovered before creating any replacement.
+There are three distinct existing World Model assets. Preserve all three; they are not interchangeable and none should be rebuilt:
 
-Required next evidence: canonical owner/repository, commit, experiment registry, checkpoint hashes, dataset rights/manifests, training/evaluation configuration, hardware needs, benchmark results, and the intended World Model / Predictive Cloud interface.
+**Wave 26 — Active World-Model Learner (14 October 2026 handoff).** Historical commit `a59f2b16` added `empire_os/agi_active_world_model.py`, `scripts/benchmark_empire_active_world_model.py`, ARC-AGI-3 offline preflight and focused tests. It learned hidden action mappings in a deterministic 7×7 grid, transferred knowledge across goals and detected all 24 deliberately changed mappings. Recorded results: retained-memory learner 72/72 episodes, mean 6.667 actions; memory-reset learner 72/72, mean 8.000; fixed-assumption baseline 6/72, mean 22.333. This is a bounded synthetic environment, not visual understanding, general world intelligence or AGI.
 
-## 7. IFOS / EIF readiness
+**Wave 27 — Scientific Research Agent and falsification (14–15 October 2026 handoff).** Historical commits `81d87ef0` and `72e40ecd` added the existing scientific agent/operator and a paired negative-transfer study. The recorded falsification ran 120 synthetic episodes. Memory helped under unchanged dynamics (24/24 improvements, 96 actions saved) and showed no aggregate advantage after all 24 rule mappings changed (24/24 contradictions detected, 24 ties). The agent reused the existing ExperimentRegistryRecord, capability reviewer, cognitive-packet builder, Wave 26 environment and SHA-pinned scientific/engineering skills. It ran in OBSERVE with no side effects. These are recorded historical results; source and current branch presence still require recovery.
 
-The separate private IFOS repository contains a meaningful reference implementation and research programme. Its documented milestones include execution contracts, versioned EIF-IR, tensor/numerical contracts, bounded operators, CPU reference execution, execution lifecycle integration, CPU planning/dispatch, initial native CPU kernels, geometric vector primitives, coordinate frames, spatial tensor metadata and executable rigid transforms.
+**Current World Model V1 — PR #185 (18 December 2026).** The open draft branch `founder/autonomous-intelligence-program-v1-20261218` contains `empire_os/world_model/opportunity_projection.py` and `tests/test_world_model_opportunity_projection.py`. The projection joins existing Opportunity Radar, Opportunity Factory Intake, Evidence Router and Opportunity History. It validates exact identities, tenant consistency, timestamps, source authority and lifecycle provenance; preserves missing evidence; and creates no predictions, buyers, outcomes, revenue, writes or side effects. Thirteen focused test methods are present. PR #185's EmpireOS CI run `50402705786` completed successfully. The PR remains open/draft and unmerged; CI is not production or commercial proof.
 
-The repository explicitly limits this work: reference execution is bounded and process-local/in-memory; it is not proof of a production distributed runtime, authenticated tenant boundary, durable recovery, supported hosted service, full GPU backend or production inference streaming.
+The Wave 26/27 source paths are not present in the current local `feat/search-fabric-auth-option-a` working branch. The 15 October handoff identifies their original isolated worktree as `/home/ubuntu/empire_worktrees/postfix_receiver_integration_20261014`. Read-only SSH recovery was attempted, but the server's host key did not match the saved known-host key. Connection was refused by strict host-key verification; no bypass or known-host change was attempted. Recover the host identity out of band before accessing that server or deciding whether the historical worktree is still available.
 
-**Integration decision:** EIF remains the canonical inference execution owner. Reconcile it with the existing EmpireOS ModelRouter/IntelligenceRouter/LLM gateway through versioned contracts. Do not introduce another gateway or move orchestration, memory, knowledge, skills or commercial authority into EIF.
+## 6.5 JEPA status and research gap
+
+JEPA is an established research direction in the 18 December `docs/EMPIRE_WORLD_MODEL_AND_INTELLIGENCE_INTEGRATION_V1.md` architecture note on PR #185, with research tracks for image/video, spatial/3D, temporal/event, action-conditioned, multimodal, hierarchical, latent-dynamics, uncertainty/OOD and efficient deployment. The existing `empire_os/data/prompts/agent_world_model_architect.txt` is also present in the current EmpireOS source branch.
+
+However, no Empire-owned JEPA training implementation, checkpoint, rights-cleared dataset manifest, reproducible JEPA experiment, benchmark result or production JEPA interface has been verified. The current PR #185 World Model projection is a commercial-domain evidence projection, not a JEPA model. The historical Wave 26 grid learner is not JEPA. Keep these distinctions explicit.
+
+Required next evidence: recover the original JEPA research branch/assets and experiment registry; identify exact upstream methods/weights and commercial rights; record checkpoint hashes and dataset provenance; reproduce a bounded baseline comparison; and specify the World Model / Predictive Cloud interface before implementation.
+
+## 7. Intelligence and inference ownership — preserve the product boundaries
+
+The current ownership distinction is:
+
+- **IFOR / Intelligence Forge:** wider intelligence system/product; the Empire Decision Engine is one component.
+- **EIF / Empire Inference Fabric:** internal Empire AI engineering capability for inference execution. Its dedicated repository is `Empire-Inference-Fabric`; it is not a standalone commercial product in its current README.
+- **IFOS / Inference Fabric OS:** separate standalone product with its own repository, product identity, branding and release decisions. Its README explicitly says that shared historical development does not imply integration or product inclusion.
+
+Existing EmpireOS ModelRegistry / ModelRouter / IntelligenceRouter retain model identity, eligibility and route selection. EIF is the internal inference execution capability to integrate through explicit, versioned contracts. IFOS must not be silently treated as the runtime owner or merged into EIF.
+
+### Current local repository evidence (read-only)
+
+- `C:\Users\thepr\Empire-Inference-Fabric`: branch `main`, HEAD `6db32b35fdfe609054f723d2b543cf450a01b74b` (17 December 2026). Its README records a substantial bounded reference implementation and a 679-passed / 1-skipped / 1-native-test-deselected regression result, but explicitly says it is not a production inference service. The working tree currently has an uncommitted deletion of 329 lines from `src/ifos_runtime/kv_transaction.py`. **Preserve this change; do not restore, edit or overwrite it.**
+- `C:\Users\thepr\IFOS`: branch `review/eif-021`, HEAD `0213af885e3c2467a684d14270253b5965f9428b` (18 December 2026). Its working tree contains multiple uncommitted modifications and new files, including qualification/serving work through EIF-078. **Preserve this worktree; do not reset, merge, rebase or edit it as part of this audit.**
+- The 18 December World Model integration note on PR #185 describes later IFOS/EIF branch milestones and a recorded 716-test result. Treat that as branch-recorded evidence, not a fresh test run or production qualification. The IFOS review branch and EIF engineering repository have distinct identities and active work.
+
+**Integration decision:** use EIF only through its actual current request/result, model-registry, identity, tenant, resource-admission, cancellation, evidence and versioning contracts. No guessed API. IFOS remains separate unless a future explicit product/integration decision is made. Do not introduce another gateway or move orchestration, memory, knowledge, skills or commercial authority into EIF/IFOS.
 
 ## 8. Hermes and OpenCode Go integration
 
@@ -232,18 +256,20 @@ Use a shared, versioned benchmark suite with independently labelled and held-out
 | Priority | Gap | Required next action | Promotion condition |
 |---|---|---|---|
 | P0 | Astra implementation mapping under ATHENA | Document the exact relationship between existing Astra Executive code/contracts and ATHENA's central command role; preserve existing behavior and interfaces while removing any ambiguity about authority. | One ATHENA command authority, one mapped implementation path, no parallel executive. |
-| P0 | MEMOS persistence interface | Recover canonical MEMOS repository/API/schema and verify tenant-scoped read/write, retention, export and deletion receipts. | Authenticated owner-confirmed round-trip and cross-tenant negative tests. |
+| P0 | MEMOS source and persistence interface | Recover the actual separately preserved MEMOS candidate referenced by OLATH's connection contract; distinguish it from the unrelated/dirty `MEMOS-source-repo` folder. Verify tenant-scoped read/write, retention, export and deletion receipts. | Authenticated owner-confirmed round-trip and cross-tenant negative tests. |
 | P0 | G-Brain runtime interface | Recover actual runtime owner/API and verify source-linked retrieval, provenance and permissions. | Owner-confirmed read canary and access-boundary tests. |
 | P0 | OLATH DB interface | Resolve canonical spelling and retrieve schema/API, experiment and dataset contracts. | Owner-confirmed structured record/read-back and lineage tests. |
-| P0 | EIF production boundary | Distinguish reference milestones from supported runtime; define authenticated request, streaming, durable execution, tenant identity and observability contracts with existing owners. | End-to-end isolated inference canary and failure/recovery tests. |
+| P0 | IFOR / EIF / IFOS ownership boundary | Keep IFOR as intelligence owner, EIF as internal inference-execution capability and IFOS as separate product; reconcile contracts without repository/product conflation. | Owner-approved interface map, authenticated isolated EIF canary and failure/recovery tests; no IFOS merge implied. |
 | P1 | 23-skill candidate quality | Run existing SkillForge CLI, regression suite and independent per-skill positive/negative/adversarial/held-out evaluation for the 17 distinct candidates. | Independent quality review and exact digest approval; six overlap topics remain with existing owners. |
-| P1 | JEPA provenance and reproducibility | Recover original server/assets and experiment registry; inventory checkpoints/datasets; evaluate V-JEPA 2.1 and other candidates under rights review. | Reproducible benchmark against a capable baseline, with rights-cleared data and no regression. |
+| P1 | JEPA provenance and reproducibility | Recover original research branch/assets and experiment registry; inventory checkpoints/datasets; evaluate V-JEPA 2.1 and other candidates under rights review. | Reproducible benchmark against a capable baseline, with rights-cleared data and no regression. |
 | P1 | World Model ↔ Predictive Cloud contracts | Retrieve current state/event/forecast/uncertainty contracts; bind model outputs to evidence, time and provenance. | Prediction-vs-observation calibration and Digital Twin scenario tests. |
 | P1 | Private data advantage | Define rights-cleared source manifests, tenant/purpose boundaries, immutable lineage and locked train/validation/test/adversarial partitions using existing data owners. | Independent data-quality, privacy, rights and leakage review. |
 | P2 | Hermes/OpenCode Go | Upgrade the existing Hermes fork from 0.18.0 to a Go-compatible version, then test OpenCode Go provider and CLI delegation. | Pinned compatibility tests and owner/authority/security review. |
 | P2 | March 2027 server | Size from measured model/JEPA workloads, memory, storage, redundancy, network and recovery requirements. | Capacity benchmark, cost approval, backup/restore and security acceptance. |
 
 ## 10. Data and learning contract
+
+EmpireDB remains the canonical enterprise data authority. OLATH is a separate PostgreSQL-native product and a possible bounded storage/connector dependency for MEMOS; it is not an EmpireDB replacement or automatically the canonical experiment registry. The OLATH connection contract is deliberately narrow: it opens a dedicated nonpooled connection and issues no SQL; the consuming repository must perform authenticated project/tenant binding, transaction isolation, rollback and closure itself. The contract's disposable acceptance is not a MEMOS integration test.
 
 Empire's durable advantage is permissioned, provenance-complete task/outcome data—not raw volume. Use existing data and memory owners.
 
@@ -253,10 +279,13 @@ Keep retrieval knowledge, demonstrations, training, validation, locked test and 
 
 ## 11. Repository and approval integrity
 
-- PR #181 remains **open and unmerged**. It contains 23 candidate skill documents plus eight supporting documents; its current head before this audit was `0893747a99fa6dd3759c1e8f3df9a7f841cfa05f`.
+- PR #181 remains **open and unmerged**. It contains 23 candidate skill documents plus eight supporting documents and this audit; its current head was updated by documentation-only commits. It targets `fix/search-fabric-atomic-archive-reconciled-20261207`, not `main`.
 - The 12 December founder approval recorded in PR #181 applies in principle to candidate content at `f911b1a8ff0dc48b89c0eef3f84d20d234a4365d`, subject to owner boundaries. It does not authorise merge, trust-registry changes, mappings, Knowledge Garden activation, training, deployment or authority expansion.
 - PR #181 targets `fix/search-fabric-atomic-archive-reconciled-20261207`, not `main`. GitHub reports that this base branch and `main` have diverged substantially. Do not retarget or merge without explicit branch/owner reconciliation.
-- No workflow run was returned for PR #181's inspected head. This audit does not claim CI or tests passed.
+- No workflow run was returned for PR #181's latest documentation-only head at the time of this audit. This audit does not claim CI or tests passed.
+- PR #185 (`founder/autonomous-intelligence-program-v1-20261218`) remains open/draft, base `agent/data-cloud-wave4`, head `ff6b3a77658540d6fa0fcc7376cc943fe241bd70`; its World Model projection and VentureForge profile passed EmpireOS CI run `50402705786`. It is unmerged and not production-activated.
+- PR #186 (`founder/business-transformation-managed-intelligence-v1-20261218`) remains open/draft and stacked on PR #185; its EmpireOS CI run `50918119676` completed successfully. It is unmerged and not production-activated.
+- The current local EmpireOS working tree is clean on `feat/search-fabric-auth-option-a` at `5e8e0c0579f4e0a90602bb52fe42a610abf5609f` (19 December 2026). The PR #185 World Model projection is on its separate draft branch and is not in that current local branch.
 - PR #183 is a separate open, draft, documentation-only private-assistant/mobile specification. It identifies the same MEMOS, G-Brain, EIF, identity and client-interface gaps. Coordinate with it and existing Conversation OS continuity issue #169; do not create a duplicate assistant backend or conversation ledger.
 
 ## 12. Execution sequence
@@ -273,6 +302,6 @@ Keep retrieval knowledge, demonstrations, training, validation, locked test and 
 
 ## 13. Explicit non-actions
 
-This audit and documentation update do not merge PRs, alter trust pins or task mappings, activate skills, change production code, ingest data, refresh embeddings, train/fine-tune/promote models, download checkpoints, install Hermes/OpenCode, spend money, migrate databases, restart services, deploy infrastructure, publish products or expand authority.
+This audit and documentation update do not merge PRs, alter trust pins or task mappings, activate skills, change production code, ingest data, refresh embeddings, train/fine-tune/promote models, download checkpoints, install Hermes/OpenCode, spend money, migrate databases, restart services, deploy infrastructure, publish products or expand authority. No local worktree was modified. The dirty `Empire-Inference-Fabric`, `IFOS` and `MEMOS-source-repo` worktrees are preserved. The old server's SSH host-key mismatch was not bypassed and `known_hosts` was not changed.
 
 **Definition of completion:** each capability is either (a) integrated into its existing canonical owner and independently verified, or (b) explicitly recorded as a justified gap with owner, interface, evidence requirement, dependency and promotion gate. A diagram, draft skill, code file, benchmark proposal or passing unit test alone is not completion.
