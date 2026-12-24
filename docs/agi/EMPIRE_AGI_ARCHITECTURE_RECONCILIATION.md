@@ -43,7 +43,7 @@ The source snapshot contains:
 - `empire_os/astra_executive.py`: current executive goal/state/plan/delegation composition using existing evidence and Control Fabric contracts.
 - `empire_os/agent_execution_plane.py` and `docs/AGENT_TOOL_EXECUTION_PLANE_ARCHITECTURE.md`: governed worker routing, worker isolation, verification and control boundaries.
 
-Empire AGI is the overarching cognitive architecture. Astra remains the existing EmpireOS executive coordinator in this source snapshot. Do not create a second Astra-like executive or silently replace existing ownership.
+Empire AGI is the overarching cognitive architecture. The inspected source snapshot contains the existing Astra Executive implementation. **Founder direction dated 24 December 2026 establishes ATHENA as the central intelligence and command authority across Empire AI.** Preserve the existing Astra code and contracts as a bounded implementation/component to be mapped under ATHENA; Astra is not a competing or peer command authority. Do not create a second executive, silently delete Astra, or silently replace existing interfaces.
 
 ## 3. Existing owner and interface map
 
