@@ -54,6 +54,85 @@ REVENUE_NORTH_STAR = {
 }
 
 
+def build_ventureforge_profile() -> dict[str, Any]:
+    """Return the VentureForge mission profile inside the existing Astra system.
+
+    This is a declarative profile only: it does not register a worker, issue
+    credentials, activate messaging, create a new orchestrator or grant authority.
+    """
+    departments = default_departments()
+    return {
+        "schema_version": "empire.ventureforge.profile.v1",
+        "agent_id": "empire_ventureforge",
+        "display_name": "Empire VentureForge (working name)",
+        "agent_type": "autonomous_microbusiness_builder",
+        "profile_status": "DEFINED_NOT_ACTIVATED",
+        "mission": (
+            "Discover, validate, build, monetise, acquire customers for, sell, "
+            "operate, optimise and expand microbusinesses using existing Empire "
+            "assets, knowledge, products, data and infrastructure."
+        ),
+        "operating_principles": {
+            "one_validated_opportunity_at_a_time": True,
+            "shortest_credible_path_to_first_sale": True,
+            "existing_platforms_are_reused": True,
+            "new_platforms_or_orchestrators_created": False,
+            "unknown_remains_unknown": True,
+            "verified_revenue_only": True,
+        },
+        "business_model_capabilities": [
+            "digital_product",
+            "data_product",
+            "micro_saas",
+            "commerce",
+            "service_business",
+        ],
+        "agency_model": {
+            "key": "ai_powered_agency",
+            "position": "one_business_model_within_ventureforge",
+            "is_default_business_model": False,
+            "is_separate_agent": False,
+            "is_separate_platform": False,
+            "selection_requires_verified_buyer_demand": True,
+            "selection_requires_unit_economics": True,
+            "selection_requires_delivery_capacity": True,
+        },
+        "existing_orchestration": {
+            "coordinator": "astra_executive",
+            "workforce": "existing_agentos_department_workforce",
+            "department_count": len(departments),
+            "department_keys": sorted(department.key for department in departments),
+            "new_worker_registered": False,
+            "new_orchestrator_created": False,
+        },
+        "model_strategy": {
+            "provider_pinned": False,
+            "model_pinned": False,
+            "qwen4_future_candidate": True,
+            "grok_integration": False,
+        },
+        "success_conditions": [
+            "genuine_buyer_demand_validated",
+            "paid_customer_observed",
+            "customer_fulfilment_accepted",
+            "collected_revenue_verified",
+            "delivery_cost_and_contribution_reconciled",
+            "repeatable_acquisition_and_delivery_demonstrated",
+        ],
+        "runtime_readiness": {
+            "managed_worker_identity_verified": False,
+            "process_identity_verified": False,
+            "runtime_message_delivery_verified": False,
+            "active": False,
+        },
+        "external_execution_performed": False,
+        "commercial_authority": "none",
+        "payment_authority": "none",
+        "revenue_recognition_authority": "none",
+        "execution_authority": "none",
+    }
+
+
 CAPABILITY_COMPONENT = {
     "conversation_os": "conversation_os",
     "market_gps_and_commercial_outcomes": "revenue_pulse",
@@ -947,6 +1026,7 @@ def build_executive_snapshot(
     return {
         "schema_version": "empire.astra.executive.v2",
         "mode": "OBSERVE",
+        "ventureforge_profile": build_ventureforge_profile(),
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "plan_id": plan_id,
         "world_state": world,

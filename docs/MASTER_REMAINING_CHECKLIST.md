@@ -4,6 +4,28 @@ _Last reviewed: 2026-10-17 (revenue-first, scoped production reconciliation; old
 
 This is the canonical execution checklist for the remaining EmpireOS build.
 
+## 18 December 2026 — Qwen Blueprint V7 execution crosswalk
+
+The founder-approved Qwen Blueprint V7 / Master Executive Completion, Product Development, Intelligence & Revenue Activation Directive contains 18 parts and 56 sections. Its six executive execution workstreams below are mapped to the **existing 31-workstream** `empire_os/completion_capability_registry.py`. This is an index into the existing checklist and registry, not a second project tracker. No existing checkbox is changed or marked complete by this mapping.
+
+| Qwen execution workstream | Existing capability-registry keys | Execution boundary |
+|---|---|---|
+| **A — Restore operational truth** | `control_plane`, `founder_console`, `observability_reliability`, `data_cloud`, `revenue_truth` | Reconcile blueprint, product/agent inventory, production and staging evidence, blocked/failed work, disconnected capabilities, approvals, accountable owners and existing queues. Revalidate historical findings against current runtime evidence. |
+| **B — Restore and enhance intelligence** | `data_cloud`, `signal_sensor_mesh`, `intelligence_fabric`, `predictive_cloud_quant`, `search_intelligence`, `vertical_intelligence`, `digital_twin`, `experiment_causal`, `model_agent_intelligence`, `economic_memory`, `observability_reliability` | Complete Predictive Cloud, source freshness, Search Fabric, JEV, scientific intelligence, RAZOR, Data Foundry, Intelligence Graph, Intelligence Forge, memory, model routing, predictive validation and reliability using existing owners. |
+| **C — Finish commercial products** | `commercial_exchange`, `product_factory`, `saas_network`, `a2a_commerce`, `fulfilment_outcomes`, `payments_settlement`, `revenue_truth` | Finish existing product functionality, customer experience, documentation, pricing, rights, fulfilment and product-specific acceptance. No duplicate catalogue, exchange or checkout. |
+| **D — Activate revenue** | `buyer_acquisition`, `outreach_deliverability`, `conversation_closer`, `voice_calls`, `marketplace_auction`, `revenue_exchange`, `revenue_crm`, `payments_settlement`, `fulfilment_outcomes`, `revenue_truth` | Progress qualified buyers, eligible data distribution, diagnostics, subscriptions and approved campaigns through onboarding, payment, fulfilment and customer-outcome verification. Run legitimate revenue work alongside engineering. |
+| **E — Close the learning loop** | `economic_memory`, `experiment_causal`, `revenue_truth`, `digital_twin`, `predictive_cloud_quant`, `revenue_crm` | Verify authenticated outcomes, delivery evidence, financial reconciliation, Economic Memory, forecast calibration, attribution, model/product improvement, retention and profitability. |
+| **F — Scale proven capabilities** | `product_factory`, `saas_network`, `marketing_media`, `search_intelligence`, `buyer_acquisition`, `fulfilment_outcomes`, `capital_allocator`, `observability_reliability` | Expand only products and acquisition/delivery processes with legitimate demand, accepted delivery, verified economics, repeatability and operational capacity. |
+
+### Revalidation rules
+
+- The Qwen directive's reported AgentOS counts (1,463 blocked jobs and 227 failed jobs), inactive orchestrator and non-operational live Engineering bridge are historical findings through 23 November 2026, not current counts. Revalidate against the live runtime before acting or reporting.
+- The historical Intelligence Forge `FORGE_SOURCE_OR_CLOUD_HOLD`, four compiled Data Foundry products, 97 tests, outstanding forecast validation, customer-value evidence, commercial data rights and restricted distribution must likewise be rechecked against current source, cloud, rights and customer evidence.
+- Preserve the existing 31 registry workstreams and canonical owners. Add no duplicate department, agent platform, database, model router, marketplace, CRM, memory store or project tracker.
+- A code path, checkbox, test pass, simulation or forecast is not production proof, customer acceptance, collected revenue or verified gross contribution.
+- Keep founder approval gates for external communications, publishing, paid spend, payments, contracts, migrations, destructive changes, production activation and authority expansion.
+
+
 ## 17 October 2026 — Revenue-first founder checkpoint (work from here)
 
 **Operating instruction:** `docs/FOUNDER_DIRECTIVE_OS.md`, commit `2058fcac`. Finish and reuse working systems before starting more infrastructure; remove unjustified internal bureaucracy; respect previous approvals, real privacy/security/financial responsibilities, and truthful production evidence. Work by commercial outcome, not checklist volume. The 595 historically checked and 285 historically open tasks are a backlog, **not** a direction to launch 285 new projects.
@@ -53,7 +75,7 @@ Canonical rule:
 - [x] No current AGI/ASI availability claim
 - [x] Intelligence level does not inherit execution authority
 - [x] AGI Control API exposes intelligence architecture and route preview
-- [x] Astra Executive plan steps request intelligence capability, not model/provider
+- [x] ATHENA plan steps (implemented through existing Astra Executive interfaces) request intelligence capability, not model/provider
 - [x] Intelligence Router registered in Control Fabric
 - [x] Intelligence Router assigned to Strategy, R&D and Engineering departments
 - [x] Architecture regression locks router authority to OBSERVE
@@ -66,6 +88,34 @@ Canonical rule:
 
 Canonical architecture:
 `docs/INTELLIGENCE_ROUTER_ARCHITECTURE.md`
+
+## AGI / World Model / JEPA integration — ACTIVE / RESEARCH
+
+Canonical source documents:
+- `docs/AGI_INTELLIGENCE_ARCHITECTURE.md` — detailed 19-stage cognitive/agentic decomposition.
+- `docs/EMPIRE_WORLD_MODEL_AND_INTELLIGENCE_INTEGRATION_V1.md` — World Model, JEPA, IFOR/EIF/IFOS and Predictive Cloud integration contract.
+- `docs/agi/EMPIRE_AGI_ARCHITECTURE_RECONCILIATION.md` and `docs/agi/EMPIRE_AGI_23_SKILL_PORTFOLIO.md` are in open draft PR #181; its ten strategic layers and 23 capability/skill topics are not yet merged.
+
+Founder command-authority direction (24 December 2026):
+**ATHENA is the central intelligence and command authority across Empire AI.** Preserve the existing Astra Executive implementation and interfaces as bounded components under ATHENA; Astra is not a peer or competing command authority. Do not create a second executive.
+
+Architecture levels — keep distinct:
+- 10 strategic architecture layers.
+- 23 lesson-derived AGI capabilities / candidate skills mapped across those layers; these are not 23 separate architecture layers or runtime services.
+- 19-stage detailed cognitive/agentic decomposition beneath the strategic layers.
+
+Existing evidence:
+- [x] Wave 26 active World-Model learner and Wave 27 scientific-agent/falsification handoff recovered; historical synthetic results and limitations recorded in the 24 December capability-gap audit. Original isolated source recovery remains blocked pending out-of-band verification of the old server host key.
+- [x] World Model V1 read-only opportunity projection exists on open draft PR #185, reusing Opportunity Radar, Factory Intake, Evidence Router and Opportunity History; 13 focused test methods. The original code head passed EmpireOS CI run 50402705786. The World Model code/documentation head `0b6e157d2793774d7b14d169d2b90bbf4397c27d` entered CI run `51676675259`; the branch has since received a checklist-only update. PR remains unmerged and not production-activated.
+- [x] The 18 December architecture note defines the wider physical, spatial, natural, social, scientific, digital and commercial World Model scope and JEPA research tracks; its current documentation-only PR head is awaiting CI.
+- [ ] PR #186 is stacked on PR #185. Its last verified head `c3ef710986948910cc1586e20cbcd7dd5d543527` passed CI run `50918119676`, but PR #185 has since advanced with multiple documentation-only commits; sync the stack only through its existing owner workflow, not by an unapproved rebase or merge.
+- [ ] Recover the original Wave 26/27 source worktree and reproduce the historical experiments after the old server identity is verified; do not bypass SSH host-key checks.
+- [ ] Establish a reproducible JEPA experiment with rights-cleared data, pinned checkpoints, leakage-safe splits, baselines, calibration, OOD/falsification tests and cost measurements. No JEPA training implementation or production checkpoint is currently verified.
+- [ ] Integrate the current World Model projection only through the existing canonical owners and after the existing draft PR receives its required approval; no new database, memory store, world-model service or timer.
+- [ ] Recover the actual MEMOS source/API and verify its relationship to EmpireDB and the bounded OLATH connection contract. Keep MEMOS, G-Brain, OLATH and Economic Memory as distinct owners.
+- [ ] Preserve IFOR as the wider intelligence system, EIF as the internal inference-execution capability and IFOS as a separate standalone product. Do not merge their repositories or release identities.
+
+Detailed source reconciliation and gap register: [PR #181 capability-gap audit](https://github.com/empireaipredictiverevenue-coder/empire_os/blob/founder/empire-agi-skills-draft-20261212/docs/agi/EMPIRE_AI_CAPABILITY_GAP_AUDIT_20261224.md). This is a draft evidence document, not a merge or activation approval.
 
 ## Quant Brain / Decision Verification — ACTIVE
 
@@ -157,7 +207,7 @@ Predictive Cloud truth rule:
 
 Operating model:
 **Sensor Mesh → Opportunity Radar → Research → Opportunity Factory → Predictive
-Cloud/Quant → Astra → AI research/plan/build → GTM/conversation → payment/
+Cloud/Quant → ATHENA → AI research/plan/build → GTM/conversation → payment/
 fulfilment → verified outcome → Economic Memory → next opportunity.**
 
 Already implemented:
@@ -213,10 +263,12 @@ Autonomy target:
 - [ ] Founder involvement is reserved for genuine consequential gates
 - [ ] System keeps pursuing evidence-backed commercial opportunities while founder is away
 
-## Astra Executive / Department Operating System — ACTIVE
+## ATHENA Command / Existing Astra Executive & Department Operating System — ACTIVE
 
 Canonical organization:
-**Founder → Astra Executive → Department → Agent/Tool → Control Fabric → Outcome.**
+**Founder → ATHENA (central intelligence and command authority) → Department → Agent/Tool → Control Fabric → Outcome.**
+
+The existing Astra Executive code and interfaces remain preserved as bounded implementation under ATHENA where applicable; they do not establish a second or peer command authority.
 
 - [x] Astra Executive world-state / goal / plan / delegation foundation — CODED
 - [x] Typed memory scope attached to executive plan steps — CODED
