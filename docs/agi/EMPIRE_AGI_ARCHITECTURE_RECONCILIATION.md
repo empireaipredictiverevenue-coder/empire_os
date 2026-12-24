@@ -160,7 +160,7 @@ Capabilities may cross layers. This is an ownership map, not a requirement to cr
 
 - The 23 candidate skills have not undergone the full per-skill Skills Forge benchmark, independent quality review or held-out evaluation.
 - No new skill has been added to the trust registry, task mappings, role mappings or Knowledge Garden ACTIVE state by this portfolio.
-- The current checked-in trust registry contains 11 approved advisory entries; their registry status does not establish independently verified skill-quality gains.
+- The current checked-in trust registry contains 12 approved advisory entries; their registry status does not establish independently verified skill-quality gains.
 - The inspected source package contains `agi_memory.py`, Cortex and Economic Memory contracts. A direct MEMOS runtime adapter was not established in this inspection.
 - No separately named G-Brain implementation was identified in the inspected `empire_os/` package. G-Brain ownership remains as founder-defined; integration evidence is outstanding.
 - EIF is the founder-designated inference execution owner. The inspected `model_router.py` and `intelligence_router.py` confirm existing model selection ownership, but do not prove a complete proprietary EIF runtime.
