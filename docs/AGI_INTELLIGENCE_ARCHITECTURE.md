@@ -16,8 +16,11 @@ Build a general-purpose commercial intelligence system capable of:
 **perceive -> understand -> remember -> model -> reason -> plan -> simulate ->
 delegate -> verify -> govern -> execute -> observe outcome -> learn.**
 
-Astra is the top operating coordinator. Specialist agents are capabilities
-inside the system, not independent sources of authority.
+ATHENA is the central intelligence and command authority across Empire AI.
+The existing Astra Executive implementation is retained as a bounded
+EmpireOS component under ATHENA; it is not a peer or competing command
+authority. Specialist agents are capabilities inside the system, not
+independent sources of authority.
 
 ## 2. Core Rule
 
@@ -546,11 +549,17 @@ Persist:
 Do not persist private chain-of-thought.
 Store decision-relevant, auditable summaries.
 
-## 22. Astra's Role
+## 22. ATHENA's Command Role and Existing Astra Implementation
 
-Astra is not one giant model.
+ATHENA is not one giant model.
 
-Astra is the executive/cognitive coordinator that:
+ATHENA is the central intelligence and command authority that coordinates:
+The existing Astra Executive remains a bounded EmpireOS implementation
+component under ATHENA, preserving its current interfaces until its exact
+runtime responsibilities are verified. It does not hold parallel command
+authority.
+
+ATHENA's cognitive responsibilities include:
 - receives operating goals
 - reads the world model
 - retrieves memory
@@ -573,7 +582,7 @@ Canonical:
 - Predictive Cloud -> forecasting/economics
 - Experiment/Causal -> causal review
 - Digital Twin -> simulation
-- Astra -> coordinator
+- ATHENA -> central intelligence and command authority; existing Astra Executive -> bounded implementation component
 - Revenue OS -> decision/outcome integration
 - Conversation OS -> channel history
 - Revenue CRM -> commercial state
