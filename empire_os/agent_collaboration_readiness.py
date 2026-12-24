@@ -9,7 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from empire_os.agent_execution_plane import worker_registry_snapshot
-from empire_os.departments import default_departments
+from empire_os.departments import (
+    default_departments,
+    department_role_component_contracts,
+)
 from empire_os.department_collaboration import build_kanban_board
 
 
@@ -21,6 +24,37 @@ def review_existing_agent_collaboration(
     workers = worker_registry_snapshot()
     board = build_kanban_board(root, max_cards_per_lane=1)
     counts = {name: lane["total"] for name, lane in board["lanes"].items()}
+    btmi_contracts = department_role_component_contracts()
+    from empire_os.agent_runtime_identity_evidence import MANAGED_WORKERS
+    from empire_os.department_worker import BTMI_ROLE_ADAPTERS, SAFE_COMMANDS
+
+    btmi_role_names = sorted(btmi_contracts["contracts"])
+    btmi_runtime_gaps = {
+        role: {
+            "role_contract_declared": True,
+            "dedicated_managed_process_binding": any(
+                worker.department == "business_transformation_managed_intelligence"
+                and worker.role == role
+                for worker in MANAGED_WORKERS
+            ),
+            "dedicated_worker_identity_registered": any(
+                worker.department == "business_transformation_managed_intelligence"
+                and worker.role == role
+                for worker in MANAGED_WORKERS
+            ),
+            "dedicated_role_adapter_registered": role in BTMI_ROLE_ADAPTERS,
+            "credential_provisioned": False,
+            "runtime_process_inspected": False,
+            "message_delivery_verified": False,
+            "execution_authority": "none",
+            "status": (
+                "ADAPTER_REGISTERED_RUNTIME_NOT_BOUND"
+                if role in BTMI_ROLE_ADAPTERS
+                else "DECLARED_RUNTIME_NOT_BOUND"
+            ),
+        }
+        for role in btmi_role_names
+    }
 
     result = {
         "schema_version": "empire.agent_collaboration_readiness.v1",
@@ -28,6 +62,21 @@ def review_existing_agent_collaboration(
         "operating_mode": "OBSERVE",
         "existing_department_definitions": len(departments),
         "existing_role_definitions": sum(len(d.agent_roles) for d in departments),
+        "btmi_role_component_contract_status": btmi_contracts["status"],
+        "btmi_role_component_contract_count": len(btmi_contracts["contracts"]),
+        "btmi_role_component_contracts": btmi_contracts["contracts"],
+        "btmi_role_runtime_gap_assessment": btmi_runtime_gaps,
+        "btmi_role_runtime_gap_summary": {
+            "role_count": len(btmi_role_names),
+            "dedicated_role_process_bindings": 0,
+            "dedicated_role_adapters": len(BTMI_ROLE_ADAPTERS),
+            "dedicated_role_credentials": 0,
+            "runtime_process_inspection_performed": False,
+            "generic_safe_command_count": len(SAFE_COMMANDS),
+            "generic_safe_commands_are_btmi_role_adapters": False,
+            "registered_btmi_role_adapter_count": len(BTMI_ROLE_ADAPTERS),
+            "activation_performed": False,
+        },
         "existing_execution_worker_catalogue": len(workers.get("workers", ())),
         "roles_are_not_connected_agent_instances": True,
         "trusted_agent_credentials_verified": False,

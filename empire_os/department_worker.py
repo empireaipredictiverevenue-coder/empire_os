@@ -35,6 +35,13 @@ from empire_os.predictive_intelligence import (
 from empire_os.sb import request_json
 
 
+from empire_os.btmi_business_diagnostics import assess_btmi_business_diagnostic
+
+
+BTMI_ROLE_ADAPTERS: dict[str, Any] = {
+    "business_diagnostics": assess_btmi_business_diagnostic,
+}
+
 SAFE_COMMANDS = {
     "commercial_product_catalog": (
         "scripts/refresh_commercial_product_catalog.py",
@@ -308,19 +315,118 @@ def _run_one_department_work_impl(
     *,
     worker_id: str = "department-worker",
     timeout_seconds: int = 120,
+    department_key: str | None = None,
+    role_scope: str | None = None,
 ) -> dict[str, Any]:
     root = Path(repo_root).resolve()
     queue = DepartmentWorkQueue(root)
     queue.recover_stale()
+    claim_scope: dict[str, Any] = {}
+    if department_key is not None or role_scope is not None:
+        if (
+            department_key != "business_transformation_managed_intelligence"
+            or not role_scope
+        ):
+            raise ValueError("unsupported_department_worker_scope")
+        from empire_os.departments import department_role_component_contracts
+        contract = department_role_component_contracts()["contracts"].get(role_scope)
+        if contract is None:
+            raise ValueError("btmi_role_component_contract_not_defined")
+        claim_scope = {
+            "department_key": department_key,
+            "allowed_components": tuple(contract["allowed_components"]),
+            "role_scope": role_scope,
+        }
     item = queue.claim_next(
         worker_id=worker_id,
         lease_seconds=max(180, timeout_seconds + 60),
+        **claim_scope,
     )
     if item is None:
         return {
             "ok": True,
             "state": "IDLE",
             "work_processed": False,
+            "queue_counts": queue.counts(),
+            "execution_authority": "none",
+        }
+
+    if "business_transformation_managed_intelligence" in item.department_keys:
+        binding = item.btmi_role_binding or {}
+        role = str(binding.get("role") or "")
+        adapter = BTMI_ROLE_ADAPTERS.get(role)
+        if adapter is None:
+            blocked = queue.block(
+                item,
+                "btmi_role_adapter_not_registered",
+                {
+                    "btmi_role_binding": binding,
+                    "registered_btmi_role_adapter_count": len(BTMI_ROLE_ADAPTERS),
+                    "execution_authority": "none",
+                    "external_execution_performed": False,
+                },
+            )
+            return {
+                "ok": True, "state": "BLOCKED", "work_id": blocked.id,
+                "blocker": blocked.error, "queue_counts": queue.counts(),
+                "execution_authority": "none",
+            }
+        if (
+            role != "business_diagnostics"
+            or item.target_component != "opportunity_factory"
+            or item.action != "assess_opportunity_viability"
+            or item.authority != "observe"
+        ):
+            blocked = queue.block(
+                item,
+                "btmi_adapter_contract_not_supported",
+                {
+                    "role": role,
+                    "target_component": item.target_component,
+                    "action": item.action,
+                    "required_authority": "observe",
+                    "execution_authority": "none",
+                    "external_execution_performed": False,
+                },
+            )
+            return {
+                "ok": True, "state": "BLOCKED", "work_id": blocked.id,
+                "blocker": blocked.error, "queue_counts": queue.counts(),
+                "execution_authority": "none",
+            }
+        try:
+            result = adapter(item.intelligence_request)
+            if not set(result["evidence_refs"]) <= set(item.evidence_refs):
+                raise ValueError("btmi_diagnostic_evidence_not_bound_to_work_item")
+        except (ValueError, TypeError, KeyError) as exc:
+            blocked = queue.block(
+                item,
+                "btmi_business_diagnostic_evidence_hold",
+                {
+                    "reason_code": str(exc)[:120],
+                    "evidence_refs": list(item.evidence_refs),
+                    "execution_authority": "none",
+                    "external_execution_performed": False,
+                },
+            )
+            return {
+                "ok": True, "state": "BLOCKED", "work_id": blocked.id,
+                "blocker": blocked.error, "queue_counts": queue.counts(),
+                "execution_authority": "none",
+            }
+        done = queue.complete(
+            item,
+            result,
+            evidence_refs=tuple(result["evidence_refs"]),
+            execution_completed=False,
+        )
+        return {
+            "ok": True,
+            "state": "DONE",
+            "work_id": done.id,
+            "target_component": done.target_component,
+            "result": done.result,
+            "result_evidence_refs": list(done.result_evidence_refs),
             "queue_counts": queue.counts(),
             "execution_authority": "none",
         }
@@ -929,13 +1035,19 @@ def run_one_department_work(
     *,
     worker_id: str = "department-worker",
     timeout_seconds: int = 120,
+    department_key: str | None = None,
+    role_scope: str | None = None,
 ) -> dict[str, Any]:
     """Execute existing governed work; capture evidenced reusable lessons as drafts.
 
     SkillForge failure must never change the canonical business result.
     """
     outcome = _run_one_department_work_impl(
-        repo_root, worker_id=worker_id, timeout_seconds=timeout_seconds,
+        repo_root,
+        worker_id=worker_id,
+        timeout_seconds=timeout_seconds,
+        department_key=department_key,
+        role_scope=role_scope,
     )
     if outcome.get("state") != "DONE" or not outcome.get("work_id"):
         return outcome
@@ -947,6 +1059,25 @@ def run_one_department_work(
     # Never conflate queue completion or learned candidate with skill approval.
     outcome["skillforge_observation"] = observation
     return outcome
+
+
+def run_one_btmi_role_work(
+    repo_root: str | Path,
+    *,
+    role: str,
+    worker_id: str | None = None,
+    timeout_seconds: int = 120,
+) -> dict[str, Any]:
+    """Run one explicitly scoped BTMI role item; no process is provisioned."""
+    if role not in BTMI_ROLE_ADAPTERS:
+        raise ValueError("btmi_role_adapter_not_registered")
+    return _run_one_department_work_impl(
+        repo_root,
+        worker_id=worker_id or f"btmi:{role}",
+        timeout_seconds=timeout_seconds,
+        department_key="business_transformation_managed_intelligence",
+        role_scope=role,
+    )
 
 
 def run_department_worker(

@@ -63,6 +63,17 @@ PROSPECT_ONE_SQL = (
     "WHERE tenant_id = %s AND prospect_id = %s LIMIT 1"
 )
 
+PROSPECT_BINDING_EVIDENCE_SQL = (
+    "SELECT tenant_id,prospect_id,entity_id,binding_kind,binding_evidence_ref "
+    "FROM public.empire_crm_prospect_binding_evidence(%s::uuid)"
+)
+
+BUYER_ENTITY_IDENTITY_BINDING_SQL = (
+    "SELECT tenant_id,buyer_id,entity_id,relationship_kind,evidence_ref,"
+    "verified_at,verified_by "
+    "FROM public.empire_crm_buyer_entity_identity_binding(%s::uuid)"
+)
+
 BUYER_LIST_SQL = (
     "SELECT " + BUYER_COLUMNS
     + " FROM public.revenue_crm_buyers "
@@ -124,11 +135,16 @@ class PostgresRevenueCrmRepository:
             with self._connect(self.dsn) as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("SET TRANSACTION READ ONLY")
-                    # Prospect view is an expensive read-only scan/sort on live EmpireDB.
-                    # Keep buyers at 4s; allow prospects one bounded 8s budget.
+                    # Prospect and identity evidence reads have one bounded
+                    # 8s budget; ordinary buyer catalogue reads remain at 4s.
                     cursor.execute(
                         "SET LOCAL statement_timeout = '8000ms'"
-                        if sql in (PROSPECT_LIST_SQL, PROSPECT_ONE_SQL)
+                        if sql in (
+                            PROSPECT_LIST_SQL,
+                            PROSPECT_ONE_SQL,
+                            PROSPECT_BINDING_EVIDENCE_SQL,
+                            BUYER_ENTITY_IDENTITY_BINDING_SQL,
+                        )
                         else "SET LOCAL statement_timeout = '4000ms'"
                     )
                     cursor.execute(CRM_LOGIN_AUTHORITY_SQL)
@@ -201,3 +217,81 @@ class PostgresRevenueCrmRepository:
             (self.tenant_id, canonical_id),
         )
         return rows[0] if rows else None
+
+    def prospect_binding_evidence(self, prospect_id: str):
+        """Read one unique tenant-scoped CRM relationship without raw table access."""
+        canonical_id = _uuid(prospect_id, field="prospect_id")
+        rows = self._fetch_all(
+            PROSPECT_BINDING_EVIDENCE_SQL,
+            (canonical_id,),
+        )
+        if not rows:
+            return None
+        if len(rows) != 1:
+            raise RevenueCrmTransportError(
+                "canonical CRM prospect binding is ambiguous"
+            )
+        row = rows[0]
+        if str(row.get("prospect_id") or "") != canonical_id:
+            raise RevenueCrmTransportError(
+                "canonical CRM prospect binding identity mismatch"
+            )
+        if str(row.get("entity_id") or "") == "":
+            raise RevenueCrmTransportError(
+                "canonical CRM prospect entity binding missing"
+            )
+        _uuid(row.get("entity_id"), field="entity_id")
+        kind = row.get("binding_kind")
+        if kind not in {"owned", "managed", "customer", "prospect"}:
+            raise RevenueCrmTransportError(
+                "canonical CRM prospect binding kind invalid"
+            )
+        evidence_ref = row.get("binding_evidence_ref")
+        if not isinstance(evidence_ref, str) or not evidence_ref.strip():
+            raise RevenueCrmTransportError(
+                "canonical CRM prospect binding provenance missing"
+            )
+        return row
+
+    def buyer_entity_identity_binding(self, buyer_id: str):
+        """Read one verified legal-entity binding through the authenticated tenant boundary."""
+        canonical_id = _uuid(buyer_id, field="buyer_id")
+        rows = self._fetch_all(
+            BUYER_ENTITY_IDENTITY_BINDING_SQL,
+            (canonical_id,),
+        )
+        if not rows:
+            return None
+        if len(rows) != 1:
+            raise RevenueCrmTransportError(
+                "canonical CRM buyer/entity identity binding is ambiguous"
+            )
+        row = rows[0]
+        if str(row.get("buyer_id") or "") != canonical_id:
+            raise RevenueCrmTransportError(
+                "canonical CRM buyer identity mismatch"
+            )
+        if str(row.get("tenant_id") or "") != self.tenant_id:
+            raise RevenueCrmTransportError(
+                "canonical CRM buyer identity tenant mismatch"
+            )
+        _uuid(row.get("entity_id"), field="entity_id")
+        if row.get("relationship_kind") != "contracting_entity":
+            raise RevenueCrmTransportError(
+                "canonical CRM buyer relationship kind invalid"
+            )
+        evidence_ref = row.get("evidence_ref")
+        verified_by = row.get("verified_by")
+        if not isinstance(evidence_ref, str) or not evidence_ref.strip():
+            raise RevenueCrmTransportError(
+                "canonical CRM buyer identity provenance missing"
+            )
+        if not isinstance(verified_by, str) or not verified_by.strip():
+            raise RevenueCrmTransportError(
+                "canonical CRM buyer identity verifier missing"
+            )
+        if row.get("verified_at") is None:
+            raise RevenueCrmTransportError(
+                "canonical CRM buyer identity verification time missing"
+            )
+        return row

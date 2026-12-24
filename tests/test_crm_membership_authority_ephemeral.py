@@ -1,4 +1,4 @@
-"""Empirically verify prepared CRM membership SQL 041 on disposable PG18.
+"""Empirically verify prepared CRM membership SQL on disposable PostgreSQL.
 
 No production connections, imports of production credentials, role changes,
 HTTP activation, or claims of live customer login.
@@ -12,19 +12,33 @@ from pathlib import Path
 
 import pytest
 
-from empire_os.revenue_crm_signed_auth import EmpireDbCrmMembershipReader
+from empire_os.revenue_crm_signed_auth import (
+    EmpireDbCrmMembershipReader,
+    EmpireDbHumanPrincipalReader,
+)
 
-BIN = Path("/usr/lib/postgresql/18/bin")
+POSTGRES_BINARIES = sorted(
+    Path("/usr/lib/postgresql").glob("*/bin"),
+    key=lambda path: tuple(int(part) for part in path.parent.name.split(".")
+                           if part.isdigit()),
+)
+BIN = next((path for path in reversed(POSTGRES_BINARIES)
+            if all((path / name).exists() for name in ("pg_ctl", "initdb", "psql"))),
+           Path("/usr/lib/postgresql/18/bin"))
 MIGRATION = (Path(__file__).resolve().parents[1]
              / "migrations/empiredb/041_crm_membership_authority.sql")
+MIGRATION_078 = (Path(__file__).resolve().parents[1]
+                 / "migrations/empiredb/078_legal_identity_reviewer_membership_role_held.sql")
+MIGRATION_079 = (Path(__file__).resolve().parents[1]
+                 / "migrations/empiredb/079_membership_human_principal_reader_held.sql")
 A = "00000000-0000-0000-0000-000000000101"
 B = "00000000-0000-0000-0000-000000000102"
 
 
 @pytest.fixture(scope="module")
 def membership_pg():
-    if not (BIN / "pg_ctl").exists():
-        pytest.skip("disposable PostgreSQL 18 not available")
+    if not all((BIN / name).exists() for name in ("pg_ctl", "initdb", "psql")):
+        pytest.skip("disposable PostgreSQL server binaries not available")
     with tempfile.TemporaryDirectory(prefix="empire-membership-041-",
                                      dir="/tmp") as temp:
         root = Path(temp)
@@ -33,7 +47,7 @@ def membership_pg():
         data = root / "db"
         initialized = subprocess.run(
             [str(BIN / "initdb"), "-D", str(data), "-A", "trust",
-             "--no-locale", "-E", "UTF8"],
+             "--no-locale", "-E", "UTF8", "-U", "fixture_admin"],
             capture_output=True, text=True, timeout=20,
         )
         assert initialized.returncode == 0, initialized.stderr
@@ -49,7 +63,7 @@ def membership_pg():
         )
         assert started.returncode == 0, started.stderr
 
-        def run(statement=None, *, user="ubuntu", database="crm_membership_fixture",
+        def run(statement=None, *, user="fixture_admin", database="crm_membership_fixture",
                 check=True, file=None):
             args = [str(BIN / "psql"), "-X", "-At",
                     "-v", "ON_ERROR_STOP=1", "-h", str(sock),
@@ -65,7 +79,7 @@ def membership_pg():
         try:
             run("CREATE DATABASE crm_membership_fixture;", database="postgres")
             run("""
-                CREATE ROLE empiredb_migrator NOLOGIN;
+                CREATE ROLE empiredb_migrator NOLOGIN NOINHERIT;
                 CREATE ROLE empiredb_app NOLOGIN;
                 CREATE ROLE empiredb_readonly NOLOGIN;
                 CREATE ROLE empiredb_tenant_reader NOLOGIN;
@@ -73,7 +87,7 @@ def membership_pg():
                 CREATE ROLE empire_crm_membership_login LOGIN NOINHERIT;
                 CREATE ROLE crm_unbound_fixture LOGIN NOINHERIT;
                 GRANT USAGE,CREATE ON SCHEMA public TO empiredb_migrator;
-                GRANT empiredb_migrator TO ubuntu;
+                GRANT empiredb_migrator TO fixture_admin;
             """)
             run(file=MIGRATION)
             yield run, str(sock), port
@@ -145,7 +159,7 @@ def test_fixture_operator_grants_bounded_membership_then_revokes(membership_pg):
         assert membership_reader("another:person", A) is None
         # A shared or unbound app LOGIN cannot silently become the verifier.
         unbound_dsn = dsn.replace(
-            "user=empire_crm_membership_login", "user=crm_unbound_fixture"
+            "user=empire_crm_membership_login", "user=crm_human_principal_unbound_079"
         )
         assert EmpireDbCrmMembershipReader(unbound_dsn)("founder:verified", A) is None
         # Validity and evidence changes are checked on each new DB session.
@@ -441,3 +455,173 @@ def test_prepared_042_never_creates_accounts_or_public_route():
     assert "CREATE ROLE " not in sql
     assert "/v1/revenue-crm/auth/login" not in hub
     assert "create_crm_login_router(" not in hub
+
+
+def test_078_adds_only_legal_identity_reviewer_to_canonical_membership(membership_pg):
+    run, sock, port = membership_pg
+    privilege_before = run("""
+        SELECT has_function_privilege(
+          'empire_crm_membership_login',
+          'public.empire_crm_read_member(text,uuid)', 'EXECUTE'
+        );
+    """)
+    run(file=MIGRATION_078)
+    # Role is accepted by the canonical membership table, but migration 078
+    # does not create memberships or change existing reader-function grants.
+    assert run("""
+        SELECT count(*) FROM public.empire_crm_tenant_memberships
+        WHERE role='legal_identity_reviewer';
+    """) == "0"
+    assert run("""
+        SELECT has_function_privilege(
+          'empire_crm_membership_login',
+          'public.empire_crm_read_member(text,uuid)', 'EXECUTE'
+        );
+    """) == privilege_before
+    run("""
+        INSERT INTO public.empire_crm_tenant_memberships
+          (tenant_id,subject,role,status,evidence_ref,verified_at)
+        VALUES
+          ('00000000-0000-0000-0000-000000000101',
+           'reviewer:legal-ops-1','legal_identity_reviewer','active',
+           'fixture:independently-verified-reviewer',now());
+        GRANT EXECUTE ON FUNCTION
+          public.empire_crm_read_member(text,uuid)
+          TO empire_crm_membership_login;
+    """)
+    dsn = (f"host={sock} port={port} dbname=crm_membership_fixture "
+           "user=empire_crm_membership_login")
+    membership = EmpireDbCrmMembershipReader(dsn)(
+        "reviewer:legal-ops-1", A,
+    )
+    assert membership is not None
+    assert membership.role == "legal_identity_reviewer"
+    assert membership.can("buyer_entity_contracting_binding") is True
+    assert membership.can("read") is False
+    assert membership.can("admin") is False
+    run("""
+        REVOKE EXECUTE ON FUNCTION
+          public.empire_crm_read_member(text,uuid)
+          FROM empire_crm_membership_login;
+        DELETE FROM public.empire_crm_tenant_memberships
+        WHERE subject='reviewer:legal-ops-1';
+    """)
+
+
+def test_079_adds_read_only_human_principal_reader_on_existing_membership_login(membership_pg):
+    run, sock, port = membership_pg
+    run(file=MIGRATION_079)
+    assert run("""
+        SELECT count(*) FROM public.empire_crm_tenant_memberships
+        WHERE human_principal_active IS TRUE;
+    """) == "0"
+    assert run("""
+        SELECT has_function_privilege(
+          'empire_crm_membership_login',
+          'public.empire_crm_read_human_principal(text,uuid)', 'EXECUTE'
+        );
+    """) == "f"
+    assert run("""
+        SELECT has_table_privilege(
+          'empire_crm_membership_login',
+          'public.empire_crm_tenant_memberships', 'SELECT'
+        );
+    """) == "f"
+
+    run("""
+        INSERT INTO public.empire_crm_tenant_memberships
+          (tenant_id,subject,role,status,evidence_ref,verified_at,
+           human_principal_hmac_sha256,human_principal_evidence_ref,
+           human_principal_verified_at,human_principal_verified_by,
+           human_principal_active)
+        VALUES
+          ('00000000-0000-0000-0000-000000000101',
+           'reviewer:legal-ops-1','legal_identity_reviewer','active',
+           'fixture:membership-reviewer',now(),
+           'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+           'fixture:human-principal-reviewer',now(),'identity-verifier:one',true),
+          ('00000000-0000-0000-0000-000000000101',
+           'collector:buyer-intake-1','operator','active',
+           'fixture:membership-collector',now(),
+           'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+           'fixture:human-principal-collector',now(),'identity-verifier:two',true);
+        GRANT EXECUTE ON FUNCTION
+          public.empire_crm_read_human_principal(text,uuid)
+          TO empire_crm_membership_login;
+    """)
+    dsn = (f"host={sock} port={port} dbname=crm_membership_fixture "
+           "user=empire_crm_membership_login")
+    reader = EmpireDbHumanPrincipalReader(dsn, expected_tenant=A)
+    reviewer = reader("reviewer:legal-ops-1", A)
+    collector = reader("collector:buyer-intake-1", A)
+    assert reviewer is not None and collector is not None
+    assert reviewer["principal_id_hmac_sha256"] != collector["principal_id_hmac_sha256"]
+    assert reviewer["verified_by"] == "identity-verifier:one"
+    assert reviewer["active"] is True
+    assert reader("reviewer:legal-ops-1", B) is None
+    assert reader("unknown:subject", A) is None
+    run("DROP ROLE IF EXISTS crm_human_principal_unbound_079; CREATE ROLE crm_human_principal_unbound_079 LOGIN NOINHERIT;")
+    unbound_dsn = dsn.replace(
+        "user=empire_crm_membership_login", "user=crm_unbound_fixture"
+    )
+    assert EmpireDbHumanPrincipalReader(
+        unbound_dsn, expected_tenant=A,
+    )("reviewer:legal-ops-1", A) is None
+    run("DROP ROLE crm_human_principal_unbound_079;")
+    # A membership with no verified principal is not returned.
+    run("""
+        INSERT INTO public.empire_crm_tenant_memberships
+          (tenant_id,subject,role,status,evidence_ref,verified_at)
+        VALUES
+          ('00000000-0000-0000-0000-000000000101',
+           'operator:without-principal','operator','active',
+           'fixture:membership-only',now());
+    """)
+    assert reader("operator:without-principal", A) is None
+    run("""
+        UPDATE public.empire_crm_tenant_memberships
+        SET human_principal_active=false
+        WHERE tenant_id='00000000-0000-0000-0000-000000000101'
+          AND subject='reviewer:legal-ops-1';
+    """)
+    assert reader("reviewer:legal-ops-1", A) is None
+    run("""
+        UPDATE public.empire_crm_tenant_memberships
+        SET human_principal_active=true
+        WHERE tenant_id='00000000-0000-0000-0000-000000000101'
+          AND subject='reviewer:legal-ops-1';
+    """)
+    # Duplicate active human principals across two accounts are rejected.
+    run("""
+        INSERT INTO public.empire_crm_tenant_memberships
+          (tenant_id,subject,role,status,evidence_ref,verified_at,
+           human_principal_hmac_sha256,human_principal_evidence_ref,
+           human_principal_verified_at,human_principal_verified_by,
+           human_principal_active)
+        VALUES
+          ('00000000-0000-0000-0000-000000000101',
+           'collector:duplicate','operator','active','fixture:duplicate',now(),
+           'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+           'fixture:duplicate-principal',now(),'identity-verifier:three',true);
+    """, check=False)
+    run("""
+        REVOKE EXECUTE ON FUNCTION
+          public.empire_crm_read_human_principal(text,uuid)
+          FROM empire_crm_membership_login;
+        DELETE FROM public.empire_crm_tenant_memberships
+        WHERE tenant_id='00000000-0000-0000-0000-000000000101';
+    """)
+
+
+def test_079_migration_is_held_and_grants_no_reader_or_writer_authority():
+    sql = MIGRATION_079.read_text()
+    assert "PREPARED ONLY" in sql
+    assert "CRM079_MEMBERSHIP_078_REQUIRED" in sql
+    assert "human_principal_hmac_sha256" in sql
+    assert "CREATE UNIQUE INDEX empire_crm_active_human_principal_uq" in sql
+    assert "session_user = 'empire_crm_membership_login'" in sql
+    assert "REVOKE ALL ON FUNCTION" in sql
+    assert "FROM PUBLIC" in sql
+    assert "GRANT EXECUTE ON FUNCTION" not in sql
+    for forbidden in ("CREATE ROLE", "ALTER ROLE", "INSERT INTO", "UPDATE ", "DELETE FROM", "PASSWORD"):
+        assert forbidden not in sql

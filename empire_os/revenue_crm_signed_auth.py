@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+from datetime import datetime, timezone
 import re
 import time
 from dataclasses import dataclass
@@ -201,9 +202,10 @@ class EmpireDbCrmMembershipReader:
     """Dedicated, least-privilege EmpireDB membership lookup for signed CRM.
 
     This does not authenticate a human. Only a separately authenticated issuer
-    may sign user tokens. The reader connects as a dedicated LOGIN that may
-    execute the bounded 041 function but cannot select membership-table rows.
-    On lookup failure or revoked/unknown membership, fail closed.
+    may sign CRM user tokens. The same bounded reader also returns the two
+    isolated reviewer-only roles to their purpose-specific adapters; the CRM
+    token verifier still requires the read permission, so reviewer roles cannot
+    log in to CRM. The dedicated LOGIN cannot select membership-table rows.
     """
 
     DATABASE_LOGIN = "empire_crm_membership_login"
@@ -274,6 +276,15 @@ class EmpireDbCrmMembershipReader:
                                     "gtm:independent-research-review"
                                 )
                             )
+                            # Legal identity review is also a distinct,
+                            # non-CRM permission. SignedCrmTenantVerifier
+                            # continues to require read independently.
+                            or (
+                                membership.role == "legal_identity_reviewer"
+                                and membership.can(
+                                    "buyer_entity_contracting_binding"
+                                )
+                            )
                         )
                     ):
                         return None
@@ -283,6 +294,101 @@ class EmpireDbCrmMembershipReader:
                     return membership
         except Exception:
             # Driver diagnostics can include credentials; never expose them.
+            return None
+
+
+
+class EmpireDbHumanPrincipalReader:
+    """Read one verified human-principal binding through the existing membership LOGIN.
+
+    This does not authenticate a person or create identity evidence. It only
+    returns an already verified HMAC/evidence reference for an exact subject
+    and pinned tenant. The function grant and underlying records remain
+    separately provisioned; no direct membership-table access is granted.
+    """
+
+    DATABASE_LOGIN = EmpireDbCrmMembershipReader.DATABASE_LOGIN
+    SQL = (
+        "SELECT subject, tenant_id, principal_id_hmac_sha256, evidence_ref, "
+        "verified_at, verified_by, active "
+        "FROM public.empire_crm_read_human_principal(%s::text,%s::uuid)"
+    )
+
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        expected_tenant: str,
+        connect_factory: Callable | None = None,
+    ) -> None:
+        self._dsn = str(dsn or "").strip()
+        if not self._dsn:
+            raise ValueError("dedicated human-principal lookup database connection required")
+        try:
+            tenant = str(UUID(str(expected_tenant)))
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise ValueError("canonical human-principal tenant required") from exc
+        if tenant != expected_tenant:
+            raise ValueError("canonical human-principal tenant required")
+        if connect_factory is None:
+            import psycopg
+            connect_factory = psycopg.connect
+        self._connect = connect_factory
+        self._tenant = tenant
+
+    def __call__(self, subject: str, tenant_id: str) -> Mapping[str, Any] | None:
+        if (
+            not isinstance(subject, str) or not _SUBJECT.fullmatch(subject)
+            or tenant_id != self._tenant
+        ):
+            return None
+        try:
+            with self._connect(self._dsn) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("SET TRANSACTION READ ONLY")
+                    cursor.execute("SET LOCAL statement_timeout = '3000ms'")
+                    cursor.execute("SELECT session_user")
+                    identity = cursor.fetchone()
+                    if (
+                        not isinstance(identity, (list, tuple))
+                        or len(identity) != 1
+                        or identity[0] != self.DATABASE_LOGIN
+                    ):
+                        return None
+                    cursor.execute(self.SQL, (subject, self._tenant))
+                    row = cursor.fetchone()
+                    if row is None or len(row) != 7 or cursor.fetchone() is not None:
+                        return None
+                    verified_at = row[4]
+                    if (
+                        row[0] != subject
+                        or str(row[1]) != self._tenant
+                        or not isinstance(row[2], str)
+                        or re.fullmatch(r"[a-f0-9]{64}", row[2]) is None
+                        or not isinstance(row[3], str)
+                        or not row[3].strip()
+                        or len(row[3]) > 1024
+                        or not isinstance(verified_at, datetime)
+                        or verified_at.tzinfo is None
+                        or verified_at.utcoffset() is None
+                        or verified_at > datetime.now(timezone.utc)
+                        or not isinstance(row[5], str)
+                        or not _SUBJECT.fullmatch(row[5])
+                        or row[5] == subject
+                        or row[6] is not True
+                    ):
+                        return None
+                    return {
+                        "subject": subject,
+                        "tenant_id": self._tenant,
+                        "principal_id_hmac_sha256": row[2],
+                        "evidence_ref": row[3].strip(),
+                        "verified_at": verified_at.astimezone(timezone.utc).isoformat(),
+                        "verified_by": row[5],
+                        "active": True,
+                    }
+        except Exception:
+            # Driver diagnostics can contain credentials; never expose them.
             return None
 
 
