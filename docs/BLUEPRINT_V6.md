@@ -37,12 +37,12 @@ Canonical strategy documents:
 - docs/history/VULTR_BILLION_SCALE_ANALYSIS_RECOVERED_2026-09-20.txt — recovered historical strategy evidence only; old numbers/forecasts are not current truth.
 
 Global growth loop:
-SIGNALS → OPPORTUNITY GRAPH → OPPORTUNITY FOUNDRY → MARKET ENTRY → EXPERIMENT → VALIDATION → DISTRIBUTION/GTM → BUYER NETWORK → PAYMENT/FULFILMENT → RECOGNIZED REVENUE → REALIZED GP → ECONOMIC MEMORY → ASTRA → NEXT OPPORTUNITY.
+SIGNALS → OPPORTUNITY GRAPH → OPPORTUNITY FOUNDRY → MARKET ENTRY → EXPERIMENT → VALIDATION → DISTRIBUTION/GTM → BUYER NETWORK → PAYMENT/FULFILMENT → RECOGNIZED REVENUE → REALIZED GP → ECONOMIC MEMORY → ATHENA → NEXT OPPORTUNITY.
 
 
 ## Canonical Architecture Decisions
 - Truth/data plane: EmpireDB PostgreSQL is the canonical production business-data store. `EMPIRE_DATA_BACKEND=empiredb` is the active runtime authority. Historical Supabase project `owbeinlfcfdtwcwrttjy` is legacy/recovery evidence only and must not become a silent production fallback. EmpireOS business modules converge on the vendor-neutral Empire Data Fabric boundary. SQLite remains legacy/cache only.
-- Operating coordinator: Astra. Deterministic/local first; premium AI only when economically justified.
+- Central intelligence and command authority: ATHENA. Existing Astra Executive/observer/board components are preserved as bounded implementation under ATHENA; they are not a competing command authority. Deterministic/local first; premium AI only when economically justified.
 - Execution bus: remain OBSERVE until explicit promotion approval.
 - Public domain: `empire-ai.co.uk` through Cloudflare Tunnel `Empire-AI`.
 - Public gateway: read-only, governed, no settlement/allocation/activation mutation endpoints.
@@ -407,7 +407,7 @@ Candidate engineering changes stop at human approval. Commit/push/merge/deploy, 
 - Launch focus: widen verified buyer volume while waiting for replies, then move real replies through closer → terms → capacity/order → BSC payment → fulfilment → Revenue Truth → learning.
 
 ### Swarm V6 — Governed Parallel Specialist Layer ✅ ACTIVE
-Swarm V6 is the bounded parallel execution/verification layer beneath Astra. It replaces the retired public/file-backed Swarm 3.0 model and runs six specialist lanes: Revenue/Payments, Closer/Outreach, Growth/Conversion, Search/Opportunity, Platform/SaaS and Integration/QA. The runtime continuously feeds deterministic Empire Coder VERIFY work when the queue is idle and writes `runtime/swarm_v6/latest.json`. Swarm V6 has no production mutation, outbound-send, terms-acceptance, fund-movement, payment-confirmation, fulfilment, revenue-recognition or authority-expansion rights. Astra remains commander; governed domain workers retain execution authority. Operating spec: `docs/SWARM_V6_OPERATING_SPEC.md`.
+Swarm V6 is the bounded parallel execution/verification layer under ATHENA's command, using the existing Astra implementation where applicable. It replaces the retired public/file-backed Swarm 3.0 model and runs six specialist lanes: Revenue/Payments, Closer/Outreach, Growth/Conversion, Search/Opportunity, Platform/SaaS and Integration/QA. The runtime continuously feeds deterministic Empire Coder VERIFY work when the queue is idle and writes `runtime/swarm_v6/latest.json`. Swarm V6 has no production mutation, outbound-send, terms-acceptance, fund-movement, payment-confirmation, fulfilment, revenue-recognition or authority-expansion rights. ATHENA remains the central commander; existing Astra runtime components are bounded implementation, and governed domain workers retain their separately defined execution authority. Operating spec: `docs/SWARM_V6_OPERATING_SPEC.md`.
 
 ### Multi-Niche GTM Swarm Extension ✅ LOCAL/TESTED
 Historical GTM-swarm and agency-revenue blueprints have been reconciled into the current architecture rather than restored wholesale. Native `empire_os/gtm_swarm_v6.py` now provides per-niche ICP/metro/channel/threshold configuration, intent-driven micro lead-magnet selection, evidence-backed score gating, governed outbound handoff and engagement rescoring. `empire_os/gtm_offer_strategy.py` adds evidence-first niche tiering, technical-demo/pre-nurture planning and high-ticket offer framing without inventing price/ROI. LangGraph, Redis, PostHog, Lago/OpenMeter, Authentik/Keycloak and Playwright/FFmpeg remain optional adapters gated by measured need. Solana/USDC, firewall-bypass proxy tactics, synthetic benchmarks and legacy Swarm 3.0 remain retired. Reconciliation: `docs/GTMSWARM_V4_SALVAGE_2026-09-20.md`.
@@ -416,8 +416,8 @@ Content Distribution Automation ⏳ deferred until first-revenue proof: recover 
 GPU Video Worker ⏳ deferred infrastructure slice: video capture/render/generation will execute on an isolated GPU worker, while EmpireOS remains the control plane for manifests, evidence, queues, governance and telemetry. GPU availability must never block the revenue engine; workers are replaceable/provider-agnostic and return immutable artifacts to the canonical system.
 
 
-### Phase 4 — Astra Operating Layer ← CURRENT
-Astra becomes the top coordinator for business priorities, agent routing, bottleneck detection, expected-value decisions, resource allocation, cost control and approval policies. Premium AI is used only when expected value justifies the cost.
+### Phase 4 — ATHENA Operating Layer ← CURRENT
+ATHENA is the central coordinator for business priorities, agent routing, bottleneck detection, expected-value decisions, resource allocation, cost control and approval policies. Existing Astra observer, decision and operating-board components are preserved as bounded implementation under ATHENA. Premium AI is used only when expected value justifies the cost.
 
 Agentic Intelligence Control Plane V1 ✅ local/tested foundation: Empire now separates grounding, perception, temporal world model, memory, goals, planning, model routing, specialists, deliberation, independent verification, simulation, external policy, typed execution, runtime safety, learning, self-improvement, evaluation, agent identity and cognitive audit. The system does not claim proven human-level AGI/ASI; legacy `agi_*` naming grants no authority. Cognitive packets persist evidence/decision summaries rather than private chain-of-thought and cannot execute while OBSERVE.
 
@@ -733,7 +733,7 @@ Production repositories, provider credentials, trusted keys, migrations and cons
 - Self-improving landing pages, Whale Hunter, Storm Chaser, Satellite Scout, high-ticket cinematic demos and pay-per-call.
 - Partner/affiliate, done-for-you ads + SEO, agency white-label and private-data/whale-data concepts.
 - Treasury/commercial proof, on-chain verification, crypto billing and agent commerce — upgraded onto current USDT/BSC + governed architecture.
-- Hermes remains useful as a specialist agent/prompt layer; Astra is the operating coordinator above agents.
+- Hermes remains useful as a specialist agent/prompt layer; ATHENA is the central command authority above the existing agent workforce.
 
 ## Retire from Active Architecture
 - Solana/USDC/Phantom/Anchor/Solana Pay/Helius settlement paths.
