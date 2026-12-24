@@ -131,7 +131,7 @@ No candidate is activated by being present in Git.
 
 | Capability / system | Canonical owner to preserve | Current evidence and gap |
 |---|---|---|
-| Executive intelligence and command | **ATHENA**, per current founder direction | Existing source and architecture records also refer to Astra Executive. Resolve whether Astra is a legacy implementation, subordinate component or alias; do not create a second coordinator or silently rename/replace it. |
+| Executive intelligence and command | **ATHENA is the central intelligence and command authority**, per founder direction dated 24 December 2026. | Existing Astra Executive code and older documents are preserved as pre-existing implementation. Map Astra under ATHENA as a bounded component/compatibility path; it is not a competing or peer command authority. Do not duplicate, silently delete or silently replace it. |
 | Cognitive architecture | Existing AGI control plane and orchestrator | Source contracts exist; full cross-system runtime integration remains to be verified. |
 | Knowledge and reasoning | G-Brain | The connected `g-brain` repository is a Git-backed Markdown knowledge store. A supported, authenticated runtime API/adapter was not established by this audit. |
 | Durable memory and continuity | MEMOS | Canonical ownership is established in the architecture. No MEMOS repository or direct runtime adapter was identified in the inspected repository inventory. `agi_memory.py` is retrieval-only, not persistence. |
@@ -207,7 +207,7 @@ OpenCode Go Plus has not been purchased or configured in this workstream. Preser
 
 | Priority | Gap | Required next action | Promotion condition |
 |---|---|---|---|
-| P0 | ATHENA vs Astra command-owner references | Reconcile founder command authority against existing Astra code/docs; record one owner and any subordinate/legacy boundary. | One authoritative command path; no duplicate executive. |
+| P0 | Astra implementation mapping under ATHENA | Document the exact relationship between existing Astra Executive code/contracts and ATHENA's central command role; preserve existing behavior and interfaces while removing any ambiguity about authority. | One ATHENA command authority, one mapped implementation path, no parallel executive. |
 | P0 | MEMOS persistence interface | Recover canonical MEMOS repository/API/schema and verify tenant-scoped read/write, retention, export and deletion receipts. | Authenticated owner-confirmed round-trip and cross-tenant negative tests. |
 | P0 | G-Brain runtime interface | Recover actual runtime owner/API and verify source-linked retrieval, provenance and permissions. | Owner-confirmed read canary and access-boundary tests. |
 | P0 | OLATH DB interface | Resolve canonical spelling and retrieve schema/API, experiment and dataset contracts. | Owner-confirmed structured record/read-back and lineage tests. |
