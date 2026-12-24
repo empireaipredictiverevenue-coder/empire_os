@@ -32,7 +32,7 @@ def membership_pg():
         sock.mkdir(mode=0o700)
         data = root / "db"
         initialized = subprocess.run(
-            [str(BIN / "initdb"), "-D", str(data), "-A", "trust",
+            [str(BIN / "initdb"), "-D", str(data), "-U", "ubuntu", "-A", "trust",
              "--no-locale", "-E", "UTF8"],
             capture_output=True, text=True, timeout=20,
         )
