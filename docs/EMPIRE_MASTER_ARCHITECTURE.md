@@ -446,8 +446,11 @@ of agents.
 
 Canonical hierarchy:
 
-**Founder → Astra Executive → Department → Specialist Agent/Tool → Control Fabric
-→ Governed Action → Observed Outcome → Predictive Cloud / Economic Memory.**
+**Founder → ATHENA (central intelligence and command authority) → existing Astra Executive implementation → Department → Specialist Agent/Tool → Control Fabric → Governed Action → Observed Outcome → Predictive Cloud / Economic Memory.**
+
+The existing Astra Executive code and interfaces are preserved as a bounded
+implementation component under ATHENA. They do not establish a second or peer
+command authority.
 
 Canonical departments:
 - Strategy & Executive
