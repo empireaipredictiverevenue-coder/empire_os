@@ -203,6 +203,30 @@ References:
 
 OpenCode Go Plus has not been purchased or configured in this workstream. Preserve the founder's plan to consider it after payment; do not incur spend now. Hermes must not become a second memory system, skill registry, scheduler, command authority or agent workforce.
 
+## 8.1 Multi-model inference portfolio
+
+The founder's candidate portfolio includes Qwen, GLM, DeepSeek (including separately evaluated abliterated variants), Muse Glimmer 1.5 and additional models selected by future research. These are candidate models to evaluate, not a claim that each is installed, available through a current provider, or approved for production.
+
+Integration boundary:
+- Existing ModelRegistry owns canonical model identity, version, provider metadata, licence and eligibility.
+- Existing ModelRouter / IntelligenceRouter select the model capability and route.
+- EIF executes the selected inference workload and returns execution evidence.
+- ATHENA coordinates task selection and evaluates the result; model choice never changes execution authority.
+- Predictive Cloud and Quant Brain remain the owners of forecasting, mathematical evaluation and calibration.
+
+Use a shared, versioned benchmark suite with independently labelled and held-out cases. Evaluate each model by task class: general reasoning, coding, research, structured extraction, multimodal understanding, tool-call reliability and domain-specific prediction support. Record:
+- task success and severity-weighted error;
+- evidence grounding, citation correctness and unsupported-claim rate;
+- calibration and uncertainty quality;
+- false-refusal and missed-boundary rates, measured against an explicit policy test set;
+- prompt-injection and adversarial robustness;
+- structured-output and tool-call validity;
+- latency, throughput, context limits, memory/VRAM and resource consumption;
+- privacy/residency, provider retention, licence and permitted commercial use;
+- cost per independently verified successful task.
+
+"Uncensored" is not a quality metric and does not grant authority. Measure whether a model handles permitted requests accurately without unnecessary refusal while still respecting security, privacy, legal and execution-policy boundaries. Do not select or promote a model solely because it is less restrictive, scores well on synthetic examples or performs well on one benchmark.
+
 ## 9. Priority capability gaps
 
 | Priority | Gap | Required next action | Promotion condition |
