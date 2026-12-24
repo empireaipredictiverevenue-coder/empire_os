@@ -75,7 +75,7 @@ Canonical rule:
 - [x] No current AGI/ASI availability claim
 - [x] Intelligence level does not inherit execution authority
 - [x] AGI Control API exposes intelligence architecture and route preview
-- [x] Astra Executive plan steps request intelligence capability, not model/provider
+- [x] ATHENA plan steps (implemented through existing Astra Executive interfaces) request intelligence capability, not model/provider
 - [x] Intelligence Router registered in Control Fabric
 - [x] Intelligence Router assigned to Strategy, R&D and Engineering departments
 - [x] Architecture regression locks router authority to OBSERVE
@@ -88,6 +88,33 @@ Canonical rule:
 
 Canonical architecture:
 `docs/INTELLIGENCE_ROUTER_ARCHITECTURE.md`
+
+## AGI / World Model / JEPA integration — ACTIVE / RESEARCH
+
+Canonical source documents:
+- `docs/AGI_INTELLIGENCE_ARCHITECTURE.md` — detailed 19-stage cognitive/agentic decomposition.
+- `docs/EMPIRE_WORLD_MODEL_AND_INTELLIGENCE_INTEGRATION_V1.md` — World Model, JEPA, IFOR/EIF/IFOS and Predictive Cloud integration contract.
+- `docs/agi/EMPIRE_AGI_ARCHITECTURE_RECONCILIATION.md` and `docs/agi/EMPIRE_AGI_23_SKILL_PORTFOLIO.md` are in open draft PR #181; its ten strategic layers and 23 capability/skill topics are not yet merged.
+
+Founder command-authority direction (24 December 2026):
+**ATHENA is the central intelligence and command authority across Empire AI.** Preserve the existing Astra Executive implementation and interfaces as bounded components under ATHENA; Astra is not a peer or competing command authority. Do not create a second executive.
+
+Architecture levels — keep distinct:
+- 10 strategic architecture layers.
+- 23 lesson-derived AGI capabilities / candidate skills mapped across those layers; these are not 23 separate architecture layers or runtime services.
+- 19-stage detailed cognitive/agentic decomposition beneath the strategic layers.
+
+Existing evidence:
+- [x] Wave 26 active World-Model learner and Wave 27 scientific-agent/falsification handoff recovered; historical synthetic results and limitations recorded in the 24 December capability-gap audit. Original isolated source recovery remains blocked pending out-of-band verification of the old server host key.
+- [x] World Model V1 read-only opportunity projection exists on open draft PR #185, reusing Opportunity Radar, Factory Intake, Evidence Router and Opportunity History; 13 focused test methods; EmpireOS CI run 50402705786 passed. PR remains unmerged and not production-activated.
+- [x] The 18 December architecture note defines the wider physical, spatial, natural, social, scientific, digital and commercial World Model scope and JEPA research tracks.
+- [ ] Recover the original Wave 26/27 source worktree and reproduce the historical experiments after the old server identity is verified; do not bypass SSH host-key checks.
+- [ ] Establish a reproducible JEPA experiment with rights-cleared data, pinned checkpoints, leakage-safe splits, baselines, calibration, OOD/falsification tests and cost measurements. No JEPA training implementation or production checkpoint is currently verified.
+- [ ] Integrate the current World Model projection only through the existing canonical owners and after the existing draft PR receives its required approval; no new database, memory store, world-model service or timer.
+- [ ] Recover the actual MEMOS source/API and verify its relationship to EmpireDB and the bounded OLATH connection contract. Keep MEMOS, G-Brain, OLATH and Economic Memory as distinct owners.
+- [ ] Preserve IFOR as the wider intelligence system, EIF as the internal inference-execution capability and IFOS as a separate standalone product. Do not merge their repositories or release identities.
+
+Detailed source reconciliation and gap register: [PR #181 capability-gap audit](https://github.com/empireaipredictiverevenue-coder/empire_os/blob/founder/empire-agi-skills-draft-20261212/docs/agi/EMPIRE_AI_CAPABILITY_GAP_AUDIT_20261224.md). This is a draft evidence document, not a merge or activation approval.
 
 ## Quant Brain / Decision Verification — ACTIVE
 
@@ -179,7 +206,7 @@ Predictive Cloud truth rule:
 
 Operating model:
 **Sensor Mesh → Opportunity Radar → Research → Opportunity Factory → Predictive
-Cloud/Quant → Astra → AI research/plan/build → GTM/conversation → payment/
+Cloud/Quant → ATHENA → AI research/plan/build → GTM/conversation → payment/
 fulfilment → verified outcome → Economic Memory → next opportunity.**
 
 Already implemented:
@@ -235,10 +262,12 @@ Autonomy target:
 - [ ] Founder involvement is reserved for genuine consequential gates
 - [ ] System keeps pursuing evidence-backed commercial opportunities while founder is away
 
-## Astra Executive / Department Operating System — ACTIVE
+## ATHENA Command / Existing Astra Executive & Department Operating System — ACTIVE
 
 Canonical organization:
-**Founder → Astra Executive → Department → Agent/Tool → Control Fabric → Outcome.**
+**Founder → ATHENA (central intelligence and command authority) → Department → Agent/Tool → Control Fabric → Outcome.**
+
+The existing Astra Executive code and interfaces remain preserved as bounded implementation under ATHENA where applicable; they do not establish a second or peer command authority.
 
 - [x] Astra Executive world-state / goal / plan / delegation foundation — CODED
 - [x] Typed memory scope attached to executive plan steps — CODED
