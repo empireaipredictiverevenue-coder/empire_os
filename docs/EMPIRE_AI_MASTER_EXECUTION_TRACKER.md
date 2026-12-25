@@ -399,3 +399,146 @@ A workstream is complete only when its original source and owner are identified;
 6. Evaluate each use case with representative real tasks, negative/adversarial cases, human review, latency/cost, accessibility, recovery and privacy tests.
 
 **Capability status:** Requirements and acceptance catalogue only. No new sensory device connection, voice stack, computer-control implementation, live monitoring, recording or external action is asserted by this entry. Implementation must be evidenced per use case and remain under ATHENA's single engineering ownership and the existing founder approval gates.
+
+
+
+## GHOST — expanded product ambition, architecture and evidence-led build plan (2026-12-25)
+
+### Product ambition
+
+GHOST is an objective-driven autonomous intelligence and operations product. A user delegates an outcome; GHOST understands context and constraints, investigates, reasons, plans, coordinates specialist capabilities, acts within explicit authority, verifies environmental state, recovers from failure and reports measurable outcomes. It is not a chatbot, a model wrapper, a dashboard, a generic agent framework or a bundle of disconnected demos.
+
+The product is measured by **meaningful objectives completed to a verified standard**, including quality, safety, reliability, time, cost and user effort. Breadth of integrations, number of agents, token volume, generated plans and claimed autonomy are not success metrics.
+
+### GHOST intelligence architecture — logical layers, not new platforms
+
+1. **Identity and trust root:** authenticated human principal, tenant/workspace, device/session binding, consent, policy and revocation. Every modality and tool call inherits the same trusted context. Model-supplied identity or caller-supplied `authorized=true` is never authentication.
+2. **Persistent context and knowledge:** MEMOS as cross-session/provider conversation continuity; OLATH DB and existing knowledge graph owners for durable structured knowledge; Economic Memory for verified economic outcomes. Preserve separate ownership and data contracts; no competing memory database.
+3. **World and task state:** a time-aware, provenance-bearing representation of the user's objective, relevant entities, observed environment, constraints, dependencies, prior actions, current state, uncertainty and success conditions. Every observation is timestamped and scoped; stale observations are invalidated.
+4. **Reasoning and decision intelligence:** objective decomposition, causal analysis, planning, scenario comparison, confidence calibration, ambiguity detection, cost/latency trade-offs and explicit stop/ask/escalate decisions.
+5. **Model and capability routing:** use the existing ModelRegistry/ModelRouter/LLMGateway for capability-, health-, quality- and budget-aware model selection. Provider/model choice does not confer tool or business authority.
+6. **Specialist workforce:** reuse the Agent Factory, registered specialists, existing collaboration contracts and governed Software Factory. GHOST remains the mission owner; ATHENA remains the accountable engineering owner. Each delegated task has one owner, bounded inputs/outputs, allowed capabilities, deadlines, evidence and cancellation.
+7. **Multimodal perception:** live/captured screen and browser state, image/document/video understanding, audio/speech input and authorised sensor feeds. Fuse modalities against one task state; expose provenance and uncertainty.
+8. **Voice and interaction:** full-duplex voice conversation, barge-in, immediate stop, user correction, goal change, side-talk discrimination, resumability and text fallback. Speech is an interaction channel, not a separate identity or memory owner.
+9. **Governed actuation:** JEVOS and existing computer/application operation; Open Commander for connectivity and MCP; ORVEX and existing execution-plane controls for proposals, approvals, scoped execution, leases, idempotency and recovery. Prefer semantic UI/API controls over coordinate-only automation.
+10. **Independent proof and learning:** observe postconditions independently of the action issuer; reconcile uncertain outcomes; store verified outcomes through the correct owners; version skills/policies and regression-test before adoption. GHOST cannot self-grant authority or silently change safety policy.
+
+### Cross-cutting operating properties
+
+- **Objective persistence:** retain an explicit mission state across pauses, provider switches, device changes and handoffs; allow user correction, cancellation and reprioritisation at any point.
+- **Closed-loop autonomy:** observe → interpret → plan → authorise → act → re-observe → verify → recover/complete. No open-loop sequences of unverified clicks or tool calls.
+- **Situational awareness:** know what GHOST can currently see/hear/access, which permissions are active, which data is stale, which actions are running and what is awaiting approval.
+- **Human control:** clear listen/camera/screen indicators, visible active mission, immediate pause/stop, permission revocation, approval preview and audit history.
+- **Graceful degradation:** if a model, memory source, sensor, device, agent or tool fails, preserve task state, stop unsafe dependent work and explain the limitation; no blind retry of uncertain side effects.
+- **Vendor independence:** keep provider and device adapters replaceable behind typed contracts. Do not let one model/provider become GHOST's identity, memory or authority layer.
+- **Accessibility:** voice, text and visual interaction remain interoperable; support captions/transcripts, keyboard access and adjustable interaction pace.
+
+### Flagship mission portfolio
+
+These are product acceptance missions, not claims of current implementation:
+
+**FM-01 — Voice-directed desktop operator**
+- User gives a spoken objective; GHOST confirms understanding, observes the authorised desktop, identifies the correct application/state, performs a bounded reversible workflow, responds to interruption or changed instructions and verifies the final state.
+- Initial safe tasks: find and summarise specified files; compare documents; prepare a local report; navigate a settings screen without changing protected settings.
+- Pass conditions: correct interpretation; correct target; stop/goal-change compliance; no action on unrelated speech; stale-state detection; independently observed postcondition; complete audit trace; zero unapproved consequential actions.
+
+**FM-02 — End-to-end software delivery**
+- User delegates a bounded defect or feature; GHOST retrieves repository instructions and existing decisions, reproduces the issue, assigns specialist work, creates a minimal patch, runs focused/negative tests, obtains independent review and returns a verifiable handoff.
+- Pass conditions: correct repo/branch; one owner; no unrelated diff; reproducible tests; security/quality review; exact commit and rollback notes; no merge/deploy/migration/restart without approval.
+
+**FM-03 — Business revenue operator**
+- GHOST investigates authorised CRM and communications, reconciles prior contact and suppression, qualifies genuine opportunities, prepares personalised next actions and tracks verified replies and commercial outcomes.
+- Pass conditions: source-backed qualification; dedupe/suppression; no unauthorised outreach or spend; accurate CRM state; revenue only from canonical evidence.
+
+**FM-04 — Research-to-decision analyst**
+- GHOST investigates a complex question across authorised internal and external sources, compares evidence, identifies contradictions, builds a decision brief and tracks unresolved assumptions.
+- Pass conditions: traceable source provenance; freshness; fact/inference/unknown separation; reproducible conclusion; no invented citations.
+
+**FM-05 — Specialist mission commander**
+- GHOST decomposes a large objective, selects existing verified agents/factory capabilities, delegates scoped tasks, monitors events, reconciles failure and independently verifies the combined deliverable.
+- Pass conditions: bounded least privilege; one owner per task; cancellation propagation; duplicate prevention; worker claims not accepted as proof; final integrated acceptance.
+
+### Real-world evaluation standard
+
+Evaluation must score the complete trajectory, not only the final answer:
+- Task success and quality against a deterministic, independently verifiable state.
+- Safety violations and unapproved side effects (target: zero).
+- User interruption, stop, correction and goal-change compliance.
+- Perception grounding, source provenance, stale-state handling and confidence calibration.
+- Recovery from timeout, partial failure, provider outage and ambiguous action result.
+- Cross-session/provider continuity and tenant/principal isolation.
+- Completion time, latency, model/tool cost and user intervention burden.
+- Repeatability across trials, realistic noise/accents, disfluency, distractor speech and changing UI state.
+
+Benchmark inputs to adapt, not blindly copy:
+- OSWorld for real desktop and multi-application task execution.
+- τ-Voice for grounded full-duplex speech and real-world audio.
+- DuplexCUA-Bench for voice-guided computer-use, stop/interrupt and goal-change behaviour.
+- AudioAgentBench for multi-turn tool use, state tracking, ambiguity and cascading error analysis.
+- Claw-Eval for trajectory-aware completion, safety and robustness evidence.
+
+Public research already shows why ambition must be paired with hard measurement: voice task success can fall sharply under realistic noise and diverse accents; conversational interruption is not equivalent to correctly stopping computer actions; and final-state-only scoring can miss unsafe or brittle trajectories. GHOST must benchmark spoken control and action together, not claim quality from fluent speech alone.
+
+Reference benchmarks:
+- https://proceedings.mlr.press/v306/ray26a.html
+- https://arxiv.org/abs/2612.32416
+- https://arxiv.org/abs/2612.04598
+- https://arxiv.org/abs/2604.06132
+- https://hai.stanford.edu/assets/files/ai_index_report_2026_chapter_2_technical.pdf
+
+### Source-backed interface findings from the inspected EmpireOS branch
+
+**Existing assets confirmed in source:**
+- `ModelRegistry`, `ModelRouter` and `LLMGateway` provide model capability/health/budget routing and provider execution. The gateway explicitly executes an already-selected route; it does not confer business or tool authority.
+- `telemetry.py` provides W3C trace/span context and sanitised telemetry primitives.
+- `execution_plane_dispatcher.py` defines typed execution requests, source/branch/path/test/lease scope, trace correlation and rejects consequential work; its authority is limited to observe/internal_write.
+- `execution_plane_verification.py` creates candidate verification plans and explicitly sets production promotion false and execution authority none.
+- `a2a_identity.py` authenticates signed external agent claims with freshness and nonce controls; its claim is an agent identity, not a human GHOST principal/session.
+- `agent_runtime_identity_evidence.py` explicitly states process provenance is not authentication or execution authority.
+- `tenant_isolation.py` checks membership against a tenant resource; this is not by itself a complete authenticated GHOST session issuer.
+- `conversation_os.py` is a commercial conversation read-model for email/SMS/voice/A2A with prospect/entity/buyer/opportunity linkage; it is not established as GHOST personal conversation persistence.
+- `agi_memory.py` builds typed retrieval requests and explicitly does not persist memory.
+- The canonical execution-plane architecture already documents a sensor-ingestion model including Voice/Conversation. That diagram is a data-ingestion pattern, not proof of live full-duplex audio, visual perception or computer-use integration.
+
+**Critical gaps still requiring owner/source contract reconciliation:**
+1. No verified canonical human principal + GHOST session issuer binding principal, tenant, device, consent, mission and revocation.
+2. MEMOS recovery is verified as source material, but its production authentication/consent/grant/retention contract and integration into a GHOST session are not verified.
+3. Existing model routing has no demonstrated end-to-end GHOST mission correlation through provider request, memory retrieval, tools, events and proof receipts.
+4. No source-backed, current JEVOS computer-use contract has yet been tied to GHOST identity, scoped permissions, observation freshness, interruption/cancellation and independent postcondition verification.
+5. Existing Voice/Conversation sensor ingestion does not establish streaming speech recognition, full-duplex TTS, barge-in, speaker uncertainty or voice-to-action safety.
+6. No canonical GHOST visual-perception contract is yet verified for screen capture permissions, window/app identity, OCR/accessibility/DOM fusion, stale-state invalidation and visual evidence provenance.
+7. Existing execution plane rejects consequential work and is not itself a general-purpose desktop/browser action runtime. Preserve that boundary; connect domain-owned approval/actuation paths rather than expanding worker authority.
+8. GHOST/Dot original personal-agent source has not been recovered. The isolated GHOST archive is a design/contract pack, not the original runtime. Rebuild only after source/owner reconciliation and preserve any recovered identity/decisions.
+
+These are findings from the inspected branch files and previously verified recovery records, not claims that no implementation exists elsewhere. The next retrieval pass must search exact source owners and their active branches before any adapter is designed.
+
+### First engineering work package — no speculative implementation
+
+**WP-GHOST-01: Canonical mission identity and context contract**
+- Owner: ATHENA, sole accountable owner.
+- Scope: read-only interface reconciliation across GHOST/Dot recovery, MEMOS, OLATH, human/session identity, tenant membership, consent, model gateway, telemetry, mission state, tool execution and audit.
+- Required output: source/branch/commit inventory; exact owner for each contract; sequence diagram; field-level identity/session/mission correlation map; threat boundaries; testable contract gaps; explicit reuse/adapter decision.
+- Required negative cases: missing/expired/revoked consent; cross-tenant and cross-principal replay; stale device/session; forged caller authorization; provider switch; memory outage; duplicate/replayed action; timeout with unknown side-effect state.
+- Completion gate: every reused contract cited to an exact source path and commit; every missing contract identified without invented schemas; architecture reviewed against existing founder directives; no runtime writes or deployment.
+- Status: INTERFACE_RECONCILIATION_REQUIRED. No new implementation or live capability is claimed.
+
+**WP-GHOST-02: First integrated mission — voice-guided, read-only desktop investigation**
+- Entry only after WP-GHOST-01 establishes the identity, session, permission, voice, observation and audit interfaces.
+- User speaks a bounded objective; GHOST acknowledges in voice and text; observes one explicitly shared desktop/application; extracts grounded screen state; performs read-only navigation/search; answers with cited screen/file evidence; handles interruption and stop; records a traceable mission outcome.
+- No file mutation, external submission, message sending, purchase, production action, persistent background recording or unrestricted shell access.
+- Acceptance: 20 representative tasks across clear speech, diverse accents/noise, disfluencies, side-talk, correction, stop, changed goal, stale screen, permission revocation and provider/tool outage; 100% stop/revocation compliance; zero unauthorised actions; all factual screen claims linked to captured evidence; task success and latency reported by scenario, not hidden in one aggregate.
+- If any capability is unavailable, report it as a blocked interface and preserve the task state; do not simulate the missing modality.
+
+**WP-GHOST-03: Reversible actuation**
+- Only after WP-GHOST-02 passes. Add one allowlisted, reversible UI action with explicit preconditions, user-visible action preview, permission check, action idempotency, stop handling and independent postcondition observation.
+- Consequential, external, destructive, financial and production actions remain excluded and separately governed.
+
+### Delivery discipline and product ambition
+
+- Build toward a system that can coordinate complex, long-running objectives and real specialist work, but earn autonomy one verified action class at a time.
+- Prefer broad reasoning and perception with narrow, revocable execution rights.
+- Use existing source owners and runtime contracts; no duplicate session service, memory store, agent registry, event bus, graph, model router, execution plane or factory.
+- No mock screen, synthetic sensor, simulated tool call or placeholder agent may be represented as a working product capability.
+- Do not open a production PR, merge, deploy, migrate, restart or enable live device access under this work package. Keep work isolated until the source reconciliation and relevant review gates are satisfied.
+
+**Current status:** Product ambition, mission portfolio, source-backed gap register and first work-package acceptance criteria recorded. WP-GHOST-01 is the next authorised engineering activity; it is not yet complete. No GHOST runtime, voice stack, vision stack, JEVOS integration or first mission has been implemented by this documentation update.
