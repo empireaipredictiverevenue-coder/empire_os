@@ -25,7 +25,9 @@ This tracker records delivery state and evidence. The repository already contain
 |---|---:|---|---|---|
 | P0.1 | P0 | Canonical source baseline | Advanced EmpireOS branch identified at baseline commit above. `main` and advanced branch are divergent: advanced branch is 4,886 commits ahead and 2 behind. | IN PROGRESS |
 | P0.2 | P0 | Divergence reconciliation | The two commits unique to `main` add then revert the same BTMI readiness file. No merge is justified by those changes; preserve both histories and verify the compare again before any integration decision. | EVIDENCE RECOVERED |
-| P0.3 | P0 | Existing owner records | Founder Directive OS and Agent & Tool Execution Plane architecture are recovered. This tracker is a workstream index, not a replacement for the canonical Master Execution Ledger. | IN PROGRESS |
+| P0.3 | P0 | Existing owner records | Canonical checklist `docs/MASTER_REMAINING_CHECKLIST.md` and parser/API are present. The checklist contains 884 items (597 checked, 287 open) but is marked last reviewed 2026-10-17; counts and checked states are historical, not current completion proof. | RECOVERED — REVALIDATION REQUIRED |
+| P0.4 | P0 | Existing AgentOS source | Advanced branch contains 74 agent source modules under `empire_os/agents/` (plus SOUL/skill assets), a typed worker/execution plane, identity evidence, AGI control/memory contracts, Graphify adapters and six `factory_hybrid_*` modules. These are source inventories, not proof of all agents or factories being live. | SOURCE RECOVERED |
+| P0.5 | P0 | Factory boundary | Existing software-factory foundation is the execution-plane → governed worker → disposable workspace → mutation backend → path enforcement → focused tests → proposal branch → independent verification flow. SkillForge is an observe/review-only skill catalogue. The six Hybrid Factory modules are fail-closed transition/quality/worker guards, not a complete autonomous factory by themselves. | PARTIAL IMPLEMENTATION — INTEGRATION PROOF OPEN |
 | P1 | P1 | ATHENA source and authority | Founder-approved ownership: ATHENA is sole accountable architect/engineering owner. Original ATHENA implementation/runtime source has not yet been conclusively located. | BLOCKED — SOURCE RECOVERY |
 | P2 | P2 | Agent Factory | Skills Forge source and governed review workflow are recovered. Complete factory lifecycle, canonical registry, identity, permissions, orchestration and runtime proof remain to be reconciled. | INCOMPLETE |
 | P3 | P2 | Software Factory | Existing EmpireOS execution-plane architecture and worker contracts are recovered. End-to-end factory lifecycle and actual worker execution/runtime proof remain incomplete. | INCOMPLETE |
@@ -39,10 +41,11 @@ This tracker records delivery state and evidence. The repository already contain
 
 1. Reconfirm the exact advanced-branch head and current `main` comparison.
 2. Reconcile repository-level instructions and the canonical checklist/parser/API. Retrieve the current production checklist and runtime progress artifacts from their actual deployment source; do not infer live state from this historical Git snapshot.
-3. Build a source-to-component map for ATHENA, Agent Factory and Software Factory: repository, branch, commit, path, owner, interfaces, tests, runtime evidence and unresolved dependencies.
-4. Inspect existing Agent Factory and Software Factory modules already present in the advanced branch before proposing any code change.
-5. Preserve all existing branches and dirty worktrees. Use a dedicated task branch and scoped commits.
-6. Start implementation only after the original component and smallest safe change are identified.
+3. Build the source-to-component map for ATHENA, Agent Factory and Software Factory using the recovered paths, interfaces, tests and owner records.
+4. Reconcile the 74 agent source modules, SOUL assets, registry definitions and runtime identities without summing overlapping catalogues or equating declarations with running instances.
+5. Inspect existing Agent Factory and Software Factory components and their focused tests before proposing any code change.
+6. Preserve all existing branches and dirty worktrees. Use a dedicated task branch and scoped commits.
+7. Start implementation only after the original component and smallest safe change are identified.
 
 ## Completion evidence required
 
