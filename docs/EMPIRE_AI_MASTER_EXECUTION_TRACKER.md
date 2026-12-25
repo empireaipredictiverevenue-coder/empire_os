@@ -219,3 +219,107 @@ A workstream is complete only when its original source and owner are identified;
 - Release evidence distinguishes source complete, tests passed, independently reviewed, founder-approved and live.
 
 **Current state:** Founder has authorised reconstruction of the existing Dot product as GHOST under the constraints above. This is an implementation direction, not a claim that GHOST has been rebuilt. Original Dot source remains unlocated. No application code or production runtime has been changed by recording this decision.
+
+
+## Founder enhancement directive — GHOST qualities and capability standard (2026-12-25)
+
+**Objective:** Reconstruct Dot as GHOST and raise it to a dependable, high-agency personal AI operator: context-aware, deeply capable, consistent across models, useful across modalities, and able to complete governed work end-to-end. Capability must be earned through verified interfaces and evidence; do not simulate capabilities or claim integrations that are not connected.
+
+### Product qualities — acceptance standards
+
+1. **Continuity:** remembers approved long-term context through MEMOS; retrieves the right evidence; distinguishes facts, preferences, decisions, hypotheses and stale information; respects corrections and deletion/retention rules.
+2. **Identity consistency:** one GHOST identity and one canonical conversation across Gemini, Claude and future providers. Provider changes must not change its relationship, permissions, memory or active task.
+3. **High-quality reasoning:** decomposes complex goals, identifies dependencies and constraints, checks assumptions, performs calculations, compares alternatives and states uncertainty. Uses deterministic tools for deterministic work; models do not invent facts or results.
+4. **Execution ownership:** carries tasks through retrieve → understand → plan → execute → verify → correct → report, within granted permissions. Reports evidence, partial completion and blockers accurately.
+5. **Proactivity with restraint:** surfaces relevant risks, missed commitments, deadlines and useful next actions from authorised context. No unsolicited external action, message, spend, publication or permission change.
+6. **Personalisation without drift:** adapts to the user's established working style and priorities while preserving explicit decisions and not overfitting transient instructions.
+7. **Truthfulness and calibration:** labels sourced facts, inferences, estimates and unknowns; cites internal evidence where available; never fabricates tool use, progress, memory or completion.
+8. **Security by design:** least privilege, tenant isolation, consent-aware memory, secret isolation, prompt-injection resistance, auditable approvals and fail-closed execution.
+9. **Resilience:** handles provider outages, timeouts, rate limits, partial tool failures and restarts without losing task state, duplicating side effects or silently changing plans.
+10. **Performance and cost discipline:** route by task quality, latency, capability and budget; use cheaper deterministic/local paths when suitable; escalate model effort only when justified.
+11. **Accessibility and usability:** concise by default, deeper detail on demand; supports text first and adds voice, image, document and other modalities through tested interfaces.
+12. **Recoverability and portability:** versioned source/contracts/configuration, reproducible builds, exportable records, verified backups, documented restore and rollback. No single provider or desktop session is a single point of failure.
+
+### Capability portfolio
+
+**A. Personal intelligence and memory**
+- User-approved profile and preference retrieval through MEMOS.
+- Conversation search, summarisation, project context and decision recall with provenance.
+- Cross-provider continuity, correction precedence, temporal context and stale-memory detection.
+- Task and commitment tracking with explicit status and evidence.
+- Context minimisation: retrieve only what is relevant and authorised.
+
+**B. Executive and operational work**
+- Goal decomposition, prioritisation, dependency mapping and decision briefs.
+- Project/workstream tracking with owners, milestones, blockers and acceptance criteria.
+- Research, synthesis, comparison, document analysis and structured reporting.
+- Meeting preparation, follow-up drafting and action extraction; sending remains approval-gated.
+- Commercial analysis, pipeline and operational insight through existing authorised systems; no invented revenue or CRM state.
+
+**C. Technical and software capability**
+- Read and understand approved repositories, architecture, logs and documentation.
+- Diagnose root causes, propose minimal diffs, implement bounded changes in isolated branches/workspaces, run focused tests and produce reviewable commits.
+- Use existing Software Factory, SkillForge and execution-plane components only through their verified owner interfaces.
+- Independent review, regression checks, provenance and rollback evidence before release proposals.
+- No autonomous production deployment, destructive command or migration without explicit approval.
+
+**D. Governed computer and tool operation**
+- Discover only registered, policy-eligible tools and capabilities.
+- Plan multi-step workflows with preconditions, checkpoints, idempotency and recovery.
+- Separate observe, read, draft, propose and execute permissions.
+- Require approval at the existing boundary for consequential actions; bind approvals to exact action, scope, target and expiry.
+- Verify actual external state after an action; uncertain outcomes enter reconciliation, never blind retry.
+
+**E. Research and knowledge**
+- Search authorised internal and external sources, compare evidence and assess source quality.
+- Build traceable knowledge summaries and structured outputs without creating another memory database.
+- Maintain source attribution, freshness and contradiction handling.
+- Use knowledge graphs/semantic retrieval only through existing approved knowledge owners; do not create a competing graph or index.
+
+**F. Multimodal interaction**
+- Text as the canonical accessible interface.
+- Voice input/output with explicit capture and action boundaries.
+- Image, screenshot, PDF and document understanding with source/page references.
+- Structured data and code inspection; visual outputs only when they materially improve the task.
+- Every modality resolves to the same authenticated GHOST identity, session and policy context.
+
+**G. Learning and adaptation**
+- Learn from explicit user corrections and verified outcomes, not untrusted model self-assessment.
+- Record evaluations and failure patterns through existing governed learning owners.
+- Run regression/evaluation suites before changing prompts, routing policies or skills.
+- No self-modification of authority, security policy, identity, memory retention or approval rules.
+
+### Capability maturity and release gates
+
+- **M0 — Preserved foundation:** source/contract provenance, backup and recovery evidence; owner map and threat model.
+- **M1 — Reliable assistant core:** canonical identity/session contract, provider-neutral orchestration, accurate response and evidence handling.
+- **M2 — Continuous personal intelligence:** authenticated MEMOS continuity, cross-provider conversation and correction tests, consent and retention controls.
+- **M3 — Research and knowledge operator:** source-grounded research, document analysis, project/decision recall and contradiction handling.
+- **M4 — Governed execution operator:** registered tool discovery, proposal/approval/execute separation, idempotency, audit and real-state verification.
+- **M5 — Multimodal operator:** voice/image/document pathways share canonical identity, context and policy.
+- **M6 — Adaptive and resilient operator:** outcome-based evaluations, provider failover, recovery drills, cost/latency controls and independent security review.
+- **M7 — Production release candidate:** measurable acceptance thresholds, threat model closure, restore proof, operational runbooks and explicit founder release approval.
+
+### Required measurable quality gates
+
+- **Identity isolation:** zero cross-tenant or cross-principal context leakage in adversarial test suite.
+- **Continuity:** 100% pass on deterministic same-conversation provider-switch, ancestry and correction-precedence acceptance fixtures.
+- **Consent:** zero retrieval or write when consent is missing, expired, revoked or out of scope.
+- **Action safety:** zero unapproved consequential executions; every executed action has a valid, exact-scope approval and audit correlation.
+- **Idempotency:** replay and timeout tests produce no duplicate external side effects.
+- **Truthfulness:** every completion claim maps to a tool receipt, test result or independently observed state; unsupported claims are rejected.
+- **Recovery:** documented restore drill reproduces the accepted source/configuration state from verified backups.
+- **Reliability:** provider outage and memory-owner outage degrade safely, preserve task state and expose the limitation.
+- **Efficiency:** route selection records quality/capability rationale, latency and cost; thresholds are measured on a representative evaluation set before tuning.
+- **Quality evaluation:** maintain a versioned benchmark of real user tasks, regression cases, adversarial cases and human-reviewed outputs. Synthetic tests alone do not establish production quality.
+
+### Build discipline
+
+- ATHENA owns the capability decomposition, interface reconciliation, implementation, tests and evidence.
+- Deliver in vertical slices: one real end-to-end capability at a time, not a broad mock platform.
+- Reuse MEMOS, Economic Memory, ModelRouter/LLMGateway, identity, execution plane, Direct Commander, audit, Search Fabric and existing factory components only after confirming their current contracts.
+- Keep a capability register with status values: NOT_STARTED, INTERFACE_VERIFIED, IMPLEMENTED, TESTED, INDEPENDENTLY_REVIEWED, FOUNDER_APPROVED, LIVE. Never collapse these states.
+- Every slice must include: source change, focused tests, negative/security tests, actual interface evidence, operational cost/latency where relevant, recovery/rollback notes and a concise handback.
+- Do not start another platform, duplicate agent, memory store, router, graph, CRM or factory to deliver these capabilities.
+
+**Status:** This enhancement directive defines the intended GHOST product qualities and capability envelope. It does not assert that any capability beyond the previously evidenced foundations is implemented or live. Implementation remains isolated and subject to the reconstruction gates and production approval controls above.
