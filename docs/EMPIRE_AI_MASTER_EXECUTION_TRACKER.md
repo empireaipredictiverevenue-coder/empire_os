@@ -323,3 +323,79 @@ A workstream is complete only when its original source and owner are identified;
 - Do not start another platform, duplicate agent, memory store, router, graph, CRM or factory to deliver these capabilities.
 
 **Status:** This enhancement directive defines the intended GHOST product qualities and capability envelope. It does not assert that any capability beyond the previously evidenced foundations is implemented or live. Implementation remains isolated and subject to the reconstruction gates and production approval controls above.
+
+
+
+## Founder directive — GHOST real-world use-case and acceptance catalogue (2026-12-25)
+
+**Product rule:** Build capabilities to solve real user problems. Do not count a model connection, sensor feed, demo, simulated click, agent status message or attractive interface as a delivered use case. Every use case must have an identified user, trigger, input, permitted actions, observable outcome, failure path and measurable acceptance test.
+
+### Priority use cases
+
+**UC-01 — Voice-first personal and executive operator**
+- User speaks naturally; GHOST listens, maintains turn-taking, handles interruption, resolves the current project context, answers and can prepare or execute permitted follow-up work.
+- Same canonical identity, conversation and MEMOS continuity across supported providers and devices.
+- Acceptance: live speech-to-speech round trips; interruption/barge-in; noisy-input uncertainty handling; conversation resume; provider switch without lost ancestry; no action from ambiguous or misrecognised speech without confirmation.
+
+**UC-02 — See, understand and operate the user's computer**
+- With explicit session/device permission, GHOST observes the current screen, identifies the active application and task state, chooses accessible semantic/UI/API controls where available, performs an approved workflow and re-observes the result.
+- Example workflows: locate a file, inspect a report, complete a form, move between approved applications, diagnose an error dialog, prepare a document or update an authorised record.
+- Acceptance: correct target identification; stale-screen detection; action precondition checks; post-action visual/semantic verification; safe stop on unexpected dialogs; auditable action receipt. No claim of completion from issuing a click or keystroke alone.
+
+**UC-03 — Browser and web workflow operator**
+- Research a specified subject, compare primary sources, navigate approved sites, collect structured evidence and prepare a result. Where a consequential action is requested, pause at the existing approval boundary.
+- Acceptance: source URLs and retrieval time; field-level provenance; duplicate/replay protection; accurate result verification; no unauthorised purchase, submission, publication or message.
+
+**UC-04 — Meeting and conversation intelligence**
+- On explicit participant/user authorisation, capture or ingest a meeting recording, transcribe speech, separate speakers only when reliable, identify decisions, commitments, owners and deadlines, and prepare a structured summary and follow-up drafts.
+- Acceptance: timestamped transcript provenance; uncertainty markers; decision/action extraction reviewed against source; no invented speaker identity; drafts remain unsent until separately authorised.
+
+**UC-05 — Engineering and software delivery operator**
+- Inspect an authorised repository, understand architecture and existing work, reproduce a defect, propose the smallest bounded patch, run focused and negative tests, request independent review and report exact commit/evidence.
+- Acceptance: clean scoped diff; no unrelated modifications; reproducible test results; review record; no merge, deployment, migration, destructive action or restart without the required approval.
+
+**UC-06 — Business and revenue operations operator**
+- Review authorised CRM and buyer correspondence, identify genuine qualified opportunities, detect duplicates/suppression constraints, prepare personalised follow-ups, track replies and reconcile outcomes.
+- Acceptance: evidence-backed qualification; suppression respected; no duplicate outreach; no automatic send or spend; CRM status and revenue claims backed by source records and receipts.
+
+**UC-07 — Research and knowledge analyst**
+- Search authorised internal knowledge and external sources, connect facts across projects, documents and knowledge graphs, compare conflicting evidence and return a traceable decision brief.
+- Acceptance: citations/provenance for material claims; freshness and contradiction flags; distinction between fact, inference and unknown; no duplicate memory or graph store.
+
+**UC-08 — Visual troubleshooting and guided assistance**
+- User shares a screenshot, image or authorised live view. GHOST identifies visible state, asks for a missing observation only when necessary, proposes safe diagnostic steps and checks the resulting state.
+- Example: application errors, configuration screens, equipment status panels and document/layout defects.
+- Acceptance: every diagnosis linked to visible evidence; uncertainty expressed; hazardous or irreversible physical instructions excluded or escalated; outcome re-observed.
+
+**UC-09 — Specialist agent and factory supervisor**
+- Convert an objective into bounded work packages, select existing verified specialist agents/factory capabilities, assign least-privilege tasks, monitor evidence, reconcile failures and independently verify deliverables.
+- Acceptance: one accountable owner per task; explicit capability/permission envelope; no duplicate task execution; worker claims distinguished from verified results; failed/uncertain work held for reconciliation.
+
+**UC-10 — Proactive operations and exception monitoring**
+- Monitor only explicitly connected and authorised systems/events against user-defined objectives, detect material exceptions, explain impact and propose a response. Execute only actions already covered by valid permission/approval.
+- Acceptance: event provenance and timestamps; measurable precision/false-positive rate; alert deduplication; bounded frequency; user pause/revocation; no covert microphone/camera capture or unauthorised surveillance.
+
+### Sensory and action capabilities must work together
+- **Eyes:** screen, window, browser, image, document and video-frame understanding; correlate visual evidence with accessibility trees, DOM and application APIs where available.
+- **Ears:** permissioned microphone/audio input, streaming speech recognition, transcription, language handling and reliable uncertainty detection.
+- **Voice:** low-latency speech generation, natural turn-taking, interruption, resumable sessions and accessible text fallback.
+- **Hands:** governed mouse/keyboard/browser/application operations, semantic controls, preconditions, checkpoints, idempotency and post-action verification.
+- **Nervous system:** event/state observation, timestamps, task/session correlation, interruption handling, cancellation, timeout recovery, device health and clear user-visible activity/permission state.
+- **Brain and continuity:** common GHOST identity, authenticated principal/tenant, canonical session, MEMOS context, model routing, specialist orchestration and policy across every modality.
+
+### Safety, privacy and real-world boundaries
+- Microphone, camera, screen sharing and device access require explicit, visible, purpose-limited permission and immediate revocation.
+- No covert recording, background surveillance, identity inference from voice/face, or sensor access outside the active permission scope.
+- Voice commands that are ambiguous, low-confidence or consequential require clarification or the existing approval gate.
+- External messages, publishing, purchases, payments, destructive file operations, production changes and physical-world actuation remain separately permissioned and approval-gated.
+- Never treat model-generated descriptions, worker status, simulated device output or unverified UI transitions as proof of real-world state.
+
+### Delivery sequence and evidence
+1. Establish the common authenticated identity/session/consent and audit correlation contract before connecting sensors or action tools.
+2. Build one end-to-end voice conversation slice with interruption, continuity and permission controls.
+3. Build one read-only visual desktop observation slice with grounded target identification and stale-state handling.
+4. Add a narrowly scoped, reversible desktop action slice with preconditions and independently observed postconditions.
+5. Combine voice + vision + governed hands in one useful workflow, then expand to browser, meetings, engineering, business and proactive operations.
+6. Evaluate each use case with representative real tasks, negative/adversarial cases, human review, latency/cost, accessibility, recovery and privacy tests.
+
+**Capability status:** Requirements and acceptance catalogue only. No new sensory device connection, voice stack, computer-control implementation, live monitoring, recording or external action is asserted by this entry. Implementation must be evidenced per use case and remain under ATHENA's single engineering ownership and the existing founder approval gates.
