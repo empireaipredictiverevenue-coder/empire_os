@@ -591,3 +591,25 @@ The preserved MEMOS checkpoint is in the separate repository `empireaipredictive
 - **Human principal/session issuer:** not found in the inspected EmpireOS source contracts. The agent identity, tenant membership and commercial conversation read-model components each cover narrower scopes; none may be promoted into the GHOST human identity/session authority by assumption.
 
 **WP-GHOST-01 status remains PARTIAL.** The evidence register now includes EmpireOS source contracts and the preserved MEMOS owner boundary. Remaining retrieval is specific: exact current MEMOS recovered diff/owner contract, original JEVOS/Desktop Commander trace, GHOST/Dot source-owner evidence, and canonical OLATH/human session authority. Until those are verified, no integration schema is approved and no first-mission modality is to be simulated.
+
+
+
+### WP-GHOST-01 — further local asset discovery: voice and governed computer-operation boundaries
+
+**Existing voice asset recovered (read-only inspection):**
+- Folder: `C:\Users\thepr\Downloads\Empire_AI_Voice_Auditions_20261117`.
+- Contents: three WAV audition samples, a one-paragraph demonstration script and `readback.json`.
+- Recorded generator: Kokoro v0.19, described in the receipt as previously installed Empire Voice Lab, FP32. No network services used; no voice cloning used.
+- Voices: British George (speaker 9), British Lewis (speaker 10), American Michael (speaker 6). Sample lengths 15.648–17.065 seconds, 24 kHz; recorded generation times 23.853–31.361 seconds. File sizes and SHA-256 values are recorded in the readback manifest.
+- Receipt status is `VOICE_ONLY_SAMPLES_FOR_FOUNDER_REVIEW`; `commercial_release_authorized=false`. These are pre-generated TTS audition assets, not a real-time TTS service, streaming voice pipeline, speech recogniser, microphone listener or full-duplex voice system. Do not select a final GHOST voice, republish or commercially release the samples without the required founder decision and rights review.
+- Search of Downloads and Freebuff-Workspace for Kokoro/Empire Voice Lab/KPipeline implementation references found the audition receipt but did not locate the generator source/runtime. The exact generation script, environment, model files/licence and current install status remain to be recovered.
+
+**Existing governed operations asset confirmed (read-only inspection):**
+- Local repo `C:\Users\thepr\ORVEX` contains the provider-neutral ORVEX prototype. Its README and `docs/ORVEX_ARCHITECTURE.md` explicitly identify JEV/ActionOS as the owner of browser/computer operation and ORVEX as a controlled execution adapter consumer. They state no integration is assumed live and require owner, versioned contract, permissions, tenant scope, provenance and independent acceptance tests.
+- ORVEX already has typed research/reasoning/planning/simulation capability ports, fail-closed policy, plan-bound approval, injected execution/verifier/learner boundaries, tenant-scoped SQLite task journal, duplicate prevention, persisted execution intent, audit and recovery reconciliation. Its architecture explicitly requires human stop/takeover and a visible action timeline before interactive computer-use release.
+- Its current integrations directory contains only the Search Fabric adapter; no JEV/ActionOS adapter is present. The ORVEX README states no live provider, approval, identity, verification or learning adapter is connected and the prototype is not production-ready.
+- `C:\Users\thepr\Freebuff-Workspace\orvex-smoke` and `C:\Users\thepr\ORVEX` are distinct repositories/worktrees. Preserve both; do not copy code between them or assume identical branch state.
+
+**Decision:** reuse ORVEX's existing governed workflow/approval/audit/recovery primitives as the execution safety boundary, and obtain JEV/ActionOS's authoritative interface from its owner. Do not create a new computer-use runtime or treat the ORVEX documentation's JEV/ActionOS relationship as an implemented connector. Treat the three Kokoro samples as founder-review voice candidates only; recover the actual local voice runtime and evaluate streaming latency, interruption, accent robustness and licensing before integration.
+
+**WP-GHOST-01 status:** PARTIAL — an existing TTS audition asset set and ORVEX's computer-operation integration boundary are now located. No real-time voice stack or JEV/ActionOS connector has been found or activated.
