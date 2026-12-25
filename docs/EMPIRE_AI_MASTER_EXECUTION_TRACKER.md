@@ -613,3 +613,38 @@ The preserved MEMOS checkpoint is in the separate repository `empireaipredictive
 **Decision:** reuse ORVEX's existing governed workflow/approval/audit/recovery primitives as the execution safety boundary, and obtain JEV/ActionOS's authoritative interface from its owner. Do not create a new computer-use runtime or treat the ORVEX documentation's JEV/ActionOS relationship as an implemented connector. Treat the three Kokoro samples as founder-review voice candidates only; recover the actual local voice runtime and evaluate streaming latency, interruption, accent robustness and licensing before integration.
 
 **WP-GHOST-01 status:** PARTIAL — an existing TTS audition asset set and ORVEX's computer-operation integration boundary are now located. No real-time voice stack or JEV/ActionOS connector has been found or activated.
+
+## 2026-12-25 founder correction — recovered Voice Lab, Digital Avatar and AgentOS foundations
+
+**Audit correction:** The earlier statement that no real-time voice stack had been found was incomplete. The accessible EmpireOS branch already contains a substantial voice pipeline and Digital Avatar media infrastructure. These were missed by the earlier narrow GHOST source-recovery pass. Preserve and reuse them; do not rebuild voice/avatar systems.
+
+### Existing voice pipeline — source confirmed and route registered
+- empire_os/voice_lab.py contains local Sherpa-ONNX Whisper STT, streaming Zipformer recognition, PCM voice-turn detection, Kokoro TTS, sentence-chunk streaming with stop callbacks, and a Decision Judge path that verifies ambiguous or commercially sensitive speech with a second ASR candidate.
+- empire_os/voice_gateway_api.py exposes an authenticated Vonage WebSocket gateway. It streams inbound PCM through turn detection and online Zipformer, uses finalized recognition for response generation, streams Kokoro audio back, clears provider-buffered playback on barge-in, guards stale turn generations, and records call events/turn evidence.
+- empire_os/hub.py imports and registers the voice gateway router. This is a real application integration in source, not merely an architecture diagram.
+- Exact source blobs on this tracker branch were matched against the founder's clean local source worktree (feat/search-fabric-auth-option-a, HEAD 5e8e0c0579f4e0a90602bb52fe42a610abf5609f): voice_lab.py 010ed2fee1e32d3a56ff7cdc09e8b217e998f79f; voice_gateway_api.py a77304398d6b86c0d1ac1fe15637dcf3dda6142c; voice tests 3f938844c224db839f309fa7ee94e9722b1ae60a and fca917f7066fef012fde06faac56132b8dc3868b.
+- Scope boundary: this proves an existing telephony-oriented, streaming voice implementation. It does not yet prove that the personal GHOST session, MEMOS continuity, general desktop voice interaction or GHOST mission identity is connected to it.
+
+### Existing Digital Avatar media stack — source confirmed
+- Existing tenant/owner-consent-bound voice and visual profile registries, fleet media binding, multimodal readiness checks, speech-render approval contracts, presence audio transport and evidence handling are present.
+- cosyvoice3_sidecar_service.py provides an authenticated streaming TTS/render boundary; ditto_visual_sidecar_service.py provides an authenticated audio-driven real-time talking-avatar renderer with streamed JPEG frames. Systemd service definitions exist for the CosyVoice and Ditto sidecars (ports 8110 and 8111 respectively).
+- Critical distinction: Ditto is visual output/avatar rendering, not visual perception. These components do not establish screen capture, desktop understanding, camera input or GHOST's ability to see its environment. Their readiness/binding contracts deliberately grant no meeting, speech, commercial, payment or execution authority by themselves.
+- Reuse these media components where appropriate; do not mislabel them as GHOST's eyes or as a complete two-way GHOST voice session.
+
+### Local test and runtime evidence
+- Read-only focused run of eight existing voice/audio test modules: 49 passed, 7 failed in 21.58 seconds.
+- Failure causes observed: two streaming Kokoro tests could not import sherpa_onnx; four CosyVoice sidecar tests hit an installed Starlette/httpx TestClient constructor incompatibility (Client.__init__(app=...)); one profile-registry test expected POSIX 0600 mode but Windows reported 0666. These are recorded as environment/portability blockers, not silently waived.
+- Local dependency/model readiness check: sherpa_onnx absent; all configured Whisper, Zipformer and Kokoro model files absent under the configured /srv/empire_os/runtime/models/voice_lab path. Therefore local voice inference/playback was not runnable in this Windows environment. No production server health or active systemd service was checked; deployment/live state remains unknown.
+- No code, runtime configuration, service, model, deployment or production state was changed by this audit.
+
+### Existing AgentOS foundations — preserved source snapshot
+- The staged AgentOS worktree at market-signals-safe-review/_stage/agentos_worktree contains an existing Founder AgentOS memory bridge for explicit G-Brain/Obsidian read-only retrieval, metadata-only brain graph, founder-auth guard delegated to the canonical CRM issuer, registry/read-model, intelligence bridge and unified-task API, with focused tests.
+- This is valuable existing AgentOS work and must be reconciled with its original owner/branch and current production source before reuse. It is a preserved review-stage worktree, not evidence that GHOST currently consumes it or that the AgentOS snapshot is live.
+
+### Corrected gap statement and next retrieval
+- Existing assets now confirmed: model routing, voice/STT/TTS, telephony voice turns, avatar voice/visual output, consent-bound media identity, AgentOS memory/brain-map foundations, agent/factory source and ORVEX execution governance.
+- Still unproven: one canonical GHOST identity/session/mission envelope joining these owners; production MEMOS/OLATH access; current JEVOS/ActionOS source and computer-use contract; true input-side visual perception and screen observation; voice/vision/desktop operation as one GHOST mission; active server model/service readiness; end-to-end independent mission proof.
+- LLMGateway exposes a require_vision routing criterion, but the inspected Gemini adapter converts message content to text-only parts. This routing flag alone is not image input or visual perception. No screen/camera capture and grounded visual-observation runtime was identified in the inspected EmpireOS branch.
+- Next step: expand the source-to-owner inventory across existing local worktrees and original owners, then reconcile exact interfaces and live health. Do not rebuild any of the recovered components and do not treat prompt files, model-routing flags, service definitions or readiness objects as functioning sensory runtimes.
+
+**Status:** Source recovery materially improved. Voice implementation is source-confirmed and application-router-registered; local runtime unavailable; production runtime unverified. Digital Avatar render infrastructure is source-confirmed but is not input vision. AgentOS work is preserved in a review-stage snapshot. No GHOST end-to-end integration or live mission is claimed.
