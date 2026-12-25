@@ -6,7 +6,7 @@
 **Working branch:** `work/empire-ai-master-integration-20261225`  
 **Baseline commit:** `3bfed7a2699039a076d8eca4c1dacd11aab15366`
 
-This tracker records delivery state and evidence. It does not replace the existing Master Execution Ledger, Founder Directive OS, execution-plane architecture, component owner records or runtime truth. Where a canonical owner record exists, update that record and link it here rather than creating a competing implementation or database.
+This tracker records delivery state and evidence. The repository already contains the canonical checklist at `docs/MASTER_REMAINING_CHECKLIST.md`, its parser at `empire_os/master_execution_ledger.py`, and the read-only Founder API at `empire_os/founder_execution_ledger_api.py`. This document is an integration-workstream view only; it does not replace or duplicate that ledger, the Founder Directive OS, execution-plane architecture, component owner records or runtime truth. The checklist says it was last reviewed 2026-10-17, so its checked states are historical until revalidated. The runtime progress, capability registry and task-monitor artifacts referenced by the Founder API were not present at the inspected branch paths; live ledger state is therefore not verified. Update canonical owner records where available and link evidence here.
 
 ## Operating constraints
 
@@ -38,10 +38,11 @@ This tracker records delivery state and evidence. It does not replace the existi
 ## Immediate P0 actions
 
 1. Reconfirm the exact advanced-branch head and current `main` comparison.
-2. Reconcile repository-level instructions and canonical owner records; do not create a second ledger if the existing Master Execution Ledger is accessible.
+2. Reconcile repository-level instructions and the canonical checklist/parser/API. Retrieve the current production checklist and runtime progress artifacts from their actual deployment source; do not infer live state from this historical Git snapshot.
 3. Build a source-to-component map for ATHENA, Agent Factory and Software Factory: repository, branch, commit, path, owner, interfaces, tests, runtime evidence and unresolved dependencies.
-4. Preserve all existing branches and dirty worktrees. Use a dedicated task branch and scoped commits.
-5. Start implementation only after the original component and smallest safe change are identified.
+4. Inspect existing Agent Factory and Software Factory modules already present in the advanced branch before proposing any code change.
+5. Preserve all existing branches and dirty worktrees. Use a dedicated task branch and scoped commits.
+6. Start implementation only after the original component and smallest safe change are identified.
 
 ## Completion evidence required
 
