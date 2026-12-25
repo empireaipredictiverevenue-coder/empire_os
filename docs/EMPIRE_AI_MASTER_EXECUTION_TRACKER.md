@@ -178,3 +178,44 @@ A workstream is complete only when its original source and owner are identified;
 - The older local `OpenCode\\EmpireOS-Revenue-Diagnostics` tree contains B2B lead/MCP routing (`agent_copilot.py`), an Ollama-backed `agi-scout` / `agi-marketing` service (`agi_agent_service.py`) and a synthetic fleet hangout agent. These are legacy commercial/worker agents, not the personal Dot implementation. The separate `empire-protocol/hermes-bot` file is a periodic Google Drive sync/self-heal stub, not Dot.
 - **Current GHOST integration gap is now precise:** a verified human principal/session issuer and cross-provider conversation binding are absent; MEMOS source is recovered but not integrated; central gateway routing exists but does not record GHOST identity/session correlation and lacks a direct Claude adapter; governed tool invocation remains a separate approval/audit boundary. No complete end-to-end path is established.
 - No source changes, test runs, provider calls, credentials, database access, runtime activation or deployment occurred in this audit. This tracker is the only changed EmpireOS file.
+
+
+## Founder decision — rebuild Dot as GHOST without losing identity (2026-12-25)
+
+**Decision:** Do not block the product indefinitely on locating the original Dot code. Reconstruct the existing personal-agent product under its approved name **GHOST**, using the recovered GHOST contracts, the recovered MEMOS source and existing EmpireOS owners. This is the continuation of Dot, not a second agent, a replacement product or permission to discard any original source if later recovered.
+
+**Accountability:** ATHENA remains the sole accountable architect and engineering/operational owner. This tracker records the founder decision and acceptance constraints; it does not reassign implementation ownership to this tracker author or another agent.
+
+### Preservation requirements — non-negotiable
+
+1. Preserve the Dot → GHOST identity lineage in source documentation, version history and migration/compatibility notes. If the original Dot source is later found, retain it as an immutable provenance snapshot and reconcile it; do not overwrite or silently discard it.
+2. Preserve the recovered 8 December GHOST isolation pack and 7 December MEMOS snapshot with their original hashes, manifests and source provenance. Keep the verified recovery copy under `Z:\\EmpireRecovery\\MEMOS-source-recovery-20261225\\`; do not modify the original ZIP or local source worktrees.
+3. Use one canonical GHOST implementation and one provider-neutral conversation/session identity. Gemini, Claude and other approved interfaces are providers to the same GHOST identity—not separate agents, transcript stores or memory owners.
+4. MEMOS remains the sole owner of cross-provider conversational continuity, ancestry, versioned state and memory. Economic Memory remains the owner of verified economic outcomes. Do not add a GHOST transcript database, second memory engine or duplicate economic ledger.
+5. Reuse EmpireOS identity, context, intelligence, model registry/router, LLM gateway, audit and execution-plane owners. Do not bypass the central gateway or create a competing model router.
+6. Keep Direct Commander separate as the governed execution component. GHOST may propose tool actions; it cannot manufacture approvals, expand capabilities from model output or invoke arbitrary shell/write tools.
+7. Maintain fail-closed behaviour: if principal authentication, tenant binding, current consent, canonical conversation resolution, memory entitlement or approval evidence is absent, do not retrieve sensitive context or execute consequential actions.
+8. Preserve conversation ancestry and user corrections across provider changes. Provider failure/retry must not fork canonical state or duplicate side effects. Use idempotency and reconciliation at the existing owners' boundaries.
+9. Keep implementation isolated from production credentials, endpoints, databases, queues and runtime. No production integration, migration, service activation, deployment, external sending, financial action or permission expansion is authorised by this decision.
+
+### Ordered reconstruction gates for ATHENA
+
+- **G0 — Preservation baseline:** freeze and hash the GHOST contract pack, MEMOS recovery snapshot, source manifests, existing owner modules and relevant test fixtures. Record provenance and restore instructions.
+- **G1 — Existing-owner interface map:** inspect and document actual interfaces for authenticated principal/tenant, session/conversation resolution, MEMOS read/write/version APIs, Economic Memory authorised read, model routing/gateway, Direct Commander proposal/approval, audit and recovery. No guessed adapters.
+- **G2 — Canonical GHOST core:** implement the smallest provider-neutral request/response and policy orchestration layer using typed contracts and dependency-injected ports to existing owners. No new persistence or credential authority.
+- **G3 — Provider adapters:** implement Gemini and Claude format translation only after the real gateway/provider contracts are proven. Both resolve to the same principal and canonical conversation. Provider payloads never supply trusted identity, tenant, conversation or capabilities.
+- **G4 — Context continuity:** connect to MEMOS only through its verified owner API; test ancestry, revisions, correction precedence, consent expiry/revocation, retention and cross-provider continuation. Keep Economic Memory read-only and evidence-gated.
+- **G5 — Governed actions:** expose typed proposals only through the existing tool/approval boundary. Test read/propose/execute separation, denied unapproved writes, idempotency and audit correlation. No direct Commander activation in this stage.
+- **G6 — Headless acceptance:** run deterministic tests with test doubles and isolated fixtures for identity spoofing, cross-tenant access, provider switch, missing/revoked consent, memory outage, provider timeout, replay/duplicate requests, prompt injection, approval spoofing and audit completeness. Add independent review and reproducible recovery.
+- **G7 — Release readiness:** only after local acceptance and independent review, prepare a separate evidence-based release proposal. Production connectivity/deployment remains a new explicit founder approval gate.
+
+### Definition of "not lose it"
+
+- Canonical source in version control; immutable source snapshots and SHA-256 manifests for recovered originals.
+- Documented component owners, interface contracts, schema/version compatibility and data lineage.
+- Automated backup and restore verification for source and configuration; no secrets in source or recovery archives.
+- Tests prove provider switching retains the same canonical conversation and memory ancestry.
+- Rollback path preserves original snapshots and never destructively replaces source.
+- Release evidence distinguishes source complete, tests passed, independently reviewed, founder-approved and live.
+
+**Current state:** Founder has authorised reconstruction of the existing Dot product as GHOST under the constraints above. This is an implementation direction, not a claim that GHOST has been rebuilt. Original Dot source remains unlocated. No application code or production runtime has been changed by recording this decision.
