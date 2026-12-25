@@ -542,3 +542,28 @@ These are findings from the inspected branch files and previously verified recov
 - Do not open a production PR, merge, deploy, migrate, restart or enable live device access under this work package. Keep work isolated until the source reconciliation and relevant review gates are satisfied.
 
 **Current status:** Product ambition, mission portfolio, source-backed gap register and first work-package acceptance criteria recorded. WP-GHOST-01 is the next authorised engineering activity; it is not yet complete. No GHOST runtime, voice stack, vision stack, JEVOS integration or first mission has been implemented by this documentation update.
+
+
+
+### WP-GHOST-01 — inspected source evidence ledger
+
+Inspection ref: `work/empire-ai-master-integration-20261225`, at commit `fb92d51cfd4edb08218e14744f5882808c534181`. Blob hashes below identify the exact inspected files.
+
+| Existing source | Inspected blob | What it establishes | What it does not establish |
+|---|---|---|---|
+| `empire_os/llm_gateway.py` | `3012d2c020c5e7915d2349da004de361a28faeb3` | Provider execution facade; route selection delegated to ModelRouter; capability/vision/budget inputs on route. | GHOST mission identity, principal/tenant/session binding, MEMOS continuity or tool authority. |
+| `empire_os/model_router.py` | `13d497211198b056c80fd0b02b3b4bca0655abd8` | Capability/health/budget-aware model choice and rationale. | Session persistence or permission to operate tools. |
+| `empire_os/execution_plane_dispatcher.py` | `8268bab3535ef82eb8e0266594f655df0de83c88` | Typed requests with request ID, objective, capability, authority, risk, source ref, branch, allowed paths, leases, tests and traceparent; rejects consequential authority. | The request schema does not itself bind authenticated human principal, tenant, device, consent or canonical GHOST mission/session. |
+| `empire_os/agent_execution_plane.py` | `9a8f49665e06debb3ae0d5cef8e27178dba3d761` | Worker/job governance model; workers cannot hold consequential commercial authority. | A general user-facing autonomous operator or desktop runtime. |
+| `empire_os/execution_plane_verification.py` | `be061a96220322568d01bd0efd2c53c8f139af16` | Candidate verification plans; independent verification required; production promotion false; execution authority none. | Live desktop/browser postcondition verification. |
+| `empire_os/a2a_identity.py` | `b413cc8fd25c2e7610e09c954152e66ff5630cbe` | Signed external agent claims, trusted key IDs, freshness and nonce replay controls; default execution authority none. | Human account authentication or a GHOST user session. |
+| `empire_os/agent_runtime_identity_evidence.py` | `25a134334308e83cfa2bdc3ea06b8eabdd6ab424` | Existing worker process provenance; source explicitly disclaims authentication and execution authority. | User or tenant identity. |
+| `empire_os/tenant_isolation.py` | `f2446ab9676cec8d2a7c0b0c68a9f5740b2acc46` | Tenant membership/resource matching and cross-tenant denial. | Credential issuance, user session lifecycle, device binding, consent or revocation. |
+| `empire_os/conversation_os.py` | `201e6c70a9e27e17e7e5441201ed12d3e7aab449` | Commercial conversation channels include voice, email, SMS and A2A; records bind to commercial participants/cases. | GHOST personal conversation persistence or cross-provider continuity. |
+| `empire_os/agi_memory.py` | `23c316361ea5088ca80cb69096d9e62be9d33063` | Typed memory retrieval request builder with task-type defaults and evidence-oriented filters. | Durable memory persistence or a MEMOS adapter. |
+| `empire_os/telemetry.py` | `0462f8631951d3384e88f074bcb649fc6af7abab` | W3C trace/span IDs, parent-child correlation and sanitised telemetry events. | Authenticated mission identity or durable audit of every action by itself. |
+| `docs/AGENT_TOOL_EXECUTION_PLANE_ARCHITECTURE.md` | `0881afab76ea81efb8e0b85492c8c506a3b48281` | Canonical worker architecture, authority matrix and a sensor-ingestion pattern with Voice/Conversation as an input. | Live full-duplex audio, visual perception, JEVOS integration or end-user voice-controlled computer operation. |
+
+**Immediate contract conclusion:** the missing seam is not simply "add a voice API". GHOST needs one authenticated mission envelope that can be carried consistently through session creation, MEMOS retrieval/write, model routing, perception events, agent delegation, JEVOS/other tools, approval decisions, telemetry and independent proof. Existing `traceparent` can correlate technical spans but must never be treated as identity or authorisation. Existing A2A claims authenticate agents, not the human who delegated the mission. Existing commercial conversation rows must not be repurposed as GHOST personal memory without explicit owner approval and data-contract proof.
+
+**WP-GHOST-01 status:** PARTIAL — core EmpireOS interfaces inspected and exact blobs recorded. Outstanding: retrieve the current MEMOS owner contract and active source; recover the original Desktop Commander/JEVOS trace and authoritative JEVOS interface; identify the canonical human principal/session/consent issuer and OLATH DB ownership contracts; inspect active source branches for existing voice, visual and device adapters. No adapter schema is approved yet.
