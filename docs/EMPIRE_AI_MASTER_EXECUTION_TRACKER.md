@@ -77,3 +77,11 @@ A workstream is complete only when its original source and owner are identified;
 - [Agent & Tool Execution Plane Architecture](../docs/AGENT_TOOL_EXECUTION_PLANE_ARCHITECTURE.md)
 - [Repository engineering instructions](../AGENTS.md)
 
+
+
+## 2026-12-25 repository-instruction reconciliation
+
+- Re-read the working branch's root `AGENTS.md` (blob `75e33a7eb7300a13a356858716c37cde8021d8a9`). It confirms EmpireDB PostgreSQL as canonical business data, `EMPIRE_DATA_BACKEND=empiredb`, Supabase as legacy/recovery evidence only, default autonomous authority OBSERVE, and founder gates for migrations, restarts, live execution, outbound and financial actions. It also requires explicit owner/path scope, preservation of dirty work, and prohibits broad staging or destructive cleanup.
+- The root instructions retain historical ASTRA Phase 4 roadmap language, while the later founder-approved operating decision assigns ATHENA as sole accountable architect/engineering owner and GHOST as the autonomous operator product. The later founder decision governs ownership; the older roadmap wording is not authority to reassign ATHENA's scope or substitute ASTRA/Hermes.
+- Rechecked branch divergence: advanced branch remains 4,886 commits ahead of `main` and 2 behind; the dedicated tracker branch remains 4 commits ahead of the advanced baseline and 0 behind, with only this tracker document changed. No merge or rebase is justified by this check.
+- This was a read-only instruction and ref audit before this documentation update. No application code, production data, runtime state, or authority settings were changed. No tests or CI were run because this is a documentation-only evidence update.
