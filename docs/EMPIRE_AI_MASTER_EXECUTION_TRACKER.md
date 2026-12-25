@@ -652,3 +652,191 @@ The preserved MEMOS checkpoint is in the separate repository `empireaipredictive
 - Next step: expand the source-to-owner inventory across existing local worktrees and original owners, then reconcile exact interfaces and live health. Do not rebuild any of the recovered components and do not treat prompt files, model-routing flags, service definitions or readiness objects as functioning sensory runtimes.
 
 **Status:** Source recovery materially improved. Voice implementation is source-confirmed and application-router-registered; local runtime unavailable; production runtime unverified. Digital Avatar render infrastructure is source-confirmed but is not input vision. AgentOS work is preserved in a review-stage snapshot. No GHOST end-to-end integration or live mission is claimed.
+
+
+## Founder-approved GHOST product specification — full ambition retained (2026-12-25)
+
+**Founder decision:** retain the complete, ambitious GHOST specification below. Do not narrow the product to a chat assistant, voice interface, tool wrapper or disconnected demos. GHOST is one coherent autonomous intelligence product with perception, persistent context, reasoning, specialist coordination and governed action. This is the approved product target, not a claim that every capability is implemented.
+
+### 1. Product definition and architecture
+
+GHOST must perceive its authorised environment, understand context, remember relevant experience, reason across disciplines, form and adapt strategies, coordinate specialists, create and operate digital systems, communicate through text/voice/visual interfaces, predict outcomes, learn from verified results and complete objectives within explicit authority.
+
+Preserve these roles and existing component boundaries:
+
+- **Founder:** product strategy, priorities, ownership and reserved approvals.
+- **ATHENA:** sole accountable chief AI architect and engineering/operational owner; coordinates bounded specialist work and owns integration, testing, verification and delivery.
+- **GHOST:** the single product identity, persistent user experience, session and mission owner. It is not another name for ATHENA.
+- **JEVOS:** hands — browser, desktop, application and authorised device operation. Its authoritative source and contract still require recovery.
+- **MEMOS:** persistent conversational/contextual memory, using its existing owner-controlled source and access contract. Do not create a second memory store or copy its candidate adapter into EmpireOS.
+- **OLATH / knowledge graphs / G-Brain / Graphify:** structured knowledge, evidence and relationships; preserve their distinct ownership and data contracts.
+- **Open Commander:** vendor-independent model, tool and MCP connectivity/routing.
+- **ORVEX:** reusable governed execution, approval, journaling, audit and recovery components; not a second GHOST or computer-use runtime.
+- **WARDEN / Governor:** identity, permissions, policy, security and execution controls.
+- **Agent Factory / Software Factory:** existing governed specialist workforce and software-production capabilities, not duplicate factories.
+- **Search Fabric / Quanterlis / EIF:** research and discovery, quantitative/predictive intelligence, and inference capabilities respectively, subject to owner and runtime verification.
+
+No separate product silos, competing runtimes, duplicate agents or independent memory stores. The product experiences below are modes of one GHOST identity and mission system, not separate products.
+
+### 2. Sixteen intelligence domains
+
+All sixteen domains remain in scope:
+
+1. **Cognitive intelligence** — complex reasoning, planning, abstraction, judgement, decomposition, decision-making and explicit uncertainty.
+2. **Persistent memory intelligence** — episodic, semantic, procedural and working memory; cross-session and cross-provider continuity; retrieval and retention controls.
+3. **Visual intelligence** — screen and desktop understanding, image/video analysis, OCR, spatial reasoning, visual change detection and explicitly authorised camera input.
+4. **Auditory intelligence** — live audio input, speech recognition, sound understanding, speaker separation only where reliable, and environmental/acoustic event detection.
+5. **Conversational intelligence** — low-latency, interruptible voice-to-voice and text interaction, multilingual communication and calibrated interpretation of tone without assuming identity or intent.
+6. **Physical and digital agency** — mouse, keyboard, browser, applications, APIs, connected devices and future robotics, all permission-scoped.
+7. **Agentic intelligence** — specialist discovery, creation through existing factory governance, evaluation, delegation, collaboration, supervision and accountable ownership.
+8. **Software intelligence** — architecture, coding, debugging, testing, review, deployment preparation, maintenance and governed Software Factory execution.
+9. **Research intelligence** — deep research, source verification, scientific analysis, knowledge discovery and competitive intelligence.
+10. **Predictive intelligence** — forecasting, simulation, scenario analysis, risk modelling and probabilistic decision support.
+11. **Commercial intelligence** — sales, marketing, customer intelligence, pricing, opportunity discovery, financial analysis and revenue optimisation.
+12. **Operational intelligence** — monitoring, event and incident detection, workflow management, scheduling, coordination and controlled remediation.
+13. **Creative intelligence** — original design, media generation, storytelling, product development and creative problem-solving.
+14. **Scientific and technical intelligence** — mathematics, engineering, experimentation, modelling, technical diagnosis and hypothesis evaluation.
+15. **Adaptive learning intelligence** — skill development, feedback loops, outcome evaluation, knowledge refinement and controlled model improvement.
+16. **Security and governance intelligence** — identity, permissions, privacy, audit, risk controls, policy enforcement, recovery and independent verification.
+
+### 3. Sensory and action architecture — eyes, ears, voice and hands
+
+All capabilities must connect to the same authenticated GHOST identity, session, memory and objective:
+
+- **Eyes:** authorised screens, cameras, images, video, documents and spatial perception. Distinguish input perception from avatar/image generation.
+- **Ears:** microphone/audio streams, speech, transcription and relevant environmental sound.
+- **Voice:** natural two-way spoken interaction, streaming responses, interruption/barge-in, turn management and clear listening/capture state.
+- **Hands:** browser, desktop, applications, APIs and authorised devices through JEVOS and governed execution interfaces.
+- **Brain:** reasoning, model routing, knowledge, memory, planning and decisions.
+- **Nervous system:** events, feedback, real-time coordination, cancellation, interruption and state propagation.
+- **Learning system:** verified experience, evaluations, outcome records and controlled improvement.
+
+**Recovered reuse evidence:** EmpireOS already contains a source-confirmed voice pipeline (voice_lab.py and voice_gateway_api.py) registered through hub.py, including streaming STT/TTS, turn detection and barge-in handling. Focused Windows runs recorded 49 passed / 7 failed across eight voice/audio modules. Failures include unavailable sherpa_onnx, Starlette/httpx TestClient incompatibility and a POSIX permission assertion on Windows. Configured model files were absent locally; production service health was not checked. Digital Avatar profile, CosyVoice and Ditto rendering components and tests are also source-confirmed; five visual test modules recorded 35 passed / 6 failed, with sidecar TestClient and Windows permission issues. Ditto is visual output, not input vision. Public web sensing exists in agent_reach_sensor.py, but it is not desktop/camera perception. Reuse these assets and reconcile their owner contracts/runtime readiness; do not rebuild them.
+
+**Required sensory controls:** explicit purpose-specific consent; visible capture/listening indicators; user pause, stop and revocation; tenant/principal binding; source and timestamp provenance; stale-observation detection; uncertainty/confidence; data minimisation and retention/deletion rules. Prefer DOM, accessibility tree and stable application APIs over brittle coordinate-only automation. Device availability is not permission to record, observe or act.
+
+### 4. One durable autonomous mission engine
+
+GHOST must accept an objective, clarify material ambiguity, understand constraints, create a plan, identify and mobilise authorised capabilities, coordinate specialists, execute permitted steps, evaluate evidence, replan when necessary and continue until verified completion or a genuine blocker.
+
+Support multi-hour and multi-day work with durable mission state, parallel specialist tasks, checkpoints, interruption/cancellation, dynamic replanning, research and experimentation, resource/cost budgets, failure detection, reconciliation and independent verification. No blind retries after uncertain execution.
+
+Every mission must carry a durable, auditable envelope containing at minimum: authenticated principal; tenant; purpose; consent references; objective and constraints; mission/session IDs; current state; plan and version; capability grants; budget; approval decisions; event history; action intents/results; evidence and provenance; verification; final outcome; cancellation/recovery state. Technical trace IDs correlate spans but are not identity or authority. Agent identity claims are not human authentication.
+
+Separate **observe/read**, **draft/propose**, and **execute** permissions. Require explicit approval for consequential external, financial, destructive, publishing, deployment, migration, security or customer-impacting actions unless a separately approved policy grants bounded authority. Enforce least privilege, tenant isolation, scoped credentials, expiry/revocation, idempotency, action timelines, postcondition checks, safe checkpoints and human takeover. On ambiguity, identity mismatch, revoked consent, unexpected state or uncertain outcome, fail closed and reconcile rather than retry.
+
+### 5. Specialist workforce — reuse existing factories
+
+GHOST should discover and coordinate specialists from the existing Agent Factory and Software Factory. It must not rely on a static list of pretend agents or create parallel agents with separate memory and authority.
+
+Illustrative roles include legal researcher, financial analyst, software architect, security engineer, sales intelligence analyst, scientific researcher, data scientist, visual designer, market researcher and operations specialist. Each worker needs a verifiable identity, declared capability, owner, permission scope, tenant binding, evaluation record, task contract and evidence-bearing output. ATHENA remains accountable for the integrated outcome; delegation does not transfer accountability.
+
+The recovered six factory_hybrid_* modules are review, quality, transition and worker-guard foundations, not proof of a complete autonomous Agent or Software Factory. SkillForge remains a governed observe/review/proposal lifecycle, not an unrestricted self-executing skill runtime. Prove complete factory workflows before claiming them.
+
+### 6. Product experiences — one GHOST, multiple useful modes
+
+- **GHOST Business:** authorised business research and operations, opportunity discovery, sales workflows, customer follow-up and measurement against qualified enquiries and closed revenue.
+- **GHOST Engineer:** inspect existing repositories, understand architecture, reproduce issues, create minimal patches, test, independently verify and prepare reviewable pull requests.
+- **GHOST Research:** investigate questions, retrieve and corroborate evidence, compare hypotheses, identify contradictions and produce traceable research.
+- **GHOST Operations:** monitor connected systems, interpret events, coordinate response and perform approved, bounded remediation with verified recovery.
+- **GHOST Personal:** persistent context, natural voice, planning and authorised digital tasks across connected applications.
+
+These are experience bundles under one identity, not separate applications with separate memories or agent hierarchies.
+
+### 7. Real-world acceptance scenarios — target outcomes, not current capability claims
+
+| Scenario | Required end-to-end outcome and evidence |
+|---|---|
+| Research mission | Given a question and time window, retrieve credible sources, corroborate claims, expose contradictions and unknowns, then deliver a cited brief with provenance and calibrated confidence. Measure source coverage, claim support, contradiction detection and correction rate. |
+| Business growth mission | Discover target accounts, validate fit, deduplicate and apply suppression, research contacts, draft personalised outreach, obtain approval before sending, reconcile replies and report qualified enquiries and closed-revenue evidence. Measure verified conversion and duplicate/suppression errors, not activity volume. |
+| Software engineering mission | Inspect the canonical repository, map dependencies, reproduce a defect, propose the smallest patch, run focused tests, obtain independent review and prepare a PR. Production deployment remains separately approval-gated. Evidence includes diff, test output, review and rollback plan. |
+| Multi-application desktop mission | Observe authorised desktop state, identify applications and controls, execute a bounded multi-step task, verify important postconditions and stop on unexpected UI state. Record action timeline and permitted state evidence. |
+| Voice-to-action mission | User speaks an objective; GHOST transcribes, resolves material ambiguity, explains its plan, performs only authorised steps, verifies the result and reads it back. User can interrupt, cancel or revoke capture. Measure latency, transcription accuracy, interruption response and task success. |
+| Visual inspection mission | With explicit camera/screen consent, inspect a defined object or interface, detect a specified condition, cite image/time/region evidence and request human review below the confidence threshold. Measure false positives/negatives and calibration. |
+| Specialist-team mission | Decompose a complex objective, assign bounded specialist tasks, reconcile evidence and conflicting outputs, detect missing coverage and deliver one independently checked result. Measure coordination overhead, conflict resolution and final quality. |
+| Incident-response mission | Detect a permitted telemetry/event signal, gather evidence, diagnose, propose or execute only authorised remediation, then verify recovery and preserve an incident record. High-impact actions require approval. Measure detection, diagnosis, recovery and unintended-change rates. |
+| Personal workflow mission | Use authorised calendar/email/task context to prioritise work, organise a plan and prepare drafts; external messages or consequential changes remain approval-gated. Measure task completion and user corrections. |
+| Scientific workflow mission | Form a falsifiable hypothesis, retrieve evidence, design an experiment, analyse results, preserve provenance and compare outcomes against the hypothesis. Measure reproducibility and evidence quality. |
+
+### 8. Domain-to-asset maturity register
+
+Use this maturity scale consistently; assign a level only where evidence supports it:
+
+- **M0 — Target defined:** product requirement exists; no implementation evidence located.
+- **M1 — Source recovered:** relevant source or owner artefact identified.
+- **M2 — Component tested:** focused tests or controlled local evaluation recorded.
+- **M3 — GHOST integrated:** verified connection to the canonical GHOST identity/session/mission contract.
+- **M4 — Runtime verified:** actual running environment and dependencies verified.
+- **M5 — Mission verified:** end-to-end scenario independently completed with evidence.
+- **M6 — Production hardened:** security, privacy, isolation, recovery, observability and operational controls independently reviewed.
+- **M7 — Sustained outcome:** repeatable real-world quality and business/user outcomes measured over time.
+
+| Domain | Recovered source / owner candidates | Evidence-supported position | Critical integration or proof gap |
+|---|---|---|---|
+| Cognitive | ModelRegistry/ModelRouter, LLMGateway, EIF, ATHENA benchmark | Source-level routing and model benchmark artefacts; no complete ATHENA agent proven | GHOST mission reasoning, calibration and independent task benchmarks |
+| Persistent memory | MEMOS recovery repository and preserved owner snapshot; OLATH, G-Brain, Graphify, Economic Memory | MEMOS adapter candidate and owner evidence recovered; no production GHOST continuity | Authenticated principal, consent/revocation, canonical storage owner, cross-session tests |
+| Visual | Digital Avatar visual profiles and Ditto renderer | Visual output/profile components source-confirmed and partially tested | Input-side screen/camera perception, grounded observations and GHOST mission integration |
+| Auditory | Voice Lab, Sherpa/Whisper/Zipformer and voice gateway | Voice source and router registration confirmed; 49/7 focused test result | Dependency/model availability, failing tests, active runtime and GHOST identity binding |
+| Conversational | Voice gateway, Conversation OS, avatar audio transport | Telephony voice turn pipeline and commercial conversation surfaces exist | Personal GHOST session, cross-provider continuity, full-duplex runtime proof |
+| Physical/digital agency | JEVOS/ActionOS owner boundary; ORVEX execution adapter design; Open Commander | ORVEX governance primitives source-recovered; JEVOS source/runtime not yet located in inspected boundaries | Recover canonical JEVOS source/contract; prove desktop postconditions and safe takeover |
+| Agentic | AgentOS snapshot, 74 EmpireOS agent modules, SOUL assets, Agent Factory foundations | Source declarations and preserved AgentOS review-stage work | Canonical registry, identity, worker runtime, permissions, coordination and evaluation |
+| Software | EmpireOS execution plane, worker guards, six Hybrid Factory modules, SkillForge | Governed proposal/verification foundations source-recovered | Complete worker-to-PR lifecycle and independently verified execution |
+| Research | Search Fabric, public agent_reach_sensor.py, knowledge graph components | Public-web sensor source with provenance; other research foundations | Source quality, coverage, evidence synthesis and GHOST mission integration |
+| Predictive | Quanterlis, quantitative intelligence and EIF candidates | Existing programme/source candidates recorded | Runtime, validated forecasts, calibration and measured predictive lift |
+| Commercial | Smart CRM, commercial Conversation OS, Economic Memory, revenue workflows | Existing commercial components and owner boundaries recorded | GHOST integration, canonical sales evidence and verified qualified-enquiry/revenue outcomes |
+| Operational | Agent/tool execution plane, telemetry, ORVEX journal/recovery | Routing/governance and telemetry source contracts; ORVEX prototype primitives | Live event processing, operator workflows, incident drills and recovery verification |
+| Creative | MediaOS and Digital Avatar generation/render assets | Existing media/avatar source components | GHOST-controlled creative workflows, rights/provenance and quality evaluation |
+| Scientific/technical | EIF, Quant/Quanterlis, experimentation and engineering foundations | Source/programme artefacts exist | Reproducible integrated experiments and independently validated results |
+| Adaptive learning | SkillForge, learning proposals, Economic Memory, ORVEX learner boundary | Review/proposal and verified-outcome concepts exist | Safe learning loop, approved updates, regression benchmarks and no self-authorised privilege growth |
+| Security/governance | WARDEN/Governor, tenant isolation, A2A identity, execution plane, ORVEX | Multiple partial source controls recovered; no single GHOST authority envelope verified | Human identity/session/consent issuer, end-to-end tenant isolation, signed approvals, audit, revocation and recovery drills |
+
+**Maturity rule:** source recovery does not imply M2; tests on a component do not imply M3; router registration does not prove runtime; a sidecar service definition does not prove the service is active; a synthetic test does not prove M5. Raise levels only with linked evidence.
+
+### 9. Delivery sequence and dependencies
+
+Keep the existing P0–P5 master execution sequence and tracker ownership. The following is the GHOST integration order within that sequence, not a competing roadmap or permission to bypass prerequisites:
+
+1. **Preserve and recover:** identify each existing source, current owner, branch, worktree, contract, test and runtime. Preserve exact snapshots and dirty work.
+2. **Unify identity and continuity:** obtain founder-approved human principal/session/consent authority; reconcile MEMOS/OLATH ownership; define one versioned GHOST session and mission envelope with tenant isolation and revocation.
+3. **Perceive:** integrate existing voice/audio components; recover input visual/screen/camera capabilities; implement event/provenance and consent controls.
+4. **Act:** recover JEVOS and its actual interface; integrate with ORVEX/WARDEN controls; prove observe/propose/execute separation and postcondition verification.
+5. **Orchestrate:** connect the existing Agent Factory and Software Factory under ATHENA's accountable ownership and a shared mission/evidence model.
+6. **Intelligence:** connect research, knowledge, predictive, commercial, creative and scientific capabilities through owner-approved interfaces.
+7. **Prove:** complete increasingly complex real-world missions, independently evaluate results and publish evidence against the acceptance scenarios above.
+8. **Harden and scale:** security review, tenant-isolation tests, privacy/retention, backup/restore, observability, cost controls, reliability and sustained outcome measurement before commercial scale.
+
+Identity, tenant isolation, consent, action authority, audit and recovery are cross-cutting prerequisites, not late-stage polish. Do not build a parallel subsystem where a suitable existing owner and contract already exist.
+
+### 10. Product quality and operating scorecard
+
+- **Memory:** correct retrieval, cross-session/provider continuity, provenance, deletion/retention compliance and stale/conflicting memory handling.
+- **Perception:** grounded observations, source/time/region provenance, capture consent, detection quality and stale-input rejection.
+- **Voice:** end-to-end latency, naturalness, speech accuracy, barge-in/interruption response, turn completion and recovery from dropped streams.
+- **Computer operation:** task success, verified postconditions, unexpected-state stop rate, safe takeover and recovery; never score clicks alone.
+- **Reasoning:** evidence support, calibration, contradiction handling, uncertainty and performance against reproducible baselines.
+- **Agents:** specialist task quality, coordination overhead, permission compliance, conflict resolution and attributable ownership.
+- **Software:** reproducible tests, minimal diffs, independent review, security checks and verified rollback.
+- **Learning:** measurable improvement against frozen historical baselines, regression detection and controlled approval of changes.
+- **Autonomy:** proportion of objectives completed correctly within authorised scope, with honest blocker and escalation reporting.
+- **Security:** fail-closed access, tenant isolation, least privilege, consent revocation, audit completeness, recoverability and incident response.
+- **Economics:** cost, latency and human intervention per successfully completed objective; business outcomes measured as qualified enquiries, sales and retained revenue where applicable.
+
+Do not claim human-level intelligence, perfect accuracy or superiority by slogan. Establish baselines, test sets, confidence calibration, independent evaluation and sustained real-world results.
+
+### 11. Governance and external risk reference
+
+Apply risk controls throughout design, testing, deployment and operation. NIST's AI Risk Management Framework functions GOVERN, MAP, MEASURE and MANAGE provide a useful external reference for lifecycle governance, evaluation, monitoring and response. This is a reference, not a substitute for Empire AI's founder approvals or security controls: https://www.nist.gov/itl/ai-risk-management-framework.
+
+### 12. Immediate accountable work items
+
+ATHENA owns the following bounded work in this existing tracker:
+
+1. Reconcile current GHOST/Dot source recovery, archive and preserved MEMOS snapshot with their original owners; keep source snapshots untouched until owner-led review.
+2. Produce a canonical source-to-owner/interface inventory for AgentOS staged work, voice gateway, avatar sidecars, Search Fabric, Quanterlis/EIF, ORVEX, Open Commander and JEVOS.
+3. Recover the authoritative human principal/session/consent issuer and JEVOS computer-use contract before approving a GHOST mission schema or adapter.
+4. Define minimum versioned GHOST identity/session/mission/evidence contracts only after existing owner contracts have been read and reconciled. Do not duplicate MEMOS or OLATH.
+5. Turn acceptance scenarios and the scorecard into traceable tests and evidence requirements; record exact test commands, environment, results, failures and runtime boundary.
+6. Prioritise a first useful, low-risk mission that proves the shared identity, memory, perception, planning, action and verification path without external consequential actions. Do not simulate missing modalities.
+7. Update this tracker and canonical owner records with evidence after each bounded milestone.
+
+**Current disposition:** the full GHOST product specification is now the founder-approved target recorded in this tracker. Recovered source assets and partial tests are recorded separately from GHOST integration, runtime, mission, production and commercial proof. No application code, runtime configuration, production data, service, model, deployment or authority setting is changed by this documentation update. No merge, PR or deployment is authorised by this update.
