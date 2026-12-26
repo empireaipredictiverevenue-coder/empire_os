@@ -58,6 +58,7 @@ class DepartmentWorkItem:
     commercial_decision_provenance: dict[str, Any] | None = None
     decision_identity: dict[str, Any] | None = None
     tenant_id: str | None = None
+    btmi_role_binding: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -184,9 +185,52 @@ class DepartmentWorkQueue:
                 step.get("success_condition") or ""
             ).strip(),
             rationale=str(step.get("rationale") or "").strip(),
+            btmi_role_binding=(
+                dict(step["btmi_role_binding"])
+                if isinstance(step.get("btmi_role_binding"), Mapping) else None
+            ),
             created_at=now,
             updated_at=now,
         )
+        if "business_transformation_managed_intelligence" in item.department_keys:
+            binding = item.btmi_role_binding
+            if not isinstance(binding, Mapping):
+                raise DepartmentWorkQueueError("btmi_role_binding_required")
+            from empire_os.departments import department_role_component_contracts
+            contracts = department_role_component_contracts()["contracts"]
+            candidates = sorted(
+                role for role, contract in contracts.items()
+                if item.target_component in contract["allowed_components"]
+            )
+            status = binding.get("status")
+            if binding.get("department_key") != "business_transformation_managed_intelligence":
+                raise DepartmentWorkQueueError("btmi_role_department_mismatch")
+            if binding.get("execution_authority") != "none":
+                raise DepartmentWorkQueueError("btmi_role_binding_cannot_grant_authority")
+            if status == "UNIQUE_DECLARED_SCOPE_MATCH":
+                role = binding.get("role")
+                contract = contracts.get(role)
+                if (
+                    contract is None or candidates != [role]
+                    or item.target_component not in contract["allowed_components"]
+                    or binding.get("allowed_components") != list(contract["allowed_components"])
+                    or binding.get("operating_mode") != "OBSERVE"
+                    or binding.get("worker_instance_proven") is not False
+                    or binding.get("credentials_proven") is not False
+                ):
+                    raise DepartmentWorkQueueError("btmi_role_binding_not_canonical")
+            elif status in {"AMBIGUOUS_ROLE_SCOPE", "NO_ROLE_SCOPE_MATCH"}:
+                expected_status = "AMBIGUOUS_ROLE_SCOPE" if candidates else "NO_ROLE_SCOPE_MATCH"
+                if (
+                    status != expected_status or binding.get("role") is not None
+                    or binding.get("candidate_roles", []) != candidates
+                    or binding.get("worker_instance_proven") is not False
+                    or binding.get("credentials_proven") is not False
+                ):
+                    raise DepartmentWorkQueueError("btmi_role_binding_not_canonical")
+            else:
+                raise DepartmentWorkQueueError("btmi_role_binding_status_invalid")
+
         provenance = step.get("commercial_decision_provenance")
         if provenance is not None:
             if not isinstance(provenance, Mapping) or provenance.get("execution_authority") != "none":
@@ -235,6 +279,7 @@ class DepartmentWorkQueue:
         department_key: str | None = None,
         allowed_components: tuple[str, ...] | None = None,
         tenant_scope: str | None = None,
+        role_scope: str | None = None,
     ) -> DepartmentWorkItem | None:
         """Claim atomically; optional scope limits serve the existing agent team.
 
@@ -247,6 +292,8 @@ class DepartmentWorkQueue:
                 raise DepartmentWorkQueueError("scoped_filters_require_department")
         elif not department_key or not allowed_components:
             raise DepartmentWorkQueueError("scoped claim requires department and capabilities")
+        if role_scope is not None and (not department_key or not role_scope.strip()):
+            raise DepartmentWorkQueueError("role scope requires a department-scoped claim")
         now = datetime.now(timezone.utc)
         with self._locked():
             candidates: list[
@@ -254,6 +301,17 @@ class DepartmentWorkQueue:
             ] = []
             for path in self.ready.glob("*.json"):
                 item = self._load(path)
+                if "business_transformation_managed_intelligence" in item.department_keys:
+                    binding = item.btmi_role_binding or {}
+                    if department_key is None or role_scope is None:
+                        continue
+                    if (
+                        binding.get("status") != "UNIQUE_DECLARED_SCOPE_MATCH"
+                        or binding.get("department_key") != department_key
+                        or binding.get("role") != role_scope
+                        or binding.get("execution_authority") != "none"
+                    ):
+                        continue
                 if department_key is not None:
                     if (
                         department_key not in item.department_keys

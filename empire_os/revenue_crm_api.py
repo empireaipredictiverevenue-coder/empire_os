@@ -38,6 +38,7 @@ from empire_os.workspace_solar_crm_tenant_prospect_match import (
     TenantProspectMatchHeld, preview_six_tenant_prospect_name_matches,
 )
 from empire_os.opportunity_commercial_source_health import assess_sources
+from empire_os.btmi_business_diagnostics import build_btmi_customer_diagnostic_preview
 from empire_os.revenue_crm_retention import (
     RevenueCrmRetentionEvidence,
     assess_retention_expansion_readiness,
@@ -924,6 +925,39 @@ def create_revenue_crm_router(
             "items": rows,
             "read_only": True,
         }
+
+    @router.get("/prospects/{prospect_id}/business-diagnostic-preview")
+    def btmi_business_diagnostic_preview(
+        prospect_id: UUID,
+        request: Request,
+    ):
+        """Tenant-authenticated, read-only CRM baseline; never infer a diagnosis."""
+        if resolve_authenticated_read is None:
+            raise HTTPException(
+                status_code=503, detail="authenticated_crm_scope_required",
+            )
+        repo = require_repository(request)
+        if not isinstance(repo, PostgresRevenueCrmRepository):
+            raise HTTPException(
+                status_code=503, detail="authenticated_crm_read_unavailable",
+            )
+        try:
+            return guarded_crm_read(
+                lambda: build_btmi_customer_diagnostic_preview(
+                    repo,
+                    authenticated_tenant_id=repo.tenant_id,
+                    prospect_id=str(prospect_id),
+                )
+            )
+        except LookupError:
+            raise HTTPException(
+                status_code=404,
+                detail="customer_record_not_found_or_out_of_scope",
+            ) from None
+        except ValueError:
+            raise HTTPException(
+                status_code=422, detail="customer_diagnostic_request_invalid",
+            ) from None
 
     @router.get("/prospects/{prospect_id}/next-action")
     def next_action(prospect_id: str, request: Request):

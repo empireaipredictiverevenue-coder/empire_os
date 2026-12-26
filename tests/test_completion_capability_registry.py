@@ -140,6 +140,7 @@ def test_qwen_blueprint_components_are_inventory_mapped_to_existing_workstreams(
     expected = {
         "control_plane": [
             "empire_os/astra_executive.py",
+            "empire_os/departments.py",
             "empire_os/agent_web_runtime.py",
         ],
         "data_cloud": [

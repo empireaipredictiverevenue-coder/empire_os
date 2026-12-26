@@ -308,3 +308,75 @@ def test_partial_scope_filters_fail_closed_on_canonical_queue(tmp_path):
     with pytest.raises(DepartmentWorkQueueError, match="scoped_filters_require_department"):
         queue.claim_next(worker_id="unauthorized", tenant_scope="someone_else")
     assert queue.counts()["ready"] == 1
+
+
+
+def test_btmi_role_profile_uses_canonical_component_scope_without_authority():
+    from empire_os.department_collaboration import existing_btmi_role_profile
+
+    profile = existing_btmi_role_profile(
+        agent_id="btmi_diagnostics",
+        role="business_diagnostics",
+    )
+    assert profile.department == "business_transformation_managed_intelligence"
+    assert profile.role == "business_diagnostics"
+    assert profile.allowed_components == (
+        "opportunity_factory", "identity_enrichment", "revenue_pulse",
+    )
+    assert profile.public_card()["execution_authority"] == "none"
+    assert profile.public_card()["profile_is_worker_instance_proof"] is False
+
+
+def test_btmi_profile_factory_rejects_undefined_role_scope():
+    from empire_os.department_collaboration import existing_btmi_role_profile
+
+    with pytest.raises(CollaborationDenied, match="role_component_contract_not_defined"):
+        existing_btmi_role_profile(agent_id="btmi_unknown", role="invented_role")
+
+
+def test_btmi_existing_role_profile_pickup_obeys_canonical_role_binding(tmp_path):
+    from empire_os.department_collaboration import existing_btmi_role_profile
+
+    key = b"B" * 32
+    profile = existing_btmi_role_profile(
+        agent_id="btmi_diagnostics",
+        role="business_diagnostics",
+    )
+    bus = DepartmentCollaboration(
+        tmp_path,
+        {"btmi_diagnostics": AgentCredential(profile, key)},
+    )
+    queue = DepartmentWorkQueue(tmp_path)
+    binding = {
+        "status": "UNIQUE_DECLARED_SCOPE_MATCH",
+        "department_key": "business_transformation_managed_intelligence",
+        "role": "business_diagnostics",
+        "allowed_components": [
+            "opportunity_factory", "identity_enrichment", "revenue_pulse",
+        ],
+        "operating_mode": "OBSERVE",
+        "execution_authority": "none",
+        "worker_instance_proven": False,
+        "credentials_proven": False,
+    }
+    queued, _ = queue.enqueue_step(
+        plan_id="astra_btmi_pickup_plan",
+        step={
+            "step_id": "exec_step_btmi_pickup",
+            "goal_key": "diagnose_customer",
+            "department_keys": ["business_transformation_managed_intelligence"],
+            "target_component": "identity_enrichment",
+            "action": "review_identity_evidence",
+            "authority": "observe",
+            "btmi_role_binding": binding,
+        },
+    )
+    request = {
+        "op": "pickup",
+        "agent_id": "btmi_diagnostics",
+        "nonce": "btmi_pickup_nonce_abcdefgh",
+    }
+    result = bus.pickup(request, sig(request, key))
+    assert result["state"] == "LEASED_NOT_EXECUTED"
+    assert result["work_id"] == queued.id
+    assert result["execution_authority"] == "none"

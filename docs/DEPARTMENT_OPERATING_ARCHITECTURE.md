@@ -303,6 +303,55 @@ Functions:
 - co-marketing
 - channel economics
 
+### 14. Outbound
+
+Mission:
+Govern approved outbound contact, suppression, deliverability and communication execution.
+
+Functions:
+- contact governance and suppression
+- sender identity and deliverability
+- approved outbound workflows
+- unsubscribe and bounce handling
+- communication evidence and audit
+
+Core systems:
+- Outbound Governor
+- canonical suppression and deliverability controls
+
+### 15. Business Transformation & Managed Intelligence
+
+Mission:
+Own Empire AI's customer-facing business transformation and managed-intelligence service portfolio, coordinating existing departments and shared platforms to diagnose business problems, implement solutions, operate agreed services and deliver measurable customer outcomes.
+
+Functions:
+- business intelligence and diagnostics
+- business transformation and implementation programmes
+- AI agency services and managed service delivery
+- permission-bounded AI workforce deployment and supervision
+- managed business operations
+- growth and revenue acceleration programmes
+- customer-specific software and integration programmes (Engineering retains technical ownership)
+- validated industry solutions and service packaging
+- customer success, optimisation and enterprise delivery coordination
+- department service-line economics and P&L reporting
+
+Core systems and capabilities:
+- Astra Executive / AgentOS department delegation
+- Smart CRM and canonical customer workflows
+- Product catalogue and existing commercial workflows
+- Search Fabric / JEV / Opportunity Radar
+- MediaOS / DesignOS and existing Marketing & Growth systems
+- Engineering & Platform and Empire Coder
+- Operations & Fulfilment, Finance & Capital, Risk / Legal / Compliance
+- IFOR, Predictive Cloud, Predictive Revenue and existing intelligence contracts
+
+Ownership boundary:
+BTMI owns the customer-facing service portfolio, delivery programme accountability, service quality and department P&L reporting. Existing functional departments retain their systems, records, specialist authority and canonical ownership. Finance & Capital retains canonical financial truth and reconciliation. BTMI coordinates capabilities; it does not duplicate them.
+
+Canonical blueprint:
+`docs/architecture/BUSINESS_TRANSFORMATION_MANAGED_INTELLIGENCE_DEPARTMENT_V1.md`
+
 ## Department execution contract
 
 Every department receives from Astra:

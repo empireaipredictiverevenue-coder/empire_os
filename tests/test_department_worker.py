@@ -443,3 +443,54 @@ def test_department_worker_blocks_unconfigured_explicit_token_budget(tmp_path, m
     assert result['blocker'] == 'department_token_budget_unconfigured'
     assert result['budget']['cash_spend_authority'] is False
     assert result['execution_authority'] == 'none'
+
+
+def test_btmi_work_fails_closed_before_generic_worker_adapters(tmp_path, monkeypatch):
+    queue = DepartmentWorkQueue(tmp_path)
+    binding = {
+        "status": "UNIQUE_DECLARED_SCOPE_MATCH",
+        "department_key": "business_transformation_managed_intelligence",
+        "role": "business_diagnostics",
+        "allowed_components": [
+            "opportunity_factory", "identity_enrichment", "revenue_pulse",
+        ],
+        "operating_mode": "OBSERVE",
+        "execution_authority": "none",
+        "worker_instance_proven": False,
+        "credentials_proven": False,
+    }
+    queue.enqueue_step(
+        plan_id="astra_btmi_worker_guard",
+        step={
+            "step_id": "exec_step_btmi_worker_guard",
+            "goal_key": "diagnose_customer",
+            "department_keys": ["business_transformation_managed_intelligence"],
+            "target_component": "identity_enrichment",
+            "action": "review_identity_evidence",
+            "authority": "observe",
+            "btmi_role_binding": binding,
+        },
+    )
+    original_claim = DepartmentWorkQueue.claim_next
+
+    def claim_btmi_for_guard_test(self, **kwargs):
+        return original_claim(
+            self,
+            **kwargs,
+            department_key="business_transformation_managed_intelligence",
+            allowed_components=("identity_enrichment",),
+            role_scope="business_diagnostics",
+        )
+
+    monkeypatch.setattr(
+        DepartmentWorkQueue, "claim_next", claim_btmi_for_guard_test
+    )
+    def forbidden_run(*args, **kwargs):
+        raise AssertionError("BTMI work must not reach a generic adapter")
+    monkeypatch.setattr(worker_module.subprocess, "run", forbidden_run)
+
+    result = worker_module.run_one_department_work(tmp_path)
+    assert result["state"] == "BLOCKED"
+    assert result["blocker"] == "btmi_adapter_contract_not_supported"
+    assert queue.counts()["blocked"] == 1
+    assert queue.counts()["done"] == 0

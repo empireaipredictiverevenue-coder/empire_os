@@ -555,7 +555,141 @@ def default_departments() -> tuple[DepartmentSpec, ...]:
             authority="governed_external",
             blueprint_refs=(),
         ),
+        DepartmentSpec(
+            key="business_transformation_managed_intelligence",
+            name="Business Transformation & Managed Intelligence",
+            mission=(
+                "Diagnose business problems, coordinate cross-department "
+                "transformation, deliver managed intelligent services and "
+                "measure accepted customer outcomes and service economics."
+            ),
+            components=(
+                "astra_executive",
+                "commercial_product_catalog",
+                "opportunity_factory",
+                "identity_enrichment",
+                "conversation_os",
+                "commercial_terms",
+                "revenue_pulse",
+                "media_os",
+                "search_fabric",
+                "fulfilment_readiness",
+                "revenue_crm",
+                "ops_sentinel",
+            ),
+            agent_roles=(
+                "business_diagnostics",
+                "transformation_programme",
+                "managed_services",
+                "ai_workforce_supervision",
+                "customer_outcomes",
+                "service_quality",
+                "service_economics",
+            ),
+            kpis=(
+                "qualified_service_opportunities",
+                "diagnostic_to_paid_conversion",
+                "implementation_revenue",
+                "managed_recurring_revenue",
+                "customer_accepted_deliverables",
+                "time_to_first_value",
+                "service_level_attainment",
+                "delivery_cost_to_serve",
+                "realized_gross_profit",
+                "customer_retention",
+                "repeatable_delivery_rate",
+            ),
+            inputs=(
+                "verified_customer_problem",
+                "market_and_buyer_evidence",
+                "customer_baseline",
+                "approved_service_scope",
+                "product_and_platform_capabilities",
+                "delivery_capacity",
+                "data_rights_and_tenant_context",
+                "verified_costs",
+            ),
+            outputs=(
+                "diagnostic_findings",
+                "transformation_blueprint",
+                "approved_service_offer",
+                "delivery_programme",
+                "customer_acceptance_evidence",
+                "service_performance",
+                "department_p_and_l_snapshot",
+                "productisation_candidates",
+                "verified_customer_outcomes",
+            ),
+            authority="internal_write",
+            blueprint_refs=(
+                "docs/architecture/BUSINESS_TRANSFORMATION_MANAGED_INTELLIGENCE_DEPARTMENT_V1.md",
+            ),
+        ),
     )
+
+
+
+# Role-to-component scope is a routing contract, not component ownership,
+# worker identity, credential provisioning or execution authority.
+_BTMI_ROLE_COMPONENTS: dict[str, tuple[str, ...]] = {
+    "business_diagnostics": (
+        "opportunity_factory", "identity_enrichment", "revenue_pulse",
+    ),
+    "transformation_programme": (
+        "astra_executive", "fulfilment_readiness", "ops_sentinel",
+    ),
+    "managed_services": (
+        "fulfilment_readiness", "conversation_os", "revenue_crm",
+    ),
+    "ai_workforce_supervision": (
+        "astra_executive", "ops_sentinel",
+    ),
+    "customer_outcomes": (
+        "revenue_crm", "conversation_os", "revenue_pulse",
+    ),
+    "service_quality": (
+        "ops_sentinel", "fulfilment_readiness",
+    ),
+    "service_economics": (
+        "commercial_product_catalog", "commercial_terms", "revenue_pulse",
+    ),
+}
+
+
+def department_role_component_contracts(
+    department_key: str = "business_transformation_managed_intelligence",
+) -> dict[str, Any]:
+    """Return declared role scopes; never provisions or activates a worker."""
+    department = department_map().get(str(department_key).strip())
+    if department is None:
+        raise ValueError("unknown_department")
+    if department.key != "business_transformation_managed_intelligence":
+        raise ValueError("role_component_contract_not_defined")
+    declared_roles = set(department.agent_roles)
+    if set(_BTMI_ROLE_COMPONENTS) != declared_roles:
+        raise ValueError("role_component_contract_role_mismatch")
+    contracts: dict[str, dict[str, Any]] = {}
+    for role, components in sorted(_BTMI_ROLE_COMPONENTS.items()):
+        if not components or len(set(components)) != len(components):
+            raise ValueError("invalid_role_component_scope")
+        if not set(components).issubset(set(department.components)):
+            raise ValueError("role_component_outside_department_scope")
+        contracts[role] = {
+            "department_key": department.key,
+            "role": role,
+            "allowed_components": list(components),
+            "initial_operating_mode": "OBSERVE",
+            "execution_authority": "none",
+            "worker_instance_provisioned": False,
+            "credentials_provisioned": False,
+            "component_ownership_transferred": False,
+        }
+    return {
+        "schema_version": "empire.department_role_component_contracts.v1",
+        "department_key": department.key,
+        "status": "DECLARED_NOT_ACTIVATED",
+        "contracts": contracts,
+    }
 
 
 def department_map() -> dict[str, DepartmentSpec]:

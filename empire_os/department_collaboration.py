@@ -20,7 +20,10 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from empire_os.department_work_queue import DepartmentWorkQueue, DepartmentWorkQueueError
-from empire_os.departments import default_departments
+from empire_os.departments import (
+    default_departments,
+    department_role_component_contracts,
+)
 
 STATES = ("ready", "running", "review", "blocked", "done", "failed")
 MESSAGE_KINDS = frozenset({"help_request", "handoff", "blocker", "update", "evidence"})
@@ -163,6 +166,31 @@ def existing_role_profile(*, agent_id: str, department: str, role: str,
     )
     validate_profile(profile)
     return profile
+
+
+
+def existing_btmi_role_profile(
+    *, agent_id: str, role: str, tenant_id: str | None = None,
+    persona: str = "", working_style: str = "",
+) -> AgentProfile:
+    """Build an existing BTMI role profile from its canonical bounded scope.
+
+    This creates profile data only. It does not provision a worker, credential,
+    queue lease, runtime process or execution authority.
+    """
+    contracts = department_role_component_contracts()["contracts"]
+    contract = contracts.get(role)
+    if contract is None:
+        raise CollaborationDenied("role_component_contract_not_defined")
+    return existing_role_profile(
+        agent_id=agent_id,
+        department=contract["department_key"],
+        role=role,
+        capabilities=tuple(contract["allowed_components"]),
+        tenant_id=tenant_id,
+        persona=persona,
+        working_style=working_style,
+    )
 
 
 def render_agent_soul(profile: AgentProfile) -> str:
@@ -308,6 +336,7 @@ class DepartmentCollaboration:
             department_key=profile.department,
             allowed_components=profile.allowed_components,
             tenant_scope=profile.tenant_id,
+            role_scope=(profile.role if profile.department == "business_transformation_managed_intelligence" else None),
         )
         if item is None:
             return {"state": "NO_ELIGIBLE_WORK", "execution_authority": "none"}

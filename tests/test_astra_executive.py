@@ -5,6 +5,8 @@ from empire_os.astra_executive import (
     build_ventureforge_profile,
 )
 
+from empire_os.departments import default_departments
+
 
 def status(*, unavailable=(), stale=()):
     return {
@@ -173,6 +175,47 @@ def test_executive_delegates_to_existing_components_with_memory_scope():
         assert row["success_condition"]
 
 
+def test_astra_plan_carries_only_unambiguous_btmi_role_scope():
+    result = build_executive_snapshot(
+        predictive_status=status(),
+        evidence_routes=routes(),
+        next_best_action=nba(),
+        revenue_pulse=pulse(),
+    )
+    identity = next(
+        row for row in result["plan"]
+        if row["target_component"] == "identity_enrichment"
+    )
+    assert identity["btmi_role_binding"] == {
+        "status": "UNIQUE_DECLARED_SCOPE_MATCH",
+        "department_key": "business_transformation_managed_intelligence",
+        "role": "business_diagnostics",
+        "allowed_components": [
+            "opportunity_factory", "identity_enrichment", "revenue_pulse",
+        ],
+        "operating_mode": "OBSERVE",
+        "execution_authority": "none",
+        "worker_instance_proven": False,
+        "credentials_proven": False,
+    }
+
+    fulfilment = next(
+        row for row in result["plan"]
+        if row["target_component"] == "fulfilment_readiness"
+    )
+    assert fulfilment["btmi_role_binding"]["status"] == "AMBIGUOUS_ROLE_SCOPE"
+    assert fulfilment["btmi_role_binding"]["role"] is None
+    assert set(fulfilment["btmi_role_binding"]["candidate_roles"]) == {
+        "transformation_programme", "managed_services", "service_quality",
+    }
+    assert all(
+        row["btmi_role_binding"] is None
+        for row in result["plan"]
+        if "business_transformation_managed_intelligence"
+        not in row["department_keys"]
+    )
+
+
 def test_founder_gate_next_action_is_never_auto_dispatch_eligible():
     gated = nba()
     gated["actions"][0] = {
@@ -239,8 +282,13 @@ def test_ventureforge_profile_is_native_to_existing_agent_workforce():
     assert profile["profile_status"] == "DEFINED_NOT_ACTIVATED"
     assert profile["operating_principles"]["one_validated_opportunity_at_a_time"] is True
     assert profile["existing_orchestration"]["coordinator"] == "astra_executive"
-    assert profile["existing_orchestration"]["department_count"] == 14
-    assert len(profile["existing_orchestration"]["department_keys"]) == 14
+    expected_departments = default_departments()
+    expected_count = len(expected_departments)
+    assert expected_count >= 15
+    assert profile["existing_orchestration"]["department_count"] == expected_count
+    assert profile["existing_orchestration"]["department_keys"] == sorted(
+        department.key for department in expected_departments
+    )
     assert profile["existing_orchestration"]["new_worker_registered"] is False
     assert profile["existing_orchestration"]["new_orchestrator_created"] is False
 
@@ -255,6 +303,9 @@ def test_ai_agency_is_one_ventureforge_business_model_not_a_separate_agent():
     assert agency["is_separate_platform"] is False
     assert agency["selection_requires_verified_buyer_demand"] is True
     assert agency["selection_requires_unit_economics"] is True
+    assert agency["delivery_owner_department_key"] == (
+        "business_transformation_managed_intelligence"
+    )
 
 
 def test_ventureforge_profile_preserves_model_and_authority_gates():
