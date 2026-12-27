@@ -674,3 +674,8 @@ ATHENA must estimate emotional cues and detect potential danger without claiming
 - Emotional cues are not diagnoses; audio threat cues are not proof that a crime or emergency occurred. Preserve human judgement and provide safe fallback when sensors or models are unavailable.
 
 The task packet now supports explicit requested affective and safety capability lists. Both are validated against known capability identifiers and require suitable declared sensory input. Availability remains not_resolved; the packet makes no live emotion-recognition, danger-monitoring or emergency-response claim and grants no execution authority. Three focused tests cover affective uncertainty, safety cue scope and required audio input.
+
+
+## 22. Existing capability-owner crosswalk
+
+The implementation/retrieval map is maintained in [`ATHENA_CAPABILITY_OWNER_CROSSWALK_V1.md`](ATHENA_CAPABILITY_OWNER_CROSSWALK_V1.md). It distinguishes code present from runtime verified and records the current owners and gaps for voice, acoustic intelligence, eyes, hands, memory, specialist dispatch, world/quantitative intelligence, events and verification. Key finding: the existing Voice Lab provides STT/TTS, telephony transport, RMS-based endpointing and interruption handling, but it does not provide speaker diarisation, acoustic scene classification, vocal emotion inference or hazard detection. The crosswalk is a repository evidence map, not a runtime health attestation.
