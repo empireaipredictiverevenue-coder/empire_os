@@ -294,7 +294,7 @@ The route is **disabled by default** and returns HTTP 503 unless the Hub injects
 - A bounded, pinned-model execution adapter over the existing `LLMGateway` (one call, no retries/fallback, same route receipt, 4,096 input-token / 512 output-token ceilings).
 - Budget settlement on success and reservation release on failure.
 
-The service rejects unverified policy decisions, missing credential preflight, unapproved route receipts, invalid reservations, provider/model mismatches, missing usage receipts and costs exceeding the reserved preflight ceiling. It returns OpenUI Lang content as untrusted data for the existing allowlisted frontend renderer; it does not authorise or execute UI actions.
+The service requires a rate-limit decision and durable pre-execution authorization audit receipt. It rejects unverified policy decisions, missing credential preflight, unapproved route receipts, invalid reservations, provider/model mismatches, missing usage receipts and costs exceeding the reserved preflight ceiling. It returns OpenUI Lang content as untrusted data for the existing allowlisted frontend renderer; it does not authorise or execute UI actions.
 
 **Current activation state:** no verified WARDEN/Governor authentication adapter, atomic generation budget ledger or bounded one-shot LLMGateway execution method was found in the inspected branch. The Hub therefore does not inject a generation runtime. Model execution remains disabled and the endpoint returns 503. No credentials were read, no provider was called, and no cost was incurred.
 
@@ -303,4 +303,18 @@ This is an endpoint/service contract implementation, not a live generation capab
 
 ### Focused generation-gate tests
 
-Added service-level tests for disabled-by-default readiness, verified tenant identity, WARDEN policy ownership and decision receipts, policy denial before budget reservation, credential and model/cost preflight before reservation, bounded input/output tokens, model/provider allowlists, budget settlement and release on over-limit results. These use injected test doubles only; they do not call a model or provider. The bounded gateway callback contract now explicitly receives a 4,096-token input ceiling and a maximum 512-token output ceiling.
+Added service-level and gateway tests for disabled-by-default readiness, verified tenant identity, rate limiting, WARDEN policy ownership and decision receipts, policy denial before budget reservation, credential and model/cost preflight before reservation, authorization audit before provider invocation, bounded input/output tokens, pinned one-shot route receipts, model/provider allowlists, budget settlement and release on over-limit results. These use injected test doubles only; they do not call a model or provider.
+
+
+### Bounded gateway implementation details
+
+The existing `LLMGateway` now owns `preflight_bounded()` and `chat_bounded()`; no second gateway was introduced. Preflight:
+- Routes only through the canonical `ModelRouter` with `untrusted_input=True`.
+- Excludes models/providers outside the server-side allowlists.
+- Requires verified input/output pricing and checks the maximum 4,096 input-token / 512 output-token cost against the USD 0.02 request ceiling.
+- Checks the selected provider credential is present without making a provider request.
+- Issues a one-use, 60-second route receipt bound to tenant, subject, request ID, policy decision ID and prompt/system fingerprint.
+
+Execution consumes that receipt once, rechecks the binding, sends one request to the pinned model/provider and disables provider retry/fallback. Success and failure receipts are written through the existing LLM receipt mechanism. Because current provider clients do not expose consistent token usage, the budget settlement is the calculated worst-case reservation, not a claim of actual provider cost.
+
+**Runtime remains inactive:** the Hub continues to mount the router without an `AgiGenerationService`; `POST /v1/agi-control/generation` therefore returns 503. The new rate-limit, identity, WARDEN/Governor, budget-ledger and authorization-audit callbacks are contracts only until their canonical owners are connected and independently verified.
