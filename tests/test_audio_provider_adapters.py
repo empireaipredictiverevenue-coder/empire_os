@@ -24,7 +24,7 @@ def test_moss_adapter_accepts_verbose_json_segments():
     adapter = MossTranscribeDiarizeAdapter()
     segments = adapter.parse(
         {"segments": [{"start": 1, "end": 2, "speaker_id": "S03", "text": "Test."}]},
-        audio_ref="media:audio:test", observed_at="2026-12-27T12:00:00Z", observed_at="2026-12-27T12:00:00Z",
+        audio_ref="media:audio:test", observed_at="2026-12-27T12:00:00Z",
     )
     assert segments[0].speaker_label == "S03"
 
@@ -92,5 +92,15 @@ def test_moss_adapter_rejects_invalid_or_unordered_segments():
 def test_moss_adapter_requires_audio_reference():
     adapter = MossTranscribeDiarizeAdapter()
     with pytest.raises(ValueError, match="audio_ref"):
-        adapter.parse({"sentence_info": []}, audio_ref="")
+        adapter.parse({"sentence_info": []}, audio_ref="", observed_at="2026-12-27T12:00:00Z")
 
+
+
+def test_moss_adapter_requires_timezone_aware_capture_time():
+    adapter = MossTranscribeDiarizeAdapter()
+    with pytest.raises(ValueError, match="timezone"):
+        adapter.parse(
+            {"sentence_info": []},
+            audio_ref="media:audio:naive-time",
+            observed_at="2026-12-27T12:00:00",
+        )
