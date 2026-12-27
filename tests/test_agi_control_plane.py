@@ -230,3 +230,40 @@ def test_frontier_task_packet_rejects_unknown_task_mode():
             task_mode="magic",
             problem_source="from_scratch",
         )
+
+
+def test_frontier_task_packet_declares_sensory_inputs_and_action_outputs_without_granting_authority():
+    from empire_os.agi_control_plane import build_frontier_task_packet
+
+    packet = build_frontier_task_packet(
+        task_id="frontier-senses-1",
+        objective="Inspect a supplied screen recording and produce a spoken summary.",
+        problem_statement="Understand visual and audio content and prepare an accessible response.",
+        task_mode="analysis",
+        problem_source="provided_data",
+        data_refs=["media:screen-recording:1"],
+        input_modalities=["video", "audio", "screen"],
+        output_modalities=["speech", "text"],
+        sensory_evidence_refs=["media:screen-recording:1"],
+    )
+    interface = packet["sensory_cognitive_interface"]
+    assert interface["input_modalities"] == ["video", "audio", "screen"]
+    assert interface["output_modalities"] == ["speech", "text"]
+    assert interface["perception_state"] == "REFERENCES_AVAILABLE"
+    assert interface["hands"].startswith("browser/desktop/application/device action")
+    assert packet["execution_authority"] == "none"
+    assert packet["execution_performed"] is False
+
+
+def test_frontier_task_packet_rejects_undeclared_sensory_modality():
+    from empire_os.agi_control_plane import build_frontier_task_packet
+
+    with pytest.raises(ValueError, match="unsupported input_modalities"):
+        build_frontier_task_packet(
+            task_id="frontier-senses-2",
+            objective="Perceive unknown input.",
+            problem_statement="Reject an unsupported modality.",
+            task_mode="analysis",
+            problem_source="from_scratch",
+            input_modalities=["telepathy"],
+        )
