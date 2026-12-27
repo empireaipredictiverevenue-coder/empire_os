@@ -289,8 +289,9 @@ Added `POST /v1/agi-control/generation` as a typed, tenant-scoped endpoint contr
 The route is **disabled by default** and returns HTTP 503 unless the Hub injects all trusted adapters. The service requires:
 - Verified principal resolution with subject and tenant identity.
 - An explicit WARDEN/Governor allow decision for `athena.openui.generate`, including a decision receipt and policy-owner identity.
-- Atomic, idempotent tenant budget reservation.
-- A bounded, pinned-model execution adapter over the existing `LLMGateway` (one call, no retries/fallback, allowlisted model/provider, strict token and cost ceiling).
+- A read-only gateway preflight that verifies the selected model, provider credentials, pinned route receipt and worst-case cost against server allowlists and the £/$ cost ceiling before budget reservation.
+- Atomic, idempotent tenant budget reservation for the preflight maximum.
+- A bounded, pinned-model execution adapter over the existing `LLMGateway` (one call, no retries/fallback, same route receipt, 4,096 input-token / 512 output-token ceilings).
 - Budget settlement on success and reservation release on failure.
 
 The service rejects unverified policy decisions, invalid reservations, provider/model mismatches, missing usage receipts and costs exceeding the reservation. It returns OpenUI Lang content as untrusted data for the existing allowlisted frontend renderer; it does not authorise or execute UI actions.
@@ -302,4 +303,4 @@ This is an endpoint/service contract implementation, not a live generation capab
 
 ### Focused generation-gate tests
 
-Added service-level tests for disabled-by-default readiness, verified tenant identity, WARDEN policy ownership and decision receipts, policy denial before budget reservation, bounded input/output tokens, model/provider allowlists, budget settlement and release on over-limit results. These use injected test doubles only; they do not call a model or provider. The bounded gateway callback contract now explicitly receives a 4,096-token input ceiling and a maximum 512-token output ceiling.
+Added service-level tests for disabled-by-default readiness, verified tenant identity, WARDEN policy ownership and decision receipts, policy denial before budget reservation, credential and model/cost preflight before reservation, bounded input/output tokens, model/provider allowlists, budget settlement and release on over-limit results. These use injected test doubles only; they do not call a model or provider. The bounded gateway callback contract now explicitly receives a 4,096-token input ceiling and a maximum 512-token output ceiling.

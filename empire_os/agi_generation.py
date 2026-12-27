@@ -76,6 +76,7 @@ class AgiGenerationService:
         *,
         authenticate: Callable[[Request], Any] | None = None,
         authorize: Callable[[Any, str, str], Mapping[str, Any]] | None = None,
+        preflight_gateway: Callable[..., Mapping[str, Any]] | None = None,
         reserve_budget: Callable[[str, str, float], Any] | None = None,
         bounded_generate: Callable[..., Mapping[str, Any]] | None = None,
         settle_budget: Callable[[Any, float, Mapping[str, Any]], Any] | None = None,
@@ -87,6 +88,7 @@ class AgiGenerationService:
     ) -> None:
         self.authenticate = authenticate
         self.authorize = authorize
+        self.preflight_gateway = preflight_gateway
         self.reserve_budget = reserve_budget
         self.bounded_generate = bounded_generate
         self.settle_budget = settle_budget
@@ -142,8 +144,44 @@ class AgiGenerationService:
             raise AgiGenerationError("warden_governor_denied_or_unverifiable", 403)
 
         try:
+            preflight = self.preflight_gateway(
+                prompt=request_body.prompt,
+                system_prompt=SYSTEM_PROMPT,
+                max_input_tokens=MAX_INPUT_TOKENS,
+                max_output_tokens=request_body.max_output_tokens,
+                max_cost_usd=self.max_cost_usd,
+                allowed_model_ids=self.allowed_model_ids,
+                allowed_providers=self.allowed_providers,
+            )
+        except Exception as exc:
+            raise AgiGenerationError("bounded_gateway_preflight_failed", 503) from exc
+
+        if not isinstance(preflight, Mapping):
+            raise AgiGenerationError("invalid_gateway_preflight_receipt", 503)
+
+        route_receipt_id = str(preflight.get("route_receipt_id") or "")
+        selected_model = str(preflight.get("model_id") or "")
+        selected_provider = str(preflight.get("provider") or "").lower()
+        credentials_verified = preflight.get("credentials_verified") is True
+        try:
+            estimated_max_cost = float(preflight.get("max_cost_usd", math.inf))
+        except (TypeError, ValueError):
+            estimated_max_cost = math.inf
+
+        if (
+            not route_receipt_id
+            or not credentials_verified
+            or selected_model not in self.allowed_model_ids
+            or selected_provider not in self.allowed_providers
+            or not math.isfinite(estimated_max_cost)
+            or estimated_max_cost < 0
+            or estimated_max_cost > self.max_cost_usd
+        ):
+            raise AgiGenerationError("gateway_preflight_outside_policy_or_budget", 503)
+
+        try:
             reservation = self.reserve_budget(
-                tenant_id, request_body.request_id, self.max_cost_usd
+                tenant_id, request_body.request_id, estimated_max_cost
             )
         except Exception as exc:
             raise AgiGenerationError("generation_budget_reservation_failed", 503) from exc
@@ -175,7 +213,10 @@ class AgiGenerationService:
                 subject=subject,
                 max_input_tokens=MAX_INPUT_TOKENS,
                 max_output_tokens=request_body.max_output_tokens,
-                max_cost_usd=min(self.max_cost_usd, reserved_amount),
+                max_cost_usd=min(estimated_max_cost, reserved_amount),
+                route_receipt_id=route_receipt_id,
+                expected_model_id=selected_model,
+                expected_provider=selected_provider,
                 allowed_model_ids=self.allowed_model_ids,
                 allowed_providers=self.allowed_providers,
                 reservation_id=reservation_id,
@@ -194,12 +235,14 @@ class AgiGenerationService:
             if (
                 not isinstance(content, str) or not content.strip()
                 or len(content) > 32_000
+                or model_id != selected_model
+                or provider != selected_provider
                 or model_id not in self.allowed_model_ids
                 or provider not in self.allowed_providers
                 or not isinstance(usage, Mapping)
                 or not math.isfinite(actual_cost)
                 or actual_cost < 0
-                or actual_cost > min(self.max_cost_usd, reserved_amount)
+                or actual_cost > min(estimated_max_cost, reserved_amount)
             ):
                 raise AgiGenerationError("gateway_result_exceeded_or_failed_contract", 502)
 

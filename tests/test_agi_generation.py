@@ -35,6 +35,16 @@ def build_service(*, authorize_result=None, auth_result=None, generated=None):
         events.append(("authorized", action, resource))
         return decision
 
+    def preflight(**kwargs):
+        events.append(("preflight", kwargs))
+        return {
+            "route_receipt_id": "route-receipt-1",
+            "model_id": "approved-model",
+            "provider": "approved-provider",
+            "credentials_verified": True,
+            "max_cost_usd": 0.02,
+        }
+
     def reserve(tenant_id, request_id, amount):
         events.append(("reserved", tenant_id, request_id, amount))
         return {"reservation_id": "budget-reservation-1", "reserved_usd": amount}
@@ -54,6 +64,7 @@ def build_service(*, authorize_result=None, auth_result=None, generated=None):
     service = AgiGenerationService(
         authenticate=authenticate,
         authorize=authorize,
+        preflight_gateway=preflight,
         reserve_budget=reserve,
         bounded_generate=bounded_generate,
         settle_budget=settle,
@@ -118,6 +129,8 @@ def test_generation_settles_budget_after_bounded_gateway_receipt():
     assert any(isinstance(event, tuple) and event[0] == "settled" for event in events)
     call = next(event[1] for event in events if isinstance(event, tuple) and event[0] == "generated")
     assert call["max_input_tokens"] == 4096
+    assert call["route_receipt_id"] == "route-receipt-1"
+    assert call["expected_model_id"] == "approved-model"
     assert call["max_output_tokens"] == 512
     assert call["allowed_model_ids"] == frozenset({"approved-model"})
 
@@ -157,3 +170,45 @@ def test_generation_request_rejects_unbounded_or_unknown_fields():
         AgiGenerationRequest(prompt="Render status", max_output_tokens=513)
     with pytest.raises(Exception):
         AgiGenerationRequest(prompt="Render status", model="not-allowed")
+
+
+def test_generation_preflight_requires_verified_credentials_before_reservation():
+    service, events = build_service()
+    service.preflight_gateway = lambda **kwargs: {
+        "route_receipt_id": "route-receipt-1",
+        "model_id": "approved-model",
+        "provider": "approved-provider",
+        "credentials_verified": False,
+        "max_cost_usd": 0.01,
+    }
+    with pytest.raises(AgiGenerationError) as error:
+        service.generate(AgiGenerationRequest(prompt="Render status"), None)
+    assert error.value.status_code == 503
+    assert not any(isinstance(event, tuple) and event[0] == "reserved" for event in events)
+    assert not any(isinstance(event, tuple) and event[0] == "generated" for event in events)
+
+
+def test_generation_preflight_rejects_model_or_cost_outside_ceiling():
+    service, events = build_service()
+    service.preflight_gateway = lambda **kwargs: {
+        "route_receipt_id": "route-receipt-2",
+        "model_id": "unapproved-model",
+        "provider": "approved-provider",
+        "credentials_verified": True,
+        "max_cost_usd": 0.01,
+    }
+    with pytest.raises(AgiGenerationError):
+        service.generate(AgiGenerationRequest(prompt="Render status"), None)
+    assert not any(isinstance(event, tuple) and event[0] == "reserved" for event in events)
+
+    service, events = build_service()
+    service.preflight_gateway = lambda **kwargs: {
+        "route_receipt_id": "route-receipt-3",
+        "model_id": "approved-model",
+        "provider": "approved-provider",
+        "credentials_verified": True,
+        "max_cost_usd": 0.021,
+    }
+    with pytest.raises(AgiGenerationError):
+        service.generate(AgiGenerationRequest(prompt="Render status"), None)
+    assert not any(isinstance(event, tuple) and event[0] == "reserved" for event in events)
