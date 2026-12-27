@@ -372,3 +372,43 @@ def test_frontier_affective_contract_requires_audio_input():
             task_mode="analysis", problem_source="from_scratch", input_modalities=["text"],
             requested_affective_capabilities=["vocal_emotion_cue_estimation"],
         )
+
+def test_control_plane_fuses_perception_outputs_through_cognitive_kernel():
+    from empire_os.agi_control_plane import fuse_multimodal_perception_evidence
+
+    result = fuse_multimodal_perception_evidence(
+        [
+            {
+                "observation_id": "audio-1", "modality": "audio",
+                "subject_ref": "scene:1", "predicate": "hazard_cue",
+                "value": "glass_breaking", "confidence": 0.9,
+                "observed_at": "2026-12-27T12:00:00Z", "source_id": "audio-model",
+                "evidence_ref": "media:audio:1",
+            },
+            {
+                "observation_id": "vision-1", "modality": "video",
+                "subject_ref": "scene:1", "predicate": "hazard_cue",
+                "value": "glass_breaking", "confidence": 0.9,
+                "observed_at": "2026-12-27T12:00:00Z", "source_id": "vision-model",
+                "evidence_ref": "media:video:1",
+            },
+        ],
+        evaluated_at="2026-12-27T12:00:00Z",
+    )
+    assert result["risk_assessments"][0]["status"] == "CORROBORATED_CUE"
+    assert result["risk_assessments"][0]["confirmed_danger"] is False
+    assert result["execution_authority"] == "none"
+
+
+def test_control_plane_rejects_unconsented_speaker_identity_evidence():
+    from empire_os.agi_control_plane import fuse_multimodal_perception_evidence
+
+    with pytest.raises(ValueError, match="explicit enrolment consent"):
+        fuse_multimodal_perception_evidence([{
+            "observation_id": "speaker-1", "modality": "audio",
+            "subject_ref": "scene:1", "predicate": "speaker_identity",
+            "value": "known-person", "confidence": 0.99,
+            "observed_at": "2026-12-27T12:00:00Z", "source_id": "speaker-model",
+            "evidence_ref": "media:audio:1", "speaker_ref": "speaker:known",
+            "identity_consent": False,
+        }])
