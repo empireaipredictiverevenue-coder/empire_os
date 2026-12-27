@@ -7,7 +7,7 @@ runtime or infrastructure. Promotion is always a separate human-governed step.
 from __future__ import annotations
 
 from math import isfinite
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from empire_os.agi_control_plane import review_learning_candidate
 
@@ -61,7 +61,11 @@ def _metric_value(value: Any, field: str) -> float:
     return result
 
 
-def evaluate_rsi_cycle(cycle: Mapping[str, Any]) -> dict[str, Any]:
+def evaluate_rsi_cycle(
+    cycle: Mapping[str, Any],
+    *,
+    evidence_receipt_verifier: Callable[[Mapping[str, Any]], bool] | None = None,
+) -> dict[str, Any]:
     """Evaluate one proposed improvement against a verified baseline."""
     if not isinstance(cycle, Mapping):
         raise RSIInputHeld("cycle_must_be_an_object")
@@ -137,6 +141,15 @@ def evaluate_rsi_cycle(cycle: Mapping[str, Any]) -> dict[str, Any]:
     })
     blockers.extend(learning_gate["blockers"])
 
+    receipts_verified = False
+    if evidence_receipt_verifier is not None:
+        try:
+            receipts_verified = evidence_receipt_verifier(cycle) is True
+        except Exception:
+            receipts_verified = False
+    if not receipts_verified:
+        blockers.append("trusted_evidence_receipts_unverified")
+
     if not independent_evaluator:
         blockers.append("independent_evaluator_required")
     if scope in PROTECTED_CANDIDATE_SCOPES:
@@ -172,6 +185,11 @@ def evaluate_rsi_cycle(cycle: Mapping[str, Any]) -> dict[str, Any]:
         "metrics": metric_results,
         "improved_metrics": improved_metrics,
         "regressed_metrics": regressed_metrics,
+        "technical_evaluation_passed": not [
+            item for item in blockers
+            if item != "trusted_evidence_receipts_unverified"
+        ],
+        "trusted_evidence_receipts_verified": receipts_verified,
         "cycle_passed": passed,
         "blockers": blockers,
         "promotion_state": "PROPOSED_FOR_HUMAN_REVIEW" if passed else "HELD",
@@ -187,6 +205,7 @@ def run_recursive_improvement(
     cycles: Sequence[Mapping[str, Any]],
     *,
     max_cycles: int = MAX_CYCLES_PER_RUN,
+    evidence_receipt_verifier: Callable[[Mapping[str, Any]], bool] | None = None,
 ) -> dict[str, Any]:
     """Evaluate a bounded chain of candidate improvements without promoting them."""
     if not isinstance(cycles, (list, tuple)):
@@ -214,7 +233,9 @@ def run_recursive_improvement(
         if index > 1 and cycle.get("baseline_ref") != previous_candidate_ref:
             raise RSIInputHeld("recursive_baseline_must_be_previous_candidate")
 
-        result = evaluate_rsi_cycle(cycle)
+        result = evaluate_rsi_cycle(
+            cycle, evidence_receipt_verifier=evidence_receipt_verifier
+        )
         result["iteration"] = index
         results.append(result)
         if not result["cycle_passed"]:
@@ -230,6 +251,7 @@ def run_recursive_improvement(
         "mode": "BOUNDED_EVALUATION_ONLY",
         "cycle_count": len(results),
         "passed_cycle_count": passed_count,
+        "trusted_evidence_verification_available": evidence_receipt_verifier is not None,
         "cycles": results,
         "stop_reason": stop_reason,
         "latest_candidate_ref": last["candidate_ref"],
