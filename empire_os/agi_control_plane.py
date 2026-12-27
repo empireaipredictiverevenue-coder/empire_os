@@ -566,3 +566,23 @@ def build_frontier_task_packet(
         "policy_mutation": False,
         "permission_expansion": False,
     }
+
+
+def fuse_multimodal_perception_evidence(
+    observations: Sequence[Mapping[str, Any]],
+    *,
+    evaluated_at: str | None = None,
+    source_reliability: Mapping[str, float] | None = None,
+) -> dict[str, Any]:
+    """Fuse typed outputs from perception providers without performing inference.
+
+    This is the control-plane bridge to ATHENA's cognitive fusion kernel. It
+    preserves provider provenance and epistemic limits; it never grants action
+    authority or treats a risk cue as a confirmed event.
+    """
+    from .cognitive_fusion import CognitiveFusionKernel, PerceptionObservation
+
+    typed = [PerceptionObservation(**dict(item)) for item in observations]
+    kernel = CognitiveFusionKernel(source_reliability=source_reliability)
+    kernel.ingest_many(typed)
+    return kernel.evaluate(evaluated_at)
