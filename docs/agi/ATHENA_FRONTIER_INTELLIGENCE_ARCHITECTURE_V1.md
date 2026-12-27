@@ -710,16 +710,17 @@ Next research/engineering increments are provider adapters and benchmarked infer
 
 **Candidate selected for first benchmark integration:** OpenMOSS MOSS-Transcribe-Diarize 0.9B. Its published model card describes long-form multilingual transcription, anonymous speaker diarisation, timestamps and acoustic-event annotations; it is Apache-2.0 licensed. The documented output includes time-bounded speaker turns, and the project documents a FunASR-normalised `sentence_info` payload as well as vLLM/SGLang transcription endpoints.
 
-The new `empire_os/audio_provider_adapters.py` implements the first provider-output normaliser:
+The new `empire_os/audio_provider_adapters.py` implements the first provider-output normaliser and a consent-gated streaming client for an OpenAI-compatible MOSS vLLM/SGLang endpoint:
 - Accepts the documented FunASR `sentence_info` and compatible `segments` payload shapes.
 - Validates segment order, timestamps, text, anonymous speaker labels and provider score bounds.
 - Generates deterministic segment IDs and time-bounded evidence references.
 - Preserves the original capture timestamp; stale evidence is not silently made current.
 - Does not treat a raw model score as calibrated confidence.
+- Streams multipart audio in bounded chunks; remote inference endpoints must use HTTPS, plain HTTP is restricted to loopback, and each call requires explicit `consent_to_transmit=True`.
 - Promotes transcript/speaker-turn hypotheses into the cognitive fusion kernel only when an explicit calibration mapping and calibration reference are supplied.
 - Uses anonymous speaker labels only; it does not perform enrolled identity recognition.
 
-**Important:** this is a tested output adapter, not a loaded model or live inference client. No model weights have been downloaded, no inference endpoint has been provisioned, and no live audio has been processed.
+**Important:** the client protocol has been tested against a local mock endpoint only. No model weights have been downloaded, no real MOSS inference endpoint has been provisioned, and no live audio has been processed.
 
 ### Research candidates for later benchmark lanes
 
