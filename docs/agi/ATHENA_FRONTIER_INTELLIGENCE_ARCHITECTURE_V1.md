@@ -565,3 +565,63 @@ Focused regression tests were added to `tests/test_agi_control_plane.py` for:
 - rejection of unsupported task modes.
 
 **Verification:** GitHub read-back confirms both source and tests are present on the ATHENA branch. No GitHub Actions workflow run or commit status was reported for the latest commit, and no local test execution was available in this session. Therefore the change is **implemented, not yet tested**. It must not be promoted as verified until the focused tests and relevant regression suite run.
+
+
+## 19. Recovered Empire Cognitive Fabric work — 26 December 2026
+
+This section restores the previously agreed cognitive design that was missing from the initial frontier build summary. It is part of ATHENA's cognitive architecture, not a new platform or competing orchestrator.
+
+### Central cognitive executive
+
+ATHENA is the central cognitive coordinator within the **Empire Cognitive Fabric**. The Cognitive Executive Engine (CEE) interprets the objective and context, identifies the cognitive work required, selects and composes available specialist capabilities, allocates resources through existing routing, tracks cognitive state, detects uncertainty and failure, and invokes verification before recommending or coordinating action.
+
+The **Dynamic Brain Network** is the composition/routing model for specialist cognitive capabilities. It must resolve to existing authenticated workers, algorithms, models and domain services; a named brain is not proof of a running agent.
+
+### Specialist brains and cognitive disciplines
+
+The recovered specialist-brain design includes:
+- Memory brain.
+- Business and organisational brain.
+- Mathematics and quantitative brain.
+- Economics and resource-allocation brain.
+- Scientific research and discovery brain.
+- Algorithmic and computational brain.
+- Sensory/perception brain.
+- Reasoning and deliberation brain.
+- World-model and simulation brain.
+- Verification and critical-review brain.
+
+Each specialist capability must define its domain, methods, knowledge sources, algorithms, memory access, evidence/provenance requirements, uncertainty representation, evaluation suite, limitations, owner and interface. Mathematical models and algorithms are selected by problem requirements and evidence, not attached decoratively to every task.
+
+### Sensory and action interfaces — eyes, ears, hands and voice
+
+ATHENA's cognitive intake and delivery model must support:
+- **Eyes:** image, video, screen and visual-environment perception.
+- **Ears:** audio and live-audio perception, including speech recognition where supported.
+- **Hands:** mouse, keyboard, browser, desktop, application and device actions through existing JEVOS/Open Commander and governed execution interfaces.
+- **Voice:** speech generation and real-time spoken interaction where an approved voice runtime is available.
+- **Brain:** reasoning, memory, world modelling, specialist composition, planning, uncertainty and verification.
+- **Nervous system:** event intake, state updates, feedback, coordination, failure detection and recovery through existing event/runtime infrastructure.
+
+These are functional interfaces, not claims that every sensor, device or execution adapter is currently connected. Perception does not imply permission to act. Hand/action modalities must be separately authorised by WARDEN/Governor and the relevant execution owner.
+
+A related 25 December GHOST requirement also called for practical hands/eyes/ears/voice. GHOST is the user-facing autonomous operator; that requirement must be served by shared cognitive and sensory capabilities, not confused with ATHENA's central cognitive authority or implemented as a duplicate sensory stack.
+
+### Dynamic cognition and cognitive evolution
+
+The previously agreed mandatory concepts are:
+- **Cognitive State & Memory Fabric:** working, episodic, semantic, procedural, temporal, causal, economic, organisational, scientific and metacognitive memory, reusing Honcho/MEMOS/EmpireDB and existing canonical stores according to ownership and data scope.
+- **Metacognitive Monitor:** monitor confidence, uncertainty, contradictions, resource use, capability gaps, errors and task progress; trigger reassessment or independent review.
+- **Brain Factory:** design and evaluate new specialist cognitive capabilities only when a verified gap exists.
+- **Cognitive Genome:** versioned description of a capability's domain, methods, algorithms, knowledge, interfaces, dependencies, evaluations and constraints.
+- **Cognitive Evolution Engine:** propose controlled improvements, compare against baselines and held-out tasks, detect negative transfer/regressions, and submit eligible changes through existing review and approval gates.
+
+The Brain Factory, Cognitive Genome and Cognitive Evolution Engine are architectural capabilities to be mapped onto existing Skills Forge, AgentOS, registries, evaluation and governance owners. They must not become new parallel registries or autonomous permission-granting systems.
+
+### Current implementation boundary
+
+The frontier task packet now declares typed input modalities (`text`, `image`, `video`, `audio`, `live_audio`, `screen`, `browser`, `documents`, `structured_data`, `telemetry`, `device_environment`) and output modalities (`text`, `speech`, `visual`, `file`, `structured_data`, `browser_action`, `desktop_action`, `application_action`, `device_action`). It records sensory evidence references and makes the hands/eyes/ears/voice/brain boundaries explicit.
+
+This is a typed intake contract only. It does not connect a camera, microphone, speech service, desktop controller, browser, robot or physical device; it does not prove live perception or action. The task packet grants no execution authority.
+
+Focused tests have been added for declared multimodal inputs, speech outputs, sensory references and rejection of unsupported modalities. These tests have not yet been executed in this environment.
