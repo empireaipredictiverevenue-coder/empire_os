@@ -337,3 +337,118 @@ def review_learning_candidate(
         "blockers": blockers,
         "promotion_state": "PROPOSED" if blockers else "EVALUATED",
     }
+
+
+FRONTIER_TASK_MODES = {
+    "research",
+    "analysis",
+    "design",
+    "invention",
+    "engineering",
+    "scientific_discovery",
+    "operations",
+    "decision",
+    "learning",
+    "creative",
+}
+
+PROBLEM_SOURCES = {
+    "provided_data",
+    "external_research",
+    "from_scratch",
+    "mixed",
+}
+
+
+def build_frontier_task_packet(
+    *,
+    task_id: str,
+    objective: str,
+    problem_statement: str,
+    task_mode: str,
+    problem_source: str,
+    domain_hints: Sequence[str] = (),
+    specialist_disciplines: Sequence[str] = (),
+    evidence_refs: Sequence[str] = (),
+    data_refs: Sequence[str] = (),
+    constraints: Sequence[str] = (),
+    acceptance_criteria: Sequence[str] = (),
+    requested_artifacts: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Create a universal, evidence-aware task intake packet.
+
+    This contract accepts work in any domain, including tasks supplied with
+    data, tasks requiring authorised research, and genuinely from-scratch
+    creation. It classifies missing evidence explicitly and never creates
+    execution authority or claims that requested specialists are available.
+    """
+    task_id = _text(task_id)
+    objective = _text(objective)
+    problem_statement = _text(problem_statement)
+    task_mode = _text(task_mode).lower()
+    problem_source = _text(problem_source).lower()
+
+    if not task_id:
+        raise ValueError("task_id required")
+    if not objective:
+        raise ValueError("objective required")
+    if not problem_statement:
+        raise ValueError("problem_statement required")
+    if task_mode not in FRONTIER_TASK_MODES:
+        raise ValueError("unsupported task_mode")
+    if problem_source not in PROBLEM_SOURCES:
+        raise ValueError("unsupported problem_source")
+
+    def clean_items(values: Sequence[str], field: str) -> list[str]:
+        if isinstance(values, (str, bytes)):
+            raise ValueError(f"{field} must be a sequence of strings")
+        cleaned = []
+        for value in values:
+            if not isinstance(value, str):
+                raise ValueError(f"{field} entries must be strings")
+            item = value.strip()
+            if item and item not in cleaned:
+                cleaned.append(item)
+        return cleaned
+
+    domains = clean_items(domain_hints, "domain_hints")
+    disciplines = clean_items(specialist_disciplines, "specialist_disciplines")
+    evidence = clean_items(evidence_refs, "evidence_refs")
+    data = clean_items(data_refs, "data_refs")
+    bounded_constraints = clean_items(constraints, "constraints")
+    criteria = clean_items(acceptance_criteria, "acceptance_criteria")
+    artifacts = clean_items(requested_artifacts, "requested_artifacts")
+
+    if problem_source == "provided_data" and not data:
+        raise ValueError("provided_data requires data_refs")
+    if problem_source == "external_research" and not evidence:
+        raise ValueError("external_research requires evidence_refs")
+    if problem_source == "mixed" and not (data or evidence):
+        raise ValueError("mixed source requires data_refs or evidence_refs")
+
+    return {
+        "schema_version": "empire_frontier_task.v1",
+        "task_id": task_id,
+        "scope": "universal_domain",
+        "objective": objective,
+        "problem_statement": problem_statement,
+        "task_mode": task_mode,
+        "problem_source": problem_source,
+        "domain_hints": domains,
+        "requested_specialist_disciplines": disciplines,
+        "specialist_availability": "not_resolved",
+        "evidence_refs": evidence,
+        "data_refs": data,
+        "evidence_state": "AVAILABLE" if evidence else "NOT_PROVIDED",
+        "data_state": "AVAILABLE" if data else "NOT_PROVIDED",
+        "constraints": bounded_constraints,
+        "acceptance_criteria": criteria,
+        "requested_artifacts": artifacts,
+        "unknowns_must_remain_explicit": True,
+        "research_and_execution_require_separate_authority": True,
+        "execution_authority": "none",
+        "execution_performed": False,
+        "model_weight_mutation": False,
+        "policy_mutation": False,
+        "permission_expansion": False,
+    }
