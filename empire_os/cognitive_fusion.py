@@ -211,6 +211,30 @@ class CognitiveFusionKernel:
             probability, supporting = self._claim_probability(items, evaluated_at)
             if not supporting:
                 continue
+            temporal_spans = []
+            for item in supporting:
+                start = item.attributes.get("start_seconds")
+                end = item.attributes.get("end_seconds")
+                if (
+                    isinstance(start, (int, float))
+                    and not isinstance(start, bool)
+                    and isinstance(end, (int, float))
+                    and not isinstance(end, bool)
+                    and isfinite(float(start))
+                    and isfinite(float(end))
+                    and 0 <= float(start) < float(end)
+                ):
+                    temporal_spans.append({
+                        "start_seconds": float(start),
+                        "end_seconds": float(end),
+                        "evidence_ref": item.evidence_ref,
+                    })
+            temporal_spans = sorted(
+                temporal_spans,
+                key=lambda span: (
+                    span["start_seconds"], span["end_seconds"], span["evidence_ref"]
+                ),
+            )
             belief = {
                 "subject_ref": subject,
                 "predicate": predicate,
@@ -221,6 +245,8 @@ class CognitiveFusionKernel:
                 "observation_ids": sorted(item.observation_id for item in supporting),
                 "evidence_refs": sorted({item.evidence_ref for item in supporting}),
                 "modalities": sorted({item.modality for item in supporting}),
+                "observed_at": sorted({item.observed_at for item in supporting}),
+                "temporal_spans": temporal_spans,
                 "epistemic_status": "SUPPORTED_HYPOTHESIS",
             }
             beliefs.append(belief)
