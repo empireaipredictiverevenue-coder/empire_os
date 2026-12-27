@@ -1,0 +1,63 @@
+# ATHENA Capability-Owner Crosswalk V1
+
+**Status:** Repository evidence map; not a runtime health attestation.  
+**Branch:** `founder/athena-frontier-foundation-v1-20261227`  
+**Parent:** Qwen Blueprint V7 and `docs/agi/ATHENA_FRONTIER_INTELLIGENCE_ARCHITECTURE_V1.md`.
+
+## Purpose
+
+Map ATHENA's cognitive and sensory requirements to existing EmpireOS code owners before implementing integrations. Reuse canonical systems; do not create duplicate runtimes, registries, memory stores, schedulers or event buses.
+
+Statuses distinguish repository implementation from runtime operation:
+- **CODE PRESENT — RUNTIME UNVERIFIED:** implementation exists in this branch; no current host/model/service health evidence has been collected.
+- **PARTIAL CONTRACT:** a schema, policy or bounded component exists, but not the full capability.
+- **NOT LOCATED:** no suitable implementation was found in this branch tree during this inspection. This is not proof that no external or separately hosted implementation exists.
+- **BOUNDED OWNER:** an existing subsystem owns a narrower function and must not be expanded by assumption.
+
+## Capability map
+
+| ATHENA requirement | Existing owner / evidence | Repository status | Gap / integration rule |
+|---|---|---|---|
+| Speech recognition (STT) | `empire_os/voice_lab.py`: Sherpa-ONNX Whisper and streaming Zipformer verifier | CODE PRESENT — RUNTIME UNVERIFIED | Existing voice path is configured for telephony PCM; verify model files, dependencies, latency, language/accent coverage and live microphone route before claiming availability. |
+| Speech generation (TTS) | `empire_os/voice_lab.py`: Sherpa-ONNX Kokoro streaming; `empire_os/cosyvoice3_sidecar_service.py`: authenticated CosyVoice3 sidecar | CODE PRESENT — RUNTIME UNVERIFIED | Distinguish local Kokoro from separately hosted GPU sidecar. No host/model health evidence in this review. |
+| Voice transport / conversation | `empire_os/voice_gateway_api.py`, `empire_os/voice_routing_policy.py` | BOUNDED OWNER | Vonage/WebSocket telephony flow, webhook and websocket tokens, health gate, turn recording and opt-out flow. This is not yet a general ATHENA microphone/desktop conversation interface. |
+| Turn-taking / endpointing | `VoiceTurnDetector` in `voice_lab.py` | CODE PRESENT — RUNTIME UNVERIFIED | RMS threshold and silence endpointing detect speech activity; this is not robust noise classification, speaker diarisation or speech separation. |
+| Barge-in / interruption | Voice gateway streaming playback cancellation and tests | CODE PRESENT — RUNTIME UNVERIFIED | Existing telephony playback interruption is a useful component; test provider buffering, cancellation races and real acoustic echo. |
+| Speaker diarisation | No diarisation implementation identified in the inspected tree | NOT LOCATED | Implement only after selecting a compatible diarisation model/service and evaluating overlap, accents, noise and speaker continuity. |
+| Speaker identity recognition | CosyVoice3 sidecar registers a synthetic voice using consent evidence; it is voice generation, not speaker identification | NOT LOCATED | Do not mistake voice cloning/voice profiles for identity recognition. Anonymous diarisation by default; any identity matching needs explicit opt-in enrolment and strong privacy controls. |
+| Background noise / acoustic events | RMS endpointing exists; no environmental sound-event classifier identified | PARTIAL CONTRACT | Need noise taxonomy, event detection, temporal segmentation, signal-quality assessment and confidence-calibrated output. Preserve relevant background context. |
+| Emotion / vocal affect | Emotion-aware prompt files exist, but no acoustic affect model or validated inference pipeline identified | NOT LOCATED | Prompt text is not emotion-recognition capability. Estimate vocal cues probabilistically; never claim mind-reading, diagnosis, deception or intent inference. |
+| Danger / hazard perception | Existing safety policies and decision controls exist in other domains; no audio/visual hazard perception model identified | NOT LOCATED | Add sound/visual event detection and risk triage; distinguish cue, suspected hazard and confirmed event. Emergency or third-party escalation must be separately authorised. |
+| Eyes: image/video/screen perception | Modality declarations in `agi_control_plane.py`; no unified sensory perception adapter identified in inspected tree | PARTIAL CONTRACT | Find/reuse approved vision, document, browser and screen capture owners. No live camera/screen perception claim. |
+| Hands: browser/desktop/application/device action | Computer-use operator prompts exist; JEVOS implementation/adapter not located in this branch tree | NOT LOCATED | JEVOS remains the intended canonical action owner from the approved architecture. Retrieve its actual repository/service before wiring; no substitute executor. |
+| Cognitive task intake | `empire_os/agi_control_plane.py`: universal task packet and modality contracts | PARTIAL CONTRACT | Intake and validation only; no full perceive-plan-delegate-act-observe-learn loop. |
+| Executive/company coordination | `empire_os/astra_executive.py`, `astra_dispatcher.py`, `astra_department_dispatch.py` | BOUNDED OWNER | Existing ASTRA company/department operations and bounded internal jobs. ATHENA is the founder-designated cognitive/engineering lead; preserve ASTRA as an existing component, not a competing ATHENA authority. |
+| Quantitative intelligence | `empire_os/quant_brain.py`, `quant_brain_api.py` | BOUNDED OWNER | Quantitative/economic analysis and predictive decision support; not a general causal world model or scientific simulator. |
+| Memory query contracts | `empire_os/agi_memory.py` | PARTIAL CONTRACT | Typed/scoped memory retrieval request and review contracts; module explicitly does not persist memory. |
+| Durable task/engineering memory | `empire_os/coder/memory.py`, `completion_task_memory.py`, `commercial_adaptive_event_journal.py` | BOUNDED OWNER | Existing task-attempt, coder-context and commercial-event memories have separate scopes. Do not merge or label them as universal personal/episodic memory. |
+| Honcho / MEMOS / EmpireDB memory integration | No direct Honcho/MEMOS adapter identified in inspected tree; canonical database and memory ownership require retrieval from their own repositories/services | NOT LOCATED HERE | Resolve actual API, schema, tenant boundaries and retention policy before connecting. Do not create a competing store. |
+| Specialist skills | `empire_os/skillforge.py` plus evaluation, sandbox, trust and promotion modules | BOUNDED OWNER | Catalogue/review/promotion path exists. Skill inventory is not a live authenticated agent workforce; approvals are digest-pinned and fail-closed. |
+| AgentOS workforce | `docs/architecture/AGENTOS_CODER_ROOT_IDENTITY_HANDSHAKE_20261022.md` | PARTIAL EVIDENCE | Identity handshake documentation exists; actual authenticated worker registry, adapters and live worker health need separate verification. |
+| Verification | `empire_os/execution_plane_verification.py`, `candidate_verification.py`, `swarm_v6.py` | BOUNDED OWNER | Swarm V6 is deterministic repository verification across bounded lanes, not a general research council or sensory verifier. |
+| Event / nervous-system feedback | Telephony provider events, commercial adaptive event journal, analytics event contracts and execution-plane telemetry | PARTIAL / DISTRIBUTED | Multiple domain-specific event owners exist. No unified real-time cognitive nervous system was identified; integrate via canonical event contracts, not a new parallel bus. |
+
+## Key architectural conclusions
+
+1. **Voice foundation exists.** Reuse Voice Lab, its gateway, routing policy, decision judge, TTS and existing tests. Its current design is primarily an outbound B2B telephony system, not a universal ambient voice intelligence system.
+2. **The largest voice gap is acoustic understanding.** STT, TTS and RMS endpointing do not provide diarisation, speaker identity, source separation, background sound classification, emotion estimation or hazard recognition.
+3. **Speaker recognition and voice generation are separate.** CosyVoice voice registration with consent evidence supports voice synthesis. It does not establish who is speaking.
+4. **Emotion and danger remain unimplemented.** Existing emotion-aware prompt assets and general safety policies cannot be represented as acoustic affect or hazard detection.
+5. **ATHENA must not duplicate ASTRA.** ATHENA owns the new cognitive architecture and integration direction. Existing ASTRA executive and dispatch components retain their bounded company-operating responsibilities unless an approved migration explicitly changes ownership.
+6. **Memory is distributed and typed.** Existing task, commercial, economic and AGI memory contracts have distinct semantics. Resolve canonical Honcho/MEMOS/EmpireDB owners before integration.
+7. **JEVOS must be retrieved, not replaced.** No JEVOS adapter was found in this branch tree. This is a retrieval/integration blocker, not permission to build a competing computer-use runtime.
+8. **No operational claims from source presence.** Runtime host, models, credentials, workers, live input devices and deployment health have not been checked.
+
+## Next implementation sequence
+
+- **A — Voice integration:** map Voice Lab and its gateway into ATHENA's modality adapter contract; keep telephony-specific routing separate from personal/live conversation.
+- **B — Acoustic intelligence:** choose/evaluate components for diarisation, overlap/source separation, background event detection and noise robustness. Add emotion/hazard inference only with calibration and subgroup evaluations.
+- **C — Retrieve sensory/action owners:** recover the canonical JEVOS, vision/screen and live microphone interfaces from their actual repositories/services.
+- **D — Cognitive integration:** map ASTRA, AgentOS, SkillForge, memory and event owners into a single ATHENA capability resolver without introducing a second registry or scheduler.
+- **E — Verification:** add unit, integration, noisy multi-speaker, privacy, false-alarm and fail-closed tests; execute in a suitable environment and report exact results.
+
+All new sensory and affective/safety capabilities remain `not_resolved` until actual providers, permissions, data handling and runtime health are independently verified.
