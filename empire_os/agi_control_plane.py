@@ -365,6 +365,20 @@ SENSORY_INPUT_MODALITIES = {
     "device_environment",
 }
 
+AUDIO_INTELLIGENCE_CAPABILITIES = {
+    "speaker_diarization",
+    "consented_enrolled_speaker_recognition",
+    "background_sound_classification",
+    "acoustic_event_detection",
+    "foreground_background_separation",
+    "overlapping_speech_detection",
+    "speech_source_separation",
+    "direction_of_arrival_estimation",
+    "conversational_addressee_detection",
+    "speaker_turn_tracking",
+    "audio_confidence_calibration",
+}
+
 COGNITIVE_OUTPUT_MODALITIES = {
     "text", "speech", "visual", "file", "structured_data",
     "browser_action", "desktop_action", "application_action",
@@ -389,6 +403,7 @@ def build_frontier_task_packet(
     input_modalities: Sequence[str] = ("text",),
     output_modalities: Sequence[str] = ("text",),
     sensory_evidence_refs: Sequence[str] = (),
+    requested_audio_capabilities: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Create a universal, evidence-aware task intake packet.
 
@@ -436,6 +451,16 @@ def build_frontier_task_packet(
     inputs = [item.lower() for item in clean_items(input_modalities, "input_modalities")]
     outputs = [item.lower() for item in clean_items(output_modalities, "output_modalities")]
     sensory_refs = clean_items(sensory_evidence_refs, "sensory_evidence_refs")
+    audio_capabilities = [
+        item.lower() for item in clean_items(
+            requested_audio_capabilities, "requested_audio_capabilities"
+        )
+    ]
+    unsupported_audio = sorted(set(audio_capabilities) - AUDIO_INTELLIGENCE_CAPABILITIES)
+    if unsupported_audio:
+        raise ValueError(f"unsupported requested_audio_capabilities: {unsupported_audio}")
+    if audio_capabilities and not ({"audio", "live_audio"} & set(inputs)):
+        raise ValueError("audio capabilities require audio or live_audio input modality")
 
     unsupported_inputs = sorted(set(inputs) - SENSORY_INPUT_MODALITIES)
     unsupported_outputs = sorted(set(outputs) - COGNITIVE_OUTPUT_MODALITIES)
@@ -482,6 +507,14 @@ def build_frontier_task_packet(
             "ears": "audio/live-audio perception via declared input modalities",
             "hands": "browser/desktop/application/device action output; requires separate authority",
             "voice": "speech output via declared output modalities",
+            "audio_intelligence": {
+                "requested_capabilities": audio_capabilities,
+                "availability": "not_resolved",
+                "speaker_identity_policy": "consented_enrolment_only; otherwise anonymous speaker labels",
+                "attribution_policy": "confidence_scored; unknown or overlapping speakers remain unresolved",
+                "background_audio_policy": "classify non-speech acoustic events separately from speech; do not silently discard context",
+                "live_processing_claimed": False,
+            },
             "brain": "reasoning/planning/specialist selection remains separately evaluated",
         },
         "unknowns_must_remain_explicit": True,
