@@ -234,3 +234,20 @@ Added `empire_os/sensevoice_provider_adapters.py` as a second, independent audio
 - Adoption gate: SenseVoice repository code is MIT, but SenseVoiceSmall weights are governed by the separate FunASR Model Open Source License Agreement v1.1. The upstream project states commercial use is permitted subject to attribution and model-name retention; legal review of the weight terms is still required before model download or commercial activation.
 
 This adapter is ready for benchmark integration but the provider remains **NOT AVAILABLE** until the license gate, model runtime, language coverage, affect calibration and event benchmark pass. SenseVoiceSmall's released language support is Mandarin, Cantonese, English, Japanese and Korean; do not infer broader language coverage from the wider research scope.
+
+
+## Recursive self-improvement (RSI) — first executable increment
+
+**Implementation:** `empire_os/rsi_engine.py`; API: `POST /v1/agi-control/rsi/cycle/preview`; tests: `tests/test_rsi_engine.py`.
+
+- Reuses the existing AGI learning-candidate gate rather than creating a second learning policy.
+- Compares candidate and baseline metrics with explicit directionality; holds regressions and candidates with no measured improvement.
+- Chains each evaluated candidate into the next iteration's baseline; limits one run to ten iterations and stops on the first held candidate.
+- Requires evidence references for verified outcome, baseline, candidate, held-out evaluation, shadow comparison, policy review and independent evaluator.
+- Explicitly blocks protected scopes: model weights, policy, permissions, identity, security controls, budget controls, runtime and infrastructure.
+- The engine does not write memory, mutate code or weights, promote models, expand permissions or execute external actions.
+- **Trust boundary:** the API has no trusted evidence-receipt resolver yet. Client-supplied booleans and references are not trusted receipts. API calls therefore remain held with `trusted_evidence_receipts_unverified`; only an internal verifier supplied by the owning evidence system can unlock a human-review proposal.
+- Local Windows verification: 63 tests passed across RSI, cognitive fusion, MOSS audio, SenseVoice and world-state projection. Direct API route smoke test passed and confirmed unverified evidence remains held.
+- API TestClient suite could not be exercised in this local Python environment because installed Starlette and httpx versions are incompatible (`Client.__init__() got an unexpected keyword argument 'app'`). The RSI endpoint was instead invoked directly through the registered FastAPI route; this does not replace a full HTTP integration test.
+
+**Next integration:** connect the internal verifier to the existing verified-outcome/evaluation evidence owners (OLATH DB / EmpireDB and the independent evaluator), then connect successful learning records to MEMOS / G-Brain without creating another memory store. ATHENA's observe → reason → predict → strategise → delegate → authorised execution → independent verification → measured learning loop remains the parent cycle. Heartbeats, schedules and event triggers should invoke bounded RSI work through the existing AgentOS / EmpireOS coordination surfaces, not a new runtime.
