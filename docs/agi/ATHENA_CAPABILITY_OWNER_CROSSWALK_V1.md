@@ -77,3 +77,17 @@ The first benchmark candidate is OpenMOSS MOSS-Transcribe-Diarize 0.9B (Apache-2
 Later comparison lanes: MiDashengLM-Spatial 8B for binaural spatial understanding; LAION Timestamped Audio Captioning 9.05B for dense polyphonic soundscape timelines; LFM3-Omni-2B for integrated audio/video/text interaction subject to license review. The connected laptop's measured 4 GB RAM and Celeron N4120 make it unsuitable for model inference. Use an already-available free GPU session for the first benchmark; no paid infrastructure is approved.
 
 The adapter, mock-tested streaming client, fusion kernel and control-plane tests currently pass 44 focused tests locally. This is code verification only, not model inference or live voice capability.
+
+
+
+## OpenUI generative interface owner
+
+**Architecture:** `docs/agi/ATHENA_OPENUI_GENERATIVE_INTERFACE_ARCHITECTURE_V1.md`  
+**Selected project:** Thesys OpenUI / OpenUI Lang (`thesysdev/openui`).
+
+- **Owner boundary:** OpenUI is the generative presentation and interaction layer in the Experience and Control strategic layer. It does not own cognition, model routing, memory, agent execution, workflow state, databases or authorization.
+- **ATHENA surfaces:** founder/executive cockpit and AGI research/cognitive workbench. GHOST may reuse the same approved components without being conflated with ATHENA.
+- **Existing owners retained:** EmpireOS frontend/API and audit; ATHENA cognition; AgentOS workforce; JEVOS governed computer use; Open Commander / IFOS / EIF model routing; MEMOS / G-Brain / EmpireDB / OLATH DB memory and data; WARDEN / Governor / Control Fabric permissions and approvals; existing Voice Lab and sensory providers.
+- **Security:** model-generated OpenUI Lang is untrusted declarative data. Only allowlisted, schema-validated components render. Generated UI cannot execute arbitrary code or invoke privileged APIs. State changes route through existing backend owners and WARDEN/Governor.
+- **Implementation status:** architecture specification committed to this branch. Canonical frontend/framework has not yet been retrieved; no package installed, app scaffolded, UI deployed or live integration verified.
+- **Next:** retrieve the existing frontend owner and stack, then run a minimal read-only compatibility spike. Do not create a second frontend platform or require OpenUI Cloud/Gateway.
