@@ -220,3 +220,17 @@ The existing MOSS audio adapter has been extended in place; no second audio plat
 - The private Kaggle MOSS benchmark `philliplivesley/athena-moss-audio-benchmark` was checked on 27 December 2026 and returned `KernelWorkerStatus.QUEUED`. No inference has run and no GPU result is claimed.
 
 **Remaining:** obtain actual MOSS output, verify whether its custom acoustic-event prompt returns structured event annotations, evaluate false positives/missed events and calibration on consented/public benchmark audio, then register the provider as available only if it passes the gates. Emotion inference remains a separate capability and must not be inferred from transcript text or uncalibrated acoustic labels.
+
+
+## Vocal affect and sound-event tag adapter — 27 December 2026
+
+Added `empire_os/sensevoice_provider_adapters.py` as a second, independent audio specialist adapter. It normalises SenseVoiceSmall raw categorical tags into typed, provenance-bearing observations and reuses the existing cognitive fusion kernel.
+
+- Supports the released checkpoint's emotion labels (`happy`, `sad`, `angry`, `neutral`, `fearful`, `disgusted`, `surprised`), event tags (`bgm`, `speech`, `applause`, `laughter`, `cry`, `sneeze`, `breath`, `cough`) and language tags (`zh`, `en`, `yue`, `ja`, `ko`).
+- Parses timestamped `sentence_info` rows in milliseconds and retains the original audio reference and capture time. The model does not supply speaker identity/diarisation; MOSS remains the selected anonymous speaker-turn specialist.
+- Emits `vocal_affect_cue`, `acoustic_event` and `spoken_language` observations only when an explicit per-tag calibrated-confidence mapping and calibration reference are provided. No raw tag is converted into a probability. `cry` is not automatically classified as a hazard.
+- Affective observations explicitly prohibit treating the label as an internal fact, clinical diagnosis, intent, credibility or consent signal. The model's event tags remain hypotheses, not confirmed incidents.
+- Focused local verification: **35 passed** across cognitive fusion, MOSS audio adapter and SenseVoice adapter tests. This is parser/contract evidence only; no SenseVoice weights were downloaded and no model inference was run.
+- Adoption gate: SenseVoice repository code is MIT, but SenseVoiceSmall weights are governed by the separate FunASR Model Open Source License Agreement v1.1. The upstream project states commercial use is permitted subject to attribution and model-name retention; legal review of the weight terms is still required before model download or commercial activation.
+
+This adapter is ready for benchmark integration but the provider remains **NOT AVAILABLE** until the license gate, model runtime, language coverage, affect calibration and event benchmark pass. SenseVoiceSmall's released language support is Mandarin, Cantonese, English, Japanese and Korean; do not infer broader language coverage from the wider research scope.
