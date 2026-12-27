@@ -775,3 +775,20 @@ The existing `empire_os/llm_gateway.py` provides `LLMGateway.chat()` and reuses 
 The Hub exposes the AGI control-plane router for health, capability/architecture reads and non-executing route preview, but no authenticated ATHENA generation or OpenUI streaming endpoint was found. Conversation OS handles provider-event normalization and readback, not general model chat.
 
 A future model-authored OpenUI generation endpoint must be a protected adapter over the existing LLMGateway, with tenant/session authentication, WARDEN/Governor policy, explicit provider/model allowlists, token and cost ceilings, rate limits, audit receipts and prompt-injection controls. Because the router may select a provider that incurs cost, no live generation endpoint is enabled by this UI change. No model inference was invoked.
+
+
+## 28. Acoustic scene event perception — first implementation increment
+
+**Status:** Structured adapter and mock-transport integration implemented; focused tests passed. Real model inference and acoustic-event calibration remain unverified.
+
+The existing `audio_provider_adapters.py` now supports a single consent-gated MOSS request that can return both speaker-attributed transcript segments and optional time-aligned acoustic-event annotations. The new `MossAudioSceneAnalysis` result preserves the audio reference, capture timestamp, model identifier, transcript segments and event hypotheses.
+
+The event normaliser accepts explicit provider event labels, categories, descriptions, timestamps and raw scores. Raw model scores remain provider metadata and are never promoted as probabilities. Promotion to the existing `CognitiveFusionKernel` requires an explicit per-event calibrated-confidence mapping plus a calibration evidence reference. Missing calibration means no event observation is emitted.
+
+Canonical acoustic labels for smoke/fire alarms, sirens, glass breaking, crashes, collisions, impacts, cries for help and distress calls are represented as `hazard_cue` hypotheses. They are not confirmed incidents and do not trigger emergency calls, device actions or external escalation. Other labels remain ordinary `acoustic_event` hypotheses. Provenance and time bounds are retained for later corroboration.
+
+The existing transcript-only `transcribe` method remains backward-compatible. The new `analyze` method supports a bounded custom prompt (maximum 4,000 characters) for requesting acoustic-event annotations from the provider. The existing HTTPS requirement for remote endpoints, bounded file/response sizes and explicit `consent_to_transmit=True` remain enforced.
+
+**Verification:** 29 focused tests passed on the connected Windows development machine across `test_cognitive_fusion.py` and `test_audio_provider_adapters.py`, including a local mock HTTP endpoint returning transcript plus acoustic events. The Kaggle benchmark remains queued; no real MOSS weights or live audio inference have been exercised. This increment does not implement emotion recognition, speaker identity recognition, live microphone capture or emergency response.
+
+**Next engineering gate:** inspect the actual Kaggle MOSS output, confirm the provider's acoustic-event output shape, evaluate event precision/recall and calibration, and only then expose the acoustic-event capability as available. Emotion/affect inference must use a separately evaluated model and remain probabilistic and context-aware.
