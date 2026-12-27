@@ -359,6 +359,18 @@ PROBLEM_SOURCES = {
     "mixed",
 }
 
+SENSORY_INPUT_MODALITIES = {
+    "text", "image", "video", "audio", "live_audio", "screen",
+    "browser", "documents", "structured_data", "telemetry",
+    "device_environment",
+}
+
+COGNITIVE_OUTPUT_MODALITIES = {
+    "text", "speech", "visual", "file", "structured_data",
+    "browser_action", "desktop_action", "application_action",
+    "device_action",
+}
+
 
 def build_frontier_task_packet(
     *,
@@ -374,6 +386,9 @@ def build_frontier_task_packet(
     constraints: Sequence[str] = (),
     acceptance_criteria: Sequence[str] = (),
     requested_artifacts: Sequence[str] = (),
+    input_modalities: Sequence[str] = ("text",),
+    output_modalities: Sequence[str] = ("text",),
+    sensory_evidence_refs: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Create a universal, evidence-aware task intake packet.
 
@@ -418,6 +433,20 @@ def build_frontier_task_packet(
     bounded_constraints = clean_items(constraints, "constraints")
     criteria = clean_items(acceptance_criteria, "acceptance_criteria")
     artifacts = clean_items(requested_artifacts, "requested_artifacts")
+    inputs = [item.lower() for item in clean_items(input_modalities, "input_modalities")]
+    outputs = [item.lower() for item in clean_items(output_modalities, "output_modalities")]
+    sensory_refs = clean_items(sensory_evidence_refs, "sensory_evidence_refs")
+
+    unsupported_inputs = sorted(set(inputs) - SENSORY_INPUT_MODALITIES)
+    unsupported_outputs = sorted(set(outputs) - COGNITIVE_OUTPUT_MODALITIES)
+    if unsupported_inputs:
+        raise ValueError(f"unsupported input_modalities: {unsupported_inputs}")
+    if unsupported_outputs:
+        raise ValueError(f"unsupported output_modalities: {unsupported_outputs}")
+    if not inputs:
+        raise ValueError("at least one input modality required")
+    if not outputs:
+        raise ValueError("at least one output modality required")
 
     if problem_source == "provided_data" and not data:
         raise ValueError("provided_data requires data_refs")
@@ -444,6 +473,17 @@ def build_frontier_task_packet(
         "constraints": bounded_constraints,
         "acceptance_criteria": criteria,
         "requested_artifacts": artifacts,
+        "sensory_cognitive_interface": {
+            "input_modalities": inputs,
+            "output_modalities": outputs,
+            "sensory_evidence_refs": sensory_refs,
+            "perception_state": "REFERENCES_AVAILABLE" if sensory_refs else "NOT_PROVIDED",
+            "eyes": "image/video/screen perception via declared input modalities",
+            "ears": "audio/live-audio perception via declared input modalities",
+            "hands": "browser/desktop/application/device action output; requires separate authority",
+            "voice": "speech output via declared output modalities",
+            "brain": "reasoning/planning/specialist selection remains separately evaluated",
+        },
         "unknowns_must_remain_explicit": True,
         "research_and_execution_require_separate_authority": True,
         "execution_authority": "none",
