@@ -796,21 +796,52 @@ class LLMGateway:
 
         timeout = max(5, min(int(_env("EMPIRE_LLM_TIMEOUT", "60")), 60))
         client = self._bounded_client(receipt["provider"], receipt["model"], timeout)
-        result = client.chat(
-            messages=[{"role": "user", "content": prompt}],
-            system=system_prompt,
-            temperature=0.2,
-            max_tokens=max_output_tokens,
-        )
-        if result is None or not str(result).strip():
-            raise GatewayError("bounded_empty_provider_response")
-        result_text = str(result).strip()
+        started = time.monotonic()
+        try:
+            result = client.chat(
+                messages=[{"role": "user", "content": prompt}],
+                system=system_prompt,
+                temperature=0.2,
+                max_tokens=max_output_tokens,
+            )
+        except Exception as exc:
+            latency_ms = round((time.monotonic() - started) * 1000, 1)
+            self._receipt(
+                task=f"athena_openui_generation:{request_id}",
+                route="ROUTE_BOUNDED_SINGLE",
+                provider=receipt["provider"],
+                model=receipt["model"],
+                score=0.0,
+                reasoning_gain=0.0,
+                estimated_cost=receipt["max_cost_usd"],
+                ok=False,
+                attempt=1,
+                latency_ms=latency_ms,
+                error=f"{type(exc).__name__}: {exc}"[:300],
+            )
+            raise GatewayError("bounded_provider_call_failed") from exc
+
+        latency_ms = round((time.monotonic() - started) * 1000, 1)
+        result_text = str(result or "").strip()
         try:
             parsed = json.loads(result_text)
         except (json.JSONDecodeError, TypeError):
             parsed = None
-        if isinstance(parsed, dict) and parsed.get("error"):
-            raise GatewayError("bounded_provider_error")
+        if not result_text or (isinstance(parsed, dict) and parsed.get("error")):
+            self._receipt(
+                task=f"athena_openui_generation:{request_id}",
+                route="ROUTE_BOUNDED_SINGLE",
+                provider=receipt["provider"],
+                model=receipt["model"],
+                score=0.0,
+                reasoning_gain=0.0,
+                estimated_cost=receipt["max_cost_usd"],
+                ok=False,
+                attempt=1,
+                latency_ms=latency_ms,
+                error="bounded_empty_or_provider_error",
+            )
+            raise GatewayError("bounded_empty_or_provider_error")
 
         self._receipt(
             task=f"athena_openui_generation:{request_id}",
@@ -822,7 +853,7 @@ class LLMGateway:
             estimated_cost=receipt["max_cost_usd"],
             ok=True,
             attempt=1,
-            latency_ms=None,
+            latency_ms=latency_ms,
         )
         return {
             "content": result_text,
