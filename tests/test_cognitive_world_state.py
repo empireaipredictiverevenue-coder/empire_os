@@ -154,3 +154,52 @@ def test_world_state_requires_timezone_aware_snapshot_time():
         build_cognitive_world_state(
             fusion_packet(), generated_at="2026-12-27T12:00:00"
         )
+
+
+def test_audio_affect_and_hazard_hypotheses_flow_through_fusion_into_world_state():
+    from empire_os.audio_provider_adapters import MossTranscribeDiarizeAdapter
+    from empire_os.cognitive_fusion import CognitiveFusionKernel
+    from empire_os.sensevoice_provider_adapters import SenseVoiceOutputAdapter
+
+    observed_at = "2026-12-27T12:00:00Z"
+    audio_ref = "media:audio:integrated-scene"
+    moss = MossTranscribeDiarizeAdapter()
+    moss_events = moss.parse_acoustic_events(
+        {"acoustic_events": [
+            {"start": 2.0, "end": 3.0, "label": "glass breaking", "category": "environment"}
+        ]},
+        audio_ref=audio_ref,
+        observed_at=observed_at,
+    )
+    moss_observations = moss.acoustic_events_to_observations(
+        moss_events,
+        calibrated_confidence={moss_events[0].event_id: 0.86},
+        calibration_ref="calibration:moss-event-v1",
+    )
+
+    sensevoice = SenseVoiceOutputAdapter()
+    affect_result = sensevoice.parse(
+        {"text": "<|FEARFUL|><|Cry|>Please help."},
+        audio_ref=audio_ref,
+        observed_at=observed_at,
+    )
+    sensevoice_observations = sensevoice.to_observations(
+        affect_result,
+        calibrated_confidence={tag.tag_id: 0.81 for tag in affect_result.tags},
+        calibration_ref="calibration:sensevoice-ser-aed-v1",
+    )
+
+    kernel = CognitiveFusionKernel()
+    kernel.ingest_many(moss_observations + sensevoice_observations)
+    fusion = kernel.evaluate(observed_at)
+    world = build_cognitive_world_state(fusion, generated_at=observed_at)
+
+    assert any(event["event_type"] == "hazard_cue" for event in world["events"])
+    assert any(event["event_type"] == "acoustic_event" for event in world["events"])
+    assert any(
+        claim["predicate"] == "vocal_affect_cue"
+        for entity in world["entities"] for claim in entity["claims"]
+    )
+    assert all(event["confirmed_physical_event"] is False for event in world["events"])
+    assert all(risk["external_escalation_authorised"] is False for risk in world["risk_assessments"])
+    assert world["execution_authority"] == "none"
