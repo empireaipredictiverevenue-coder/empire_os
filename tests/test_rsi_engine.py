@@ -102,7 +102,7 @@ def test_rsi_stops_recursion_on_first_failed_candidate():
     first = cycle("rsi-1", "artifact:baseline", "artifact:candidate-1")
     second = cycle("rsi-2", "artifact:candidate-1", "artifact:candidate-2")
     second["metrics"]["event_f1"]["candidate"] = 0.60
-    result = run_recursive_improvement([first, second], max_cycles=2)
+    result = run_recursive_improvement([first, second], max_cycles=2, evidence_receipt_verifier=lambda _: True)
     assert result["cycle_count"] == 2
     assert result["passed_cycle_count"] == 1
     assert result["stop_reason"] == "candidate_held_no_recursive_promotion"
