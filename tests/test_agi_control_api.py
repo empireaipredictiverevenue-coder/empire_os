@@ -254,3 +254,49 @@ def test_cognitive_world_state_preview_rejects_invalid_fusion_contract():
     )
     assert response.status_code == 422
     assert response.json()["detail"] == "fusion_schema_mismatch"
+
+
+def test_recursive_self_improvement_api_evaluates_bounded_cycle_without_mutation():
+    response = client().post(
+        "/v1/agi-control/rsi/cycle/preview",
+        json={
+            "max_cycles": 1,
+            "cycles": [{
+                "cycle_id": "api-rsi-1",
+                "objective": "Improve multimodal evidence grounding",
+                "baseline_ref": "artifact:baseline",
+                "candidate_ref": "artifact:candidate",
+                "outcome_ref": "outcome:verified",
+                "evaluation_ref": "evaluation:heldout",
+                "shadow_ref": "shadow:comparison",
+                "policy_review_ref": "policy:review",
+                "evaluator_ref": "evaluator:independent",
+                "candidate_scope": "adapter_candidate",
+                "verified_outcome": True,
+                "evaluation_passed": True,
+                "shadow_passed": True,
+                "policy_review_passed": True,
+                "synthetic_only": False,
+                "independent_evaluator": True,
+                "metrics": {
+                    "grounded_accuracy": {
+                        "baseline": 0.70, "candidate": 0.79, "direction": "higher"
+                    }
+                },
+            }],
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["promotion_state"] == "PROPOSED_FOR_HUMAN_REVIEW"
+    assert body["latest_candidate_ref"] == "artifact:candidate"
+    assert body["production_mutation_performed"] is False
+    assert body["execution_authority"] == "none"
+
+
+def test_recursive_self_improvement_api_rejects_more_than_ten_cycles():
+    response = client().post(
+        "/v1/agi-control/rsi/cycle/preview",
+        json={"max_cycles": 11, "cycles": []},
+    )
+    assert response.status_code == 422
