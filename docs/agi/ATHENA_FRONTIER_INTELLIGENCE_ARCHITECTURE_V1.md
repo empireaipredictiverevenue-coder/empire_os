@@ -704,3 +704,41 @@ The kernel consumes structured hypotheses from separately governed audio, vision
 **Verification:** 32 focused tests across `test_cognitive_fusion.py` and `test_agi_control_plane.py` passed on the connected Windows development machine. This is local test evidence for the kernel and control-plane bridge, not evidence of live model inference, live microphone/camera operation, production deployment or end-to-end ATHENA readiness.
 
 Next research/engineering increments are provider adapters and benchmarked inference for acoustic scene understanding, speaker diarisation, speech overlap/source separation, vision/screen perception and temporal world-state construction. Provider calibration, cross-modal disagreement, adversarial noise and subgroup performance must be evaluated before any capability is marked available.
+
+
+## 24. Frontier audio provider path — first model adapter
+
+**Candidate selected for first benchmark integration:** OpenMOSS MOSS-Transcribe-Diarize 0.9B. Its published model card describes long-form multilingual transcription, anonymous speaker diarisation, timestamps and acoustic-event annotations; it is Apache-2.0 licensed. The documented output includes time-bounded speaker turns, and the project documents a FunASR-normalised `sentence_info` payload as well as vLLM/SGLang transcription endpoints.
+
+The new `empire_os/audio_provider_adapters.py` implements the first provider-output normaliser:
+- Accepts the documented FunASR `sentence_info` and compatible `segments` payload shapes.
+- Validates segment order, timestamps, text, anonymous speaker labels and provider score bounds.
+- Generates deterministic segment IDs and time-bounded evidence references.
+- Preserves the original capture timestamp; stale evidence is not silently made current.
+- Does not treat a raw model score as calibrated confidence.
+- Promotes transcript/speaker-turn hypotheses into the cognitive fusion kernel only when an explicit calibration mapping and calibration reference are supplied.
+- Uses anonymous speaker labels only; it does not perform enrolled identity recognition.
+
+**Important:** this is a tested output adapter, not a loaded model or live inference client. No model weights have been downloaded, no inference endpoint has been provisioned, and no live audio has been processed.
+
+### Research candidates for later benchmark lanes
+
+- **MiDashengLM-Spatial (8B, Apache-2.0):** specialist lane for general audio understanding plus spatial event localisation. It requires real binaural two-channel input for directional claims; mono audio cannot substantiate left/right localisation.
+- **LAION Timestamped Audio Captioning (9.05B, Apache-2.0):** high-capacity dense polyphonic scene timeline candidate combining diarised speech, voice delivery, sound effects and music. It is a heavyweight comparison model, not the initial low-resource deployment target.
+- **LFM3-Omni-2B:** integrated audio/video/image/text and speech-output candidate with an LFM Open License. Keep outside the commercial runtime selection until the license is reviewed and hardware/performance are benchmarked.
+
+### Resource and execution constraint
+
+The connected development laptop reports 4 GB RAM, an Intel Celeron N4120 and Intel UHD 600 graphics. It is not an appropriate host for these model weights or sustained real-time inference. The first benchmark should use an already-available no-cost GPU notebook/session where available; no paid server, new infrastructure or model hosting is authorised by this work.
+
+### Benchmark gates before marking a provider available
+
+1. Reproducible installation and pinned model/runtime revisions.
+2. Word error rate and diarisation error rate on consented/public multi-speaker data.
+3. Overlap handling and speaker consistency across long recordings.
+4. Acoustic-event precision/recall, event onset error and false-alarm rate under noise.
+5. Confidence calibration and abstention; no emotion or hazard certainty from uncalibrated labels.
+6. Latency, peak VRAM, memory, throughput and failure/recovery measurements.
+7. Privacy, retention and data-provenance review.
+
+Only after these gates pass may the provider be registered as available to ATHENA. No live capability is claimed by model research or adapter tests.
