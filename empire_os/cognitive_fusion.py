@@ -70,6 +70,7 @@ class PerceptionObservation:
     quality: float = 1.0
     speaker_ref: str | None = None
     identity_consent: bool = False
+    consent_evidence_ref: str | None = None
     attributes: Mapping[str, Any] = field(default_factory=dict)
 
     def validate(self) -> None:
@@ -92,6 +93,8 @@ class PerceptionObservation:
             raise ValueError("speaker identity requires explicit enrolment consent")
         if self.predicate == "speaker_identity" and not self.speaker_ref:
             raise ValueError("consented speaker identity requires a speaker_ref")
+        if self.predicate == "speaker_identity" and not self.consent_evidence_ref:
+            raise ValueError("consented speaker identity requires consent_evidence_ref")
 
 
 @dataclass(frozen=True)
@@ -145,8 +148,13 @@ class CognitiveFusionKernel:
 
     def ingest_many(self, observations: Sequence[PerceptionObservation]) -> None:
         # Validate the complete batch before mutating state.
+        batch_seen: dict[str, PerceptionObservation] = {}
         for observation in observations:
             observation.validate()
+            prior = batch_seen.get(observation.observation_id)
+            if prior is not None and prior != observation:
+                raise ValueError("observation_id collision within batch")
+            batch_seen[observation.observation_id] = observation
             existing = self._observations.get(observation.observation_id)
             if existing is not None and existing != observation:
                 raise ValueError("observation_id collision with different content")
