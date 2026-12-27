@@ -160,3 +160,73 @@ def test_learning_candidate_requires_real_outcome_and_eval():
     assert ready["promotion_ready_for_human_review"] is True
     assert ready["promotion_state"] == "EVALUATED"
     assert ready["permission_expansion"] is False
+
+
+
+def test_frontier_task_packet_accepts_universal_data_driven_work():
+    from empire_os.agi_control_plane import build_frontier_task_packet
+
+    packet = build_frontier_task_packet(
+        task_id="frontier-1",
+        objective="Discover a lower-cost water treatment process.",
+        problem_statement="Analyse supplied process measurements and identify testable improvements.",
+        task_mode="scientific_discovery",
+        problem_source="provided_data",
+        domain_hints=["chemistry", "process engineering"],
+        specialist_disciplines=["chemical engineering", "mathematics"],
+        data_refs=["dataset:water-process:v1"],
+        acceptance_criteria=["reproducible analysis", "measured cost comparison"],
+        requested_artifacts=["research report", "experiment protocol"],
+    )
+    assert packet["scope"] == "universal_domain"
+    assert packet["data_state"] == "AVAILABLE"
+    assert packet["evidence_state"] == "NOT_PROVIDED"
+    assert packet["specialist_availability"] == "not_resolved"
+    assert packet["execution_authority"] == "none"
+    assert packet["execution_performed"] is False
+
+
+def test_frontier_task_packet_accepts_from_scratch_creation_without_fake_evidence():
+    from empire_os.agi_control_plane import build_frontier_task_packet
+
+    packet = build_frontier_task_packet(
+        task_id="frontier-2",
+        objective="Design a novel educational game.",
+        problem_statement="Create an original concept and prototype specification from a blank brief.",
+        task_mode="invention",
+        problem_source="from_scratch",
+        domain_hints=["education", "game design"],
+        specialist_disciplines=["learning science", "interaction design"],
+        requested_artifacts=["concept", "prototype specification"],
+    )
+    assert packet["problem_source"] == "from_scratch"
+    assert packet["evidence_refs"] == []
+    assert packet["evidence_state"] == "NOT_PROVIDED"
+    assert packet["unknowns_must_remain_explicit"] is True
+    assert packet["execution_authority"] == "none"
+
+
+def test_frontier_task_packet_requires_real_inputs_for_declared_source_mode():
+    from empire_os.agi_control_plane import build_frontier_task_packet
+
+    with pytest.raises(ValueError, match="provided_data requires data_refs"):
+        build_frontier_task_packet(
+            task_id="frontier-3",
+            objective="Analyse data.",
+            problem_statement="No dataset was supplied.",
+            task_mode="analysis",
+            problem_source="provided_data",
+        )
+
+
+def test_frontier_task_packet_rejects_unknown_task_mode():
+    from empire_os.agi_control_plane import build_frontier_task_packet
+
+    with pytest.raises(ValueError, match="unsupported task_mode"):
+        build_frontier_task_packet(
+            task_id="frontier-4",
+            objective="Do something.",
+            problem_statement="A test problem.",
+            task_mode="magic",
+            problem_source="from_scratch",
+        )
