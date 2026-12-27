@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from empire_os.agi_control_plane import (
+from empire_os.cognitive_world_state import (\n    build_cognitive_world_state,\n    WorldStateInputHeld,\n)\nfrom empire_os.agi_control_plane import (
     assess_agi_layer_readiness,
     build_cognitive_packet,
     review_learning_candidate,
@@ -45,6 +45,11 @@ class CognitivePacketRequest(BaseModel):
     policy: dict[str, Any] = Field(default_factory=dict)
     authority_mode: str = "OBSERVE"
     side_effect_class: str = "none"
+
+
+class CognitiveWorldStateRequest(BaseModel):
+    fusion_result: dict[str, Any]
+    generated_at: str | None = None
 
 
 class LearningCandidateRequest(BaseModel):
@@ -146,6 +151,16 @@ def create_agi_control_router(
                 side_effect_class=req.side_effect_class,
             )
         except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/world-state/preview")
+    def cognitive_world_state_preview(req: CognitiveWorldStateRequest):
+        try:
+            return build_cognitive_world_state(
+                req.fusion_result,
+                generated_at=req.generated_at,
+            )
+        except WorldStateInputHeld as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/learning/preview")
