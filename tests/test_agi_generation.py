@@ -148,7 +148,7 @@ def test_generation_settles_budget_after_bounded_gateway_receipt():
     assert call["allowed_model_ids"] == frozenset({"approved-model"})
 
 
-def test_generation_rejects_cost_over_reservation_and_releases_it():
+def test_generation_rejects_cost_over_reservation_but_consumes_attempt_budget():
     service, events = build_service(generated={
         "content": "ui",
         "model_id": "approved-model",
@@ -179,7 +179,8 @@ def test_generation_rejects_provider_and_model_outside_allowlist():
     })
     with pytest.raises(AgiGenerationError):
         service.generate(AgiGenerationRequest(prompt="Render status"), None)
-    assert any(isinstance(event, tuple) and event[0] == "released" for event in events)
+    assert any(isinstance(event, tuple) and event[0] == "settled" for event in events)
+    assert not any(isinstance(event, tuple) and event[0] == "released" for event in events)
 
 
 def test_generation_request_rejects_unbounded_or_unknown_fields():
