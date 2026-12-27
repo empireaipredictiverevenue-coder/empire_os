@@ -212,3 +212,12 @@ def test_generation_preflight_rejects_model_or_cost_outside_ceiling():
     with pytest.raises(AgiGenerationError):
         service.generate(AgiGenerationRequest(prompt="Render status"), None)
     assert not any(isinstance(event, tuple) and event[0] == "reserved" for event in events)
+
+
+def test_generation_service_requires_gateway_preflight_adapter():
+    service, _events = build_service()
+    service.preflight_gateway = None
+    assert service.ready() is False
+    with pytest.raises(AgiGenerationError) as error:
+        service.generate(AgiGenerationRequest(prompt="Render status"), None)
+    assert error.value.status_code == 503

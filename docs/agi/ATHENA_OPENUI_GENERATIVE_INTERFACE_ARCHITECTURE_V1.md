@@ -294,7 +294,7 @@ The route is **disabled by default** and returns HTTP 503 unless the Hub injects
 - A bounded, pinned-model execution adapter over the existing `LLMGateway` (one call, no retries/fallback, same route receipt, 4,096 input-token / 512 output-token ceilings).
 - Budget settlement on success and reservation release on failure.
 
-The service rejects unverified policy decisions, invalid reservations, provider/model mismatches, missing usage receipts and costs exceeding the reservation. It returns OpenUI Lang content as untrusted data for the existing allowlisted frontend renderer; it does not authorise or execute UI actions.
+The service rejects unverified policy decisions, missing credential preflight, unapproved route receipts, invalid reservations, provider/model mismatches, missing usage receipts and costs exceeding the reserved preflight ceiling. It returns OpenUI Lang content as untrusted data for the existing allowlisted frontend renderer; it does not authorise or execute UI actions.
 
 **Current activation state:** no verified WARDEN/Governor authentication adapter, atomic generation budget ledger or bounded one-shot LLMGateway execution method was found in the inspected branch. The Hub therefore does not inject a generation runtime. Model execution remains disabled and the endpoint returns 503. No credentials were read, no provider was called, and no cost was incurred.
 

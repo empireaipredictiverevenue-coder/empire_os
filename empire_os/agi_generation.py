@@ -61,6 +61,7 @@ class AgiGenerationService:
     Callback contracts:
     - authenticate(request): returns a verified principal with subject + tenant_id.
     - authorize(principal, action, resource): returns a WARDEN/Governor decision.
+    - preflight_gateway(...): read-only pinned route, provider credential and worst-case cost verification.
     - reserve_budget(tenant_id, request_id, amount_usd): atomic, idempotent reservation.
     - bounded_generate(...): one pinned-model call through the existing LLMGateway,
       with provider retries/fallback disabled and a hard token/cost ceiling.
@@ -102,7 +103,8 @@ class AgiGenerationService:
         return (
             self.enabled
             and all(callable(value) for value in (
-                self.authenticate, self.authorize, self.reserve_budget,
+                self.authenticate, self.authorize, self.preflight_gateway,
+                self.reserve_budget,
                 self.bounded_generate, self.settle_budget, self.release_budget,
             ))
             and math.isfinite(self.max_cost_usd)
@@ -138,7 +140,7 @@ class AgiGenerationService:
         if (
             not isinstance(decision, Mapping)
             or decision.get("permitted") is not True
-            or decision.get("decision_id") is None
+            or not str(decision.get("decision_id") or "").strip()
             or str(decision.get("policy_owner") or "").upper() not in {"WARDEN", "GOVERNOR"}
         ):
             raise AgiGenerationError("warden_governor_denied_or_unverifiable", 403)
@@ -198,7 +200,7 @@ class AgiGenerationService:
             reserved_amount = math.inf
 
         if not reservation_id or not math.isfinite(reserved_amount) or not (
-            0 < reserved_amount <= self.max_cost_usd
+            0 <= reserved_amount <= min(self.max_cost_usd, estimated_max_cost)
         ):
             try:
                 self.release_budget(reservation, "invalid_budget_reservation")
