@@ -112,3 +112,28 @@ The adapter, mock-tested streaming client, fusion kernel and control-plane tests
 - **Integration rule:** reuse LLMGateway; do not create a second gateway or call provider APIs directly from the frontend.
 - **Gate:** a protected backend adapter needs tenant/session authentication, WARDEN/Governor checks, provider allowlists, token/cost budgets, rate limits, audit receipts and prompt-injection controls. Model calls may incur provider cost.
 - **Status:** no live model generation enabled or invoked by the OpenUI workbench.
+
+
+## 27 December 2026 — generation-control owner recovery audit
+
+A second source-level pass checked adjacent canonical identity, tenant, governance and budget modules before considering any adapter. The following components exist, but none is a valid substitute for the missing ATHENA generation control owners:
+
+| Existing module | Verified responsibility | Why it is not the ATHENA generation adapter |
+|---|---|---|
+| `empire_os/revenue_crm_signed_auth.py` | Pinned Ed25519 bearer verification, subject + tenant membership lookup | Hard-scoped to audience `empire-revenue-crm` and scope `crm:read`. Do not widen its audience/scope or treat a CRM token as ATHENA authority. |
+| `empire_os/saas_scale.py` and `tenant_isolation.py` | Tenant membership value object and tenant-resource permission comparison | Membership data and a deterministic comparison are not request authentication, a trusted membership loader or an ATHENA-scoped principal. |
+| `empire_os/agent_runtime_identity_evidence.py`, `agent_identity_root_adapter.py`, `agent_peer_identity.py` | Read-only OS provenance for two explicitly inventoried managed worker processes | Explicitly reports no tenant identity, no activated authenticated collaboration and no execution authority. It is process evidence, not end-user/session authentication. |
+| `empire_os/department_budget_ledger.py` | Locked company/department resource accounting for model tokens and external-cost cents | Reservations are keyed to department work items, not tenant/request USD spend. It is not an atomic tenant-generation budget ledger and must not be relabelled as one. |
+| `empire_os/outbound_governor.py` | Evidence-gated outbound email review and send eligibility | Its policy domain is commercial outbound email. It is not a general WARDEN/Governor decision service for model generation. |
+| `empire_os/control_fabric.py` | Side-effect-free component/event contracts and routing | Component authority labels and event routing do not authenticate principals or issue signed policy decisions. |
+| `empire_os/a2a_identity_api.py` | Discovery-only signed agent identity verification | Its declared scopes are discovery/commerce intent and execution authority remains none; it is not a human ATHENA session verifier or generation policy. |
+
+### Recovery conclusion
+
+- **Authenticated ATHENA principal:** NOT FOUND. The CRM verifier is a separate audience/scope and remains unchanged.
+- **WARDEN/Governor generation decision:** NOT FOUND. The outbound email Governor and control-fabric metadata are not substitutes.
+- **Atomic tenant USD generation budget:** NOT FOUND. The department resource ledger is not tenant-scoped accounting.
+- **Production rate-limit receipt and durable generation audit sink:** NOT FOUND as compatible, wired generation owners.
+- **Hub injection:** intentionally absent. `create_agi_control_router()` is mounted without `generation_service`; `POST /v1/agi-control/generation` therefore remains HTTP 503.
+
+No adapter was fabricated around an unrelated owner, no authentication scope was widened, no new competing governance or accounting system was created, and no provider call was made. The correct next implementation is a narrowly scoped integration against the actual canonical ATHENA identity/issuer, WARDEN/Governor, tenant-budget, rate-limit and audit owners once their callable contracts and trust boundaries are identified. Until then, model execution remains disabled.
