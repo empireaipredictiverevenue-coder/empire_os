@@ -807,3 +807,51 @@ SenseVoiceSmall does not provide speaker diarisation itself. The intended compos
 **License and deployment gate:** the upstream repository source code is MIT, but the SenseVoiceSmall model weights use the separate FunASR Model Open Source License Agreement v1.1. The upstream project states commercial use is permitted subject to attribution and retention of the SenseVoiceSmall name. The weight terms must be reviewed before download or commercial activation. Released checkpoint language coverage is Mandarin, Cantonese, English, Japanese and Korean.
 
 **Verification:** 35 focused tests passed across cognitive fusion, MOSS audio-scene adapters and SenseVoice tag adapters. This validates synthetic payload normalisation and evidence-contract behaviour only. It does not validate the model's real output, classification accuracy, calibration, or live inference. Provider availability remains NOT AVAILABLE until those gates pass.
+
+
+## 30. Recursive self-improvement (RSI) — first executable increment
+
+**Status:** Bounded evaluation engine and read-only API implemented; focused tests passed. Trusted evidence verification and autonomous candidate generation remain unintegrated.
+
+ATHENA's RSI follows the existing cognitive/operational loop: understand → observe → reason → predict → strategise → delegate → execute authorised work → independently verify → learn from measured outcomes. It is not a self-rewriting daemon and must not be reduced to prompt mutation.
+
+### 30.1 Implemented engine
+
+`empire_os/rsi_engine.py` implements a bounded candidate-evaluation cycle and a recursive chain of up to ten iterations:
+
+1. Identify a measurable objective and baseline artifact.
+2. Compare a distinct candidate artifact against that baseline on named metrics with explicit higher-is-better / lower-is-better direction.
+3. Detect metric regressions; hold candidates with regressions or no measured improvement.
+4. Require references to verified outcome, baseline, candidate, held-out evaluation, shadow comparison, policy review and independent evaluator.
+5. Reuse the existing `review_learning_candidate` gate.
+6. Feed an evaluated candidate into the next iteration as its baseline.
+7. Stop immediately on a held candidate or at the bounded iteration limit.
+8. Return a candidate proposal; never deploy or mutate production state.
+
+The API is `POST /v1/agi-control/rsi/cycle/preview`. It is attached to the existing AGI control router and uses the existing OpenUI-backed ATHENA workbench as the intended operator surface. No new platform or runtime is introduced.
+
+### 30.2 Safety and epistemic contract
+
+The candidate-scope allowlist is limited to prompt candidates, adapter candidates, configuration candidates and evaluation harnesses. Model weights, policy, permissions, identity, security controls, budget controls, runtime and infrastructure are protected scopes and cannot be self-promoted.
+
+The API does not trust client-supplied evidence booleans. An internal evidence-receipt verifier must independently validate the referenced outcome, evaluation, shadow and policy records. Until that verifier is connected to the existing evidence owners, API promotion remains held with `trusted_evidence_receipts_unverified`. The pure engine accepts an internal verifier callback for controlled integration tests; the HTTP API does not expose that callback to callers.
+
+No automatic code writes, model-weight updates, memory writes, permission changes, production promotions or external actions occur. Successful evaluation is not proof of general capability improvement; the evaluator must also test for benchmark leakage, reward hacking, negative transfer, regressions, distribution shift and reproducibility.
+
+### 30.3 Verification and outstanding integration
+
+**Verified locally:** 63 tests passed across RSI evaluation, recursive chaining, protected-scope denial, cognitive fusion, MOSS audio adapter, SenseVoice adapter and cognitive world-state projection. A direct invocation of the registered RSI API route confirmed that unverified caller evidence is held.
+
+**Not yet verified:** full HTTP integration in this Windows environment (the installed Starlette/httpx versions are incompatible), trusted receipt resolution, durable experiment history, real model/agent-generated candidate creation, candidate execution in a sandbox, and model or code promotion.
+
+### 30.4 Existing system ownership
+
+- **ATHENA:** owns RSI objectives, orchestration, metacognitive diagnosis and candidate prioritisation.
+- **OLATH DB / EmpireDB:** retain experiment, dataset, outcome and durable evidence ownership according to existing data boundaries.
+- **MEMOS / G-Brain:** retain durable episodic and knowledge memory; RSI must not create another memory store.
+- **Predictive Cloud / IFOR / Quant Brain:** supply prediction, evaluation and quantitative comparison through existing interfaces.
+- **AgentOS / EmpireOS:** own agent lifecycle, task scheduling, heartbeats, event triggers and authorised execution.
+- **WARDEN / Governor / Control Fabric:** remain independent of the intelligence being improved and govern all protected changes.
+- **Founder:** retains approval of protected production changes and model/permission promotion.
+
+The next engineering step is to connect the existing trusted outcome/evaluation owners to the internal receipt verifier, then make ATHENA generate bounded candidate hypotheses from observed failure evidence and run them in an isolated evaluation path. Do not activate unattended self-modification.
