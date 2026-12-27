@@ -792,3 +792,18 @@ The existing transcript-only `transcribe` method remains backward-compatible. Th
 **Verification:** 29 focused tests passed on the connected Windows development machine across `test_cognitive_fusion.py` and `test_audio_provider_adapters.py`, including a local mock HTTP endpoint returning transcript plus acoustic events. The Kaggle benchmark remains queued; no real MOSS weights or live audio inference have been exercised. This increment does not implement emotion recognition, speaker identity recognition, live microphone capture or emergency response.
 
 **Next engineering gate:** inspect the actual Kaggle MOSS output, confirm the provider's acoustic-event output shape, evaluate event precision/recall and calibration, and only then expose the acoustic-event capability as available. Emotion/affect inference must use a separately evaluated model and remain probabilistic and context-aware.
+
+
+## 29. Vocal affect and speech-event perception adapter
+
+**Status:** Provider-output adapter and focused tests implemented; model weights, inference runtime, license review and calibration remain gated.
+
+The new `empire_os/sensevoice_provider_adapters.py` normalises raw SenseVoiceSmall categorical output tags into the existing evidence-fusion contract. It recognises the released checkpoint's seven affect categories, eight audio-event categories and five released language tags. Timestamped `sentence_info` values are interpreted as milliseconds and converted to seconds while preserving clip and segment provenance.
+
+Affect tags become `vocal_affect_cue`, not `emotion` or a claim about a person's internal state. The observation contract explicitly prohibits clinical diagnosis and inference of intent, credibility or consent. Event tags become `acoustic_event`; for example, `cry` is not automatically a hazard. Each tag requires explicit calibration evidence before it can enter cognitive fusion. No raw category or model score is treated as a probability.
+
+SenseVoiceSmall does not provide speaker diarisation itself. The intended composition keeps MOSS for anonymous speaker-turn tracking and SenseVoice as a separate affect/event specialist, with evidence aligned by audio reference and timestamp. The adapter itself does not download weights, contact a model provider or capture audio.
+
+**License and deployment gate:** the upstream repository source code is MIT, but the SenseVoiceSmall model weights use the separate FunASR Model Open Source License Agreement v1.1. The upstream project states commercial use is permitted subject to attribution and retention of the SenseVoiceSmall name. The weight terms must be reviewed before download or commercial activation. Released checkpoint language coverage is Mandarin, Cantonese, English, Japanese and Korean.
+
+**Verification:** 35 focused tests passed across cognitive fusion, MOSS audio-scene adapters and SenseVoice tag adapters. This validates synthetic payload normalisation and evidence-contract behaviour only. It does not validate the model's real output, classification accuracy, calibration, or live inference. Provider availability remains NOT AVAILABLE until those gates pass.
