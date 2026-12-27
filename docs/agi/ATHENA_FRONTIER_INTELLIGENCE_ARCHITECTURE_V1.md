@@ -679,3 +679,28 @@ The task packet now supports explicit requested affective and safety capability 
 ## 22. Existing capability-owner crosswalk
 
 The implementation/retrieval map is maintained in [`ATHENA_CAPABILITY_OWNER_CROSSWALK_V1.md`](ATHENA_CAPABILITY_OWNER_CROSSWALK_V1.md). It distinguishes code present from runtime verified and records the current owners and gaps for voice, acoustic intelligence, eyes, hands, memory, specialist dispatch, world/quantitative intelligence, events and verification. Key finding: the existing Voice Lab provides STT/TTS, telephony transport, RMS-based endpointing and interruption handling, but it does not provide speaker diarisation, acoustic scene classification, vocal emotion inference or hazard detection. The crosswalk is a repository evidence map, not a runtime health attestation.
+
+
+## 23. Evidence-grounded multimodal cognitive fusion kernel
+
+**Status:** Deterministic fusion kernel implemented and focused tests passed locally; perception-model inference providers and live sensor integrations remain unresolved.
+
+ATHENA now has a substantive evidence-fusion component in `empire_os/cognitive_fusion.py`, connected to the existing control plane through `fuse_multimodal_perception_evidence`.
+
+The kernel consumes structured hypotheses from separately governed audio, vision, screen, text, telemetry and environmental perception providers. It does not pretend to be those models. It performs the following real computation:
+
+- Validates typed observations, timezone-aware timestamps, confidence, signal quality, source identity and evidence provenance.
+- Discounts stale observations, future-clock anomalies, low-quality inputs and sources with lower measured reliability.
+- Combines evidence using an explicit log-odds support score while collapsing observations sharing a declared correlation group, reducing correlated double counting.
+- Preserves competing claims and emits unresolved conflicts rather than silently selecting a preferred narrative.
+- Tracks evidence references, provider IDs, modalities, independent source counts and observation lineage for each supported hypothesis.
+- Produces risk-cue assessments that distinguish possible from independently corroborated cues; neither state is represented as a confirmed emergency.
+- Requests additional independent sensing or human review when evidence conflicts or a risk cue lacks corroboration.
+- Rejects unsupported sensitive internal-state claims. Speaker identity claims require explicit enrolment consent, a speaker reference and a consent-evidence reference.
+- Grants no execution authority, performs no external action and persists no raw media.
+
+**Epistemic boundary:** the output's `support_score` is an evidence-fusion score, not a calibrated probability unless the upstream providers are calibrated and independently evaluated. A corroborated cue is still not proof of a real-world event. The kernel cannot detect glass breaking, emotion, speech or visual objects by itself; it fuses provider outputs.
+
+**Verification:** 32 focused tests across `test_cognitive_fusion.py` and `test_agi_control_plane.py` passed on the connected Windows development machine. This is local test evidence for the kernel and control-plane bridge, not evidence of live model inference, live microphone/camera operation, production deployment or end-to-end ATHENA readiness.
+
+Next research/engineering increments are provider adapters and benchmarked inference for acoustic scene understanding, speaker diarisation, speech overlap/source separation, vision/screen perception and temporal world-state construction. Provider calibration, cross-modal disagreement, adversarial noise and subgroup performance must be evaluated before any capability is marked available.
