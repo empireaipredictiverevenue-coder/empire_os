@@ -746,3 +746,14 @@ Only after these gates pass may the provider be registered as available to ATHEN
 
 
 **Verification:** 44 focused tests passed locally across `test_cognitive_fusion.py`, `test_audio_provider_adapters.py` and `test_agi_control_plane.py`. The mock HTTP test verifies request framing and consent-gated streaming only; it does not exercise MOSS weights or a real inference endpoint.
+
+
+## 25. OpenUI generative interface
+
+Thesys OpenUI / OpenUI Lang is the selected generative-interface layer for ATHENA's founder/executive cockpit and AGI research/cognitive workbench. It is placed in the existing Experience and Control strategic layer; it does not own cognition, model routing, memory, agent execution, workflow state, data or authorization.
+
+The implementation specification is `docs/agi/ATHENA_OPENUI_GENERATIVE_INTERFACE_ARCHITECTURE_V1.md`. The capability-owner crosswalk records the integration boundary and current status.
+
+OpenUI renders only allowlisted, schema-validated components using typed, tenant-scoped, provenance-bearing data from existing EmpireOS owners. Generated UI is untrusted declarative content: no arbitrary code execution, direct privileged API calls or policy bypass. State-changing interactions route through existing backend owners and WARDEN/Governor/Control Fabric approval and audit.
+
+GHOST may reuse the same governed components without becoming ATHENA's cognitive authority. OpenUI Cloud/Gateway is not a required dependency; use the open-source core and the existing model-routing infrastructure. Retrieve the canonical frontend and framework before any package installation or app scaffolding. This is an architecture decision, not a claim of a working or deployed UI.
