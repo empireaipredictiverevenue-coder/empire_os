@@ -1,6 +1,6 @@
 import pytest
 
-from empire_os.audio_provider_adapters import MossTranscribeDiarizeAdapter
+from empire_os.audio_provider_adapters import MossTranscribeDiarizeAdapter, MossTranscribeDiarizeClient
 from empire_os.cognitive_fusion import CognitiveFusionKernel
 
 
@@ -104,3 +104,71 @@ def test_moss_adapter_requires_timezone_aware_capture_time():
             audio_ref="media:audio:naive-time",
             observed_at="2026-12-27T12:00:00",
         )
+
+
+def test_moss_client_requires_explicit_transmission_consent(tmp_path):
+    client = MossTranscribeDiarizeClient("http://127.0.0.1:8000")
+    with pytest.raises(PermissionError, match="explicit consent"):
+        client.transcribe(
+            tmp_path / "audio.wav",
+            audio_ref="media:audio:private",
+            observed_at="2026-12-27T12:00:00Z",
+            consent_to_transmit=False,
+        )
+
+
+def test_moss_client_rejects_unencrypted_remote_endpoint():
+    with pytest.raises(ValueError, match="HTTPS"):
+        MossTranscribeDiarizeClient("http://inference.example.com")
+
+
+def test_moss_client_streams_to_openai_compatible_endpoint(tmp_path):
+    import json
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from threading import Thread
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            size = int(self.headers["Content-Length"])
+            self.server.received_body = self.rfile.read(size)
+            payload = {
+                "sentence_info": [
+                    {"start": 0.25, "end": 1.25, "spk": "01", "text": "Test audio."}
+                ]
+            }
+            encoded = json.dumps(payload).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(encoded)))
+            self.end_headers()
+            self.wfile.write(encoded)
+
+        def log_message(self, format, *args):
+            return
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    audio_path = tmp_path / "sample.wav"
+    audio_path.write_bytes(b"RIFF-test-audio")
+    try:
+        client = MossTranscribeDiarizeClient(
+            f"http://127.0.0.1:{server.server_port}",
+            api_key="test-token",
+        )
+        segments = client.transcribe(
+            audio_path,
+            audio_ref="media:audio:mock",
+            observed_at="2026-12-27T12:00:00Z",
+            consent_to_transmit=True,
+            language="en",
+        )
+        assert len(segments) == 1
+        assert segments[0].speaker_label == "S01"
+        assert b'name="response_format"\r\n\r\nverbose_json' in server.received_body
+        assert b'name="model"\r\n\r\nOpenMOSS-Team/MOSS-Transcribe-Diarize' in server.received_body
+        assert b'name="file"; filename="sample.wav"' in server.received_body
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
