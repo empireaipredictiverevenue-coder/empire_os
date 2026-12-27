@@ -647,3 +647,30 @@ The contract recognises these capability identifiers: `speaker_diarization`, `co
 Privacy boundary: ambient listening and recording require clear user control, consent and applicable legal compliance. Do not covertly identify bystanders, create voiceprints from incidental speech, or retain raw audio by default. Speaker recognition must be optional and scoped; anonymous diarisation is the default. Separate audio processing from durable memory retention and provide auditable retention/deletion controls in the eventual runtime.
 
 **Implementation boundary:** `build_frontier_task_packet` validates requested audio capabilities, requires `audio` or `live_audio` input, reports availability as `not_resolved`, and explicitly states that live processing is not claimed. It does not connect a microphone or implement signal processing. Three focused tests cover declared capabilities, missing audio input and unsupported capability names. Tests remain unexecuted until the repository test environment is available.
+
+
+## 21. Affective intelligence and environmental safety perception
+
+**Status:** Capability contracts and focused tests authored; runtime services are not connected or verified.
+
+ATHENA must estimate emotional cues and detect potential danger without claiming mind-reading, clinical diagnosis or certainty unsupported by evidence.
+
+### Affective intelligence
+- Estimate possible affective cues from prosody, pitch, cadence, volume, tremor, pauses, vocal strain and changes over time.
+- Recognise possible distress, fear, sadness, frustration, anger, excitement, calmness and uncertainty as probabilistic interpretations, not facts about a person’s internal state.
+- Fuse vocal cues with words, conversational context and (where authorised) visual/environmental evidence. Account for culture, neurodiversity, disability, individual variation, masking and noisy or ambiguous recordings.
+- Track changes and confidence; distinguish observed acoustic features from inferred affect. Abstain or ask rather than label a person when evidence is weak.
+- Never use affect estimates alone to infer intent, credibility, deception, dangerousness, consent or fitness for work.
+
+### Safety and hazard perception
+- Detect potential cries for help, threats, escalating aggression, alarms/sirens, impacts/collisions, glass breaking and other environmental hazard cues.
+- Where authorised multimodal sensors exist, combine audio with visual and device/environment evidence; preserve source, timestamp, confidence and corroboration.
+- Distinguish a detected cue, a suspected hazard and a confirmed event. Assess severity and urgency while accounting for false positives, missed detections and sensor failure.
+- Recommend proportionate protective actions and communicate uncertainty clearly. Contacting emergency services, third parties, or activating devices is an external consequential action and must use an explicitly authorised, policy-governed workflow; never silently escalate based only on an uncertain emotion label.
+
+### Privacy, safety and evaluation
+- No covert ambient surveillance, emotion-based profiling or default retention of raw audio/video. Require transparent user controls, lawful basis/consent where applicable, purpose limitation and retention/deletion controls.
+- Evaluate across diverse voices, accents, languages, ages, disabilities, neurotypes, environments and noise conditions. Measure false alarms, missed hazards, calibration, subgroup performance and abstention—not just aggregate accuracy.
+- Emotional cues are not diagnoses; audio threat cues are not proof that a crime or emergency occurred. Preserve human judgement and provide safe fallback when sensors or models are unavailable.
+
+The task packet now supports explicit requested affective and safety capability lists. Both are validated against known capability identifiers and require suitable declared sensory input. Availability remains not_resolved; the packet makes no live emotion-recognition, danger-monitoring or emergency-response claim and grants no execution authority. Three focused tests cover affective uncertainty, safety cue scope and required audio input.
