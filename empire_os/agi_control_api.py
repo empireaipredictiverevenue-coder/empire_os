@@ -25,7 +25,11 @@ from empire_os.intelligence_router import (
     intelligence_architecture,
     preview_intelligence_route,
 )
-from empire_os.rsi_engine import (\n    RSIInputHeld,\n    run_recursive_improvement,\n)\nfrom empire_os.agi_generation import (
+from empire_os.rsi_engine import (
+    RSIInputHeld,
+    run_recursive_improvement,
+)
+from empire_os.agi_generation import (
     AgiGenerationRequest,
     AgiGenerationService,
     AgiGenerationError,
