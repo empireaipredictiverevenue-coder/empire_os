@@ -9,6 +9,9 @@ import json
 import logging
 import os
 import time
+import hashlib
+import threading
+import uuid
 from typing import Any, Optional
 from pathlib import Path
 
@@ -157,6 +160,8 @@ class LLMGateway:
 
         # Compute-routing safety only. This does not grant business authority.
         self._runtime_blocked_providers: set[str] = set()
+        self._bounded_route_receipts: dict[str, dict[str, Any]] = {}
+        self._bounded_receipt_lock = threading.Lock()
 
     def policy(self, task: str) -> tuple[str, str]:
         """Compatibility shim.
@@ -184,6 +189,7 @@ class LLMGateway:
         remaining_queries: int | None = None,
         excluded_model_ids: set[str] | frozenset[str] | None = None,
         excluded_providers: set[str] | frozenset[str] | None = None,
+        untrusted_input: bool = False,
     ) -> RouteDecision:
         return self.router.route(
             task=task,
@@ -196,6 +202,7 @@ class LLMGateway:
             remaining_queries=remaining_queries,
             excluded_model_ids=excluded_model_ids,
             excluded_providers=excluded_providers,
+            untrusted_input=untrusted_input,
         )
 
     def describe(self) -> dict:
@@ -596,6 +603,238 @@ class LLMGateway:
             or "llm_failed_after_fallback"
         )
 
+
+    def _bounded_client(self, provider: str, model: str, timeout: int = 60):
+        """Build a bounded one-attempt provider client; never expose credentials."""
+        from empire_os.agent_core import OpenRouterClient, OpenCodeZenClient
+
+        normalized = str(provider or "").strip().lower()
+        if normalized == "openrouter":
+            client = OpenRouterClient(
+                model=model, timeout=timeout, max_retries=1
+            )
+        elif normalized in {"opencode", "opencode_zen", "zen"}:
+            client = OpenCodeZenClient(
+                model=model, timeout=timeout, max_retries=1
+            )
+        elif normalized in {"gemini", "google", "google_gemini"}:
+            client = GeminiClient(model=model, timeout=timeout)
+        else:
+            raise GatewayError("bounded_provider_not_supported")
+
+        if not str(getattr(client, "api_key", "") or "").strip():
+            raise GatewayError("bounded_provider_credentials_unavailable")
+        return client
+
+    @staticmethod
+    def _bounded_text_fingerprint(prompt: str, system_prompt: str) -> str:
+        return hashlib.sha256(
+            (system_prompt + "\\0" + prompt).encode("utf-8")
+        ).hexdigest()
+
+    def preflight_bounded(
+        self,
+        *,
+        prompt: str,
+        system_prompt: str,
+        tenant_id: str,
+        subject: str,
+        request_id: str,
+        policy_decision_id: str,
+        max_input_tokens: int,
+        max_output_tokens: int,
+        max_cost_usd: float,
+        allowed_model_ids: set[str] | frozenset[str],
+        allowed_providers: set[str] | frozenset[str],
+    ) -> dict[str, Any]:
+        """Resolve one pinned route and verify credentials/pricing without inference."""
+        if not all(str(value or "").strip() for value in (
+            prompt, system_prompt, tenant_id, subject, request_id, policy_decision_id
+        )):
+            raise GatewayError("bounded_preflight_identity_required")
+        if (
+            type(max_input_tokens) is not int
+            or not 1 <= max_input_tokens <= 4096
+            or type(max_output_tokens) is not int
+            or not 1 <= max_output_tokens <= 512
+        ):
+            raise GatewayError("bounded_token_limit_rejected")
+        # UTF-8 byte count is a conservative upper bound on byte-level token
+        # counts. Reject rather than relying on a tokenizer approximation.
+        input_bytes = len((system_prompt + prompt).encode("utf-8"))
+        if input_bytes > max_input_tokens:
+            raise GatewayError("bounded_input_token_ceiling_exceeded")
+
+        try:
+            ceiling = float(max_cost_usd)
+        except (TypeError, ValueError) as exc:
+            raise GatewayError("bounded_cost_ceiling_invalid") from exc
+        if not (0 < ceiling <= 0.02):
+            raise GatewayError("bounded_cost_ceiling_rejected")
+
+        model_allowlist = frozenset(str(x).strip() for x in allowed_model_ids if str(x).strip())
+        provider_allowlist = frozenset(str(x).strip().lower() for x in allowed_providers if str(x).strip())
+        if not model_allowlist or not provider_allowlist:
+            raise GatewayError("bounded_model_provider_allowlist_required")
+
+        all_models = self.registry.all()
+        excluded_models = {
+            spec.model_id for spec in all_models
+            if spec.model_id not in model_allowlist
+        }
+        all_providers = {str(spec.provider).lower() for spec in all_models}
+        excluded_providers = all_providers - provider_allowlist
+        messages = [{"role": "user", "content": prompt}]
+        decision = self.route(
+            messages,
+            task="reasoning",
+            system=system_prompt,
+            stakes="normal",
+            budget_remaining=ceiling,
+            remaining_queries=1,
+            excluded_model_ids=excluded_models,
+            excluded_providers=excluded_providers,
+            untrusted_input=True,
+        )
+        spec = decision.model
+        model_id = str(spec.model_id)
+        provider = str(spec.provider).lower()
+        if model_id not in model_allowlist or provider not in provider_allowlist:
+            raise GatewayError("bounded_route_outside_allowlist")
+        if not bool(getattr(spec, "pricing_known", False)) or not bool(
+            getattr(spec, "cost_known", False)
+        ):
+            raise GatewayError("bounded_model_pricing_unverified")
+
+        input_rate = float(spec.cost_per_1k_input)
+        output_rate = float(spec.cost_per_1k_output)
+        if (
+            not math.isfinite(input_rate) or input_rate < 0
+            or not math.isfinite(output_rate) or output_rate < 0
+        ):
+            raise GatewayError("bounded_model_pricing_invalid")
+        worst_case_cost = (
+            (max_input_tokens / 1000.0) * input_rate
+            + (max_output_tokens / 1000.0) * output_rate
+        )
+        if not math.isfinite(worst_case_cost) or worst_case_cost > ceiling:
+            raise GatewayError("bounded_worst_case_cost_exceeds_ceiling")
+
+        timeout = max(5, min(int(_env("EMPIRE_LLM_TIMEOUT", "60")), 60))
+        self._bounded_client(provider, str(spec.model), timeout)
+        receipt_id = str(uuid.uuid4())
+        with self._bounded_receipt_lock:
+            now = time.monotonic()
+            self._bounded_route_receipts = {
+                key: value for key, value in self._bounded_route_receipts.items()
+                if value["expires_at"] > now
+            }
+            self._bounded_route_receipts[receipt_id] = {
+                "expires_at": now + 60,
+                "fingerprint": self._bounded_text_fingerprint(prompt, system_prompt),
+                "tenant_id": tenant_id,
+                "subject": subject,
+                "request_id": request_id,
+                "policy_decision_id": policy_decision_id,
+                "model_id": model_id,
+                "provider": provider,
+                "model": str(spec.model),
+                "max_input_tokens": max_input_tokens,
+                "max_output_tokens": max_output_tokens,
+                "max_cost_usd": worst_case_cost,
+            }
+        return {
+            "route_receipt_id": receipt_id,
+            "model_id": model_id,
+            "provider": provider,
+            "credentials_verified": True,
+            "max_cost_usd": worst_case_cost,
+        }
+
+    def chat_bounded(
+        self,
+        *,
+        prompt: str,
+        system_prompt: str,
+        tenant_id: str,
+        subject: str,
+        max_input_tokens: int,
+        max_output_tokens: int,
+        max_cost_usd: float,
+        route_receipt_id: str,
+        expected_model_id: str,
+        expected_provider: str,
+        allowed_model_ids: set[str] | frozenset[str],
+        allowed_providers: set[str] | frozenset[str],
+        reservation_id: str,
+        request_id: str,
+        policy_decision_id: str,
+    ) -> dict[str, Any]:
+        """Execute exactly one preflighted route; no provider fallback or retry."""
+        with self._bounded_receipt_lock:
+            receipt = self._bounded_route_receipts.pop(str(route_receipt_id), None)
+        if not isinstance(receipt, dict) or receipt["expires_at"] <= time.monotonic():
+            raise GatewayError("bounded_route_receipt_missing_expired_or_replayed")
+
+        if (
+            receipt["fingerprint"] != self._bounded_text_fingerprint(prompt, system_prompt)
+            or receipt["tenant_id"] != tenant_id
+            or receipt["subject"] != subject
+            or receipt["request_id"] != request_id
+            or receipt["policy_decision_id"] != policy_decision_id
+            or receipt["model_id"] != expected_model_id
+            or receipt["provider"] != str(expected_provider).lower()
+            or receipt["max_input_tokens"] != max_input_tokens
+            or receipt["max_output_tokens"] != max_output_tokens
+            or receipt["model_id"] not in set(allowed_model_ids)
+            or receipt["provider"] not in {str(x).lower() for x in allowed_providers}
+            or not str(reservation_id or "").strip()
+            or float(max_cost_usd) + 1e-12 < receipt["max_cost_usd"]
+        ):
+            raise GatewayError("bounded_route_receipt_binding_mismatch")
+
+        timeout = max(5, min(int(_env("EMPIRE_LLM_TIMEOUT", "60")), 60))
+        client = self._bounded_client(receipt["provider"], receipt["model"], timeout)
+        result = client.chat(
+            messages=[{"role": "user", "content": prompt}],
+            system=system_prompt,
+            temperature=0.2,
+            max_tokens=max_output_tokens,
+        )
+        if result is None or not str(result).strip():
+            raise GatewayError("bounded_empty_provider_response")
+        result_text = str(result).strip()
+        try:
+            parsed = json.loads(result_text)
+        except (json.JSONDecodeError, TypeError):
+            parsed = None
+        if isinstance(parsed, dict) and parsed.get("error"):
+            raise GatewayError("bounded_provider_error")
+
+        self._receipt(
+            task="athena_openui_generation",
+            route="ROUTE_BOUNDED_SINGLE",
+            provider=receipt["provider"],
+            model=receipt["model"],
+            score=0.0,
+            reasoning_gain=0.0,
+            estimated_cost=receipt["max_cost_usd"],
+            ok=True,
+            attempt=1,
+            latency_ms=None,
+        )
+        return {
+            "content": result_text,
+            "model_id": receipt["model_id"],
+            "provider": receipt["provider"],
+            "usage": {
+                "input_tokens_upper_bound": max_input_tokens,
+                "output_tokens_max": max_output_tokens,
+                "billing_basis": "worst_case_reserved",
+            },
+            "settled_cost_usd": receipt["max_cost_usd"],
+            "cost_basis": "worst_case_reserved",
+        }
 
     def structured_chat(
         self,
