@@ -103,3 +103,12 @@ The adapter, mock-tested streaming client, fusion kernel and control-plane tests
 - **Verification:** Next.js production build passed; targeted ESLint passed. Full-app ESLint reports three unrelated existing findings in `department/observed-trend.tsx` and `department/quora/page.tsx`. GATED fallback and mock API contract runtime tests passed.
 - **Not verified:** live EmpireOS API connectivity, live model routing, live ATHENA generation/streaming, frontend access-control assurance or deployment.
 - **Owner status:** OpenUI presentation layer implemented locally; ATHENA model-authored generation remains unconnected because no dedicated generation/stream endpoint was located. WARDEN/Governor remain the authority owners.
+
+
+## Existing LLM gateway — generation integration boundary
+
+- **Existing owner:** `empire_os/llm_gateway.py` — `LLMGateway.chat()`, using the canonical `ModelRouter` and model registry.
+- **API exposure:** no authenticated ATHENA model-generation/OpenUI streaming endpoint was located in the inspected Hub. The AGI control-plane route preview selects a route but does not invoke the model. Conversation OS is event normalization/readback, not chat generation.
+- **Integration rule:** reuse LLMGateway; do not create a second gateway or call provider APIs directly from the frontend.
+- **Gate:** a protected backend adapter needs tenant/session authentication, WARDEN/Governor checks, provider allowlists, token/cost budgets, rate limits, audit receipts and prompt-injection controls. Model calls may incur provider cost.
+- **Status:** no live model generation enabled or invoked by the OpenUI workbench.
