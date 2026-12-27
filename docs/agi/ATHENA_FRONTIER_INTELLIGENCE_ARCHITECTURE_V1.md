@@ -828,7 +828,7 @@ ATHENA's RSI follows the existing cognitive/operational loop: understand → obs
 7. Stop immediately on a held candidate or at the bounded iteration limit.
 8. Return a candidate proposal; never deploy or mutate production state.
 
-The API is `POST /v1/agi-control/rsi/cycle/preview`. It is attached to the existing AGI control router and uses the existing OpenUI-backed ATHENA workbench as the intended operator surface. No new platform or runtime is introduced.
+The API is `POST /v1/agi-control/rsi/cycle/preview`, attached to the existing AGI control router. The existing OpenUI-backed ATHENA workbench has not yet been wired to this endpoint; UI integration remains outstanding. No new platform or runtime is introduced.
 
 ### 30.2 Safety and epistemic contract
 
