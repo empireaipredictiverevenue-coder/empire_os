@@ -265,7 +265,7 @@ The canonical frontend owner has now been recovered: `apps/search-command-centre
 ### Outstanding boundaries
 
 - No live EmpireOS backend was configured during the test; real runtime connectivity remains unverified.
-- No ATHENA-specific model-generation or OpenUI streaming endpoint was located. The current `/v1/agi-control` API is an observe/preview control plane, not an AGI chat or execution service.
+- At the initial frontend integration audit, no ATHENA-specific model-generation endpoint was present. The protected `/v1/agi-control/generation` contract has since been added; it remains disabled until canonical identity, WARDEN/Governor, rate-limit, budget and audit adapters are connected.
 - The OpenUI renderer is integrated, but model-authored dynamic interface generation is not yet connected.
 - Existing frontend authentication / edge access protection must be independently verified before any external exposure. Same-origin validation is not authentication.
 - No deployment, publication, model inference, task execution or production state change was performed.
@@ -277,7 +277,7 @@ The canonical frontend owner has now been recovered: `apps/search-command-centre
 
 The existing `empire_os/llm_gateway.py` contains the internal `LLMGateway.chat()` execution facade and reuses the canonical `ModelRouter` and model registry. It must be reused; ATHENA must not create another model gateway.
 
-The inspected Hub mounts the AGI control-plane router, whose current API exposes health, capability/architecture reads and non-executing intelligence-route preview. The conversation API is event normalization/readback, not a model-chat endpoint. No authenticated ATHENA generation or OpenUI streaming HTTP endpoint was located.
+The inspected Hub mounts the AGI control-plane router with `generation_service=None`. The conversation API is event normalization/readback, not a model-chat endpoint. The typed generation route now exists but remains disabled; it returns HTTP 503 until trusted adapters are injected.
 
 Connecting model-authored OpenUI generation therefore requires a protected adapter over the existing LLMGateway, with tenant/session authentication, WARDEN/Governor policy checks, per-request token/cost ceilings, rate limits, audit receipts, prompt-injection handling and explicit model/provider allowlists. The gateway may select a provider that incurs cost. No live generation endpoint is enabled and no model call was made as part of this integration.
 
@@ -296,9 +296,9 @@ The route is **disabled by default** and returns HTTP 503 unless the Hub injects
 
 The service requires a rate-limit decision and durable pre-execution authorization audit receipt. It rejects unverified policy decisions, missing credential preflight, unapproved route receipts, invalid reservations, provider/model mismatches, missing usage receipts and costs exceeding the reserved preflight ceiling. It returns OpenUI Lang content as untrusted data for the existing allowlisted frontend renderer; it does not authorise or execute UI actions.
 
-**Current activation state:** no verified WARDEN/Governor authentication adapter, atomic generation budget ledger or bounded one-shot LLMGateway execution method was found in the inspected branch. The Hub therefore does not inject a generation runtime. Model execution remains disabled and the endpoint returns 503. No credentials were read, no provider was called, and no cost was incurred.
+**Current activation state:** the bounded one-shot LLMGateway execution method is implemented and covered by tests. No verified ATHENA request-identity adapter, WARDEN/Governor decision adapter, atomic tenant generation budget ledger, production rate-limit service or durable generation audit sink was found wired into the Hub. The Hub therefore does not inject a generation runtime. Model execution remains disabled and the endpoint returns 503. No live credentials were read, no provider was called, and no cost was incurred.
 
-This is an endpoint/service contract implementation, not a live generation capability or production security certification. The next implementation gate is to connect actual canonical identity, WARDEN/Governor and budget-ledger owners, then implement and test the bounded one-shot method on the existing LLMGateway before enabling the route.
+This is an endpoint/service contract implementation, not a live generation capability or production security certification. The next implementation gate is to connect the canonical identity, WARDEN/Governor, tenant budget, rate-limit and durable audit owners; independently verify their live receipts and tenant isolation; then perform a controlled no-spend readiness test before any explicit activation decision.
 
 
 ### Focused generation-gate tests
