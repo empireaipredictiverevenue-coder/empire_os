@@ -26,6 +26,7 @@ class AudioTranscriptSegment:
     text: str
     speaker_label: str | None
     evidence_ref: str
+    observed_at: str
     provider_score: float | None = None
 
 
@@ -52,9 +53,19 @@ class MossTranscribeDiarizeAdapter:
         payload: Mapping[str, Any],
         *,
         audio_ref: str,
+        observed_at: str,
     ) -> list[AudioTranscriptSegment]:
         if not audio_ref.strip():
             raise ValueError("audio_ref is required")
+        if not observed_at.strip():
+            raise ValueError("observed_at is required")
+        from datetime import datetime
+        try:
+            parsed_time = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError("observed_at must be ISO-8601") from None
+        if parsed_time.tzinfo is None or parsed_time.utcoffset() is None:
+            raise ValueError("observed_at must include a timezone")
         if not isinstance(payload, Mapping):
             raise ValueError("provider payload must be a mapping")
         raw_segments = payload.get("sentence_info")
@@ -101,6 +112,7 @@ class MossTranscribeDiarizeAdapter:
                 text=text,
                 speaker_label=speaker_label,
                 evidence_ref=evidence_ref,
+                observed_at=observed_at,
                 provider_score=provider_score,
             ))
         return parsed
@@ -127,7 +139,7 @@ class MossTranscribeDiarizeAdapter:
                 "modality": "audio",
                 "subject_ref": f"audio-segment:{segment.segment_id}",
                 "confidence": confidence,
-                "observed_at": "1970-01-01T00:00:00Z",
+                "observed_at": segment.observed_at,
                 "source_id": self.model_id,
                 "evidence_ref": segment.evidence_ref,
                 "attributes": {
