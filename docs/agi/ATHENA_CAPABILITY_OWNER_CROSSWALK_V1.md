@@ -206,3 +206,17 @@ A deeper repository comparison establishes that the September architecture is no
 ### Reconciliation consequence
 
 The December generation work must integrate through existing EmpireOS owners and their established trust boundaries. The current missing pieces are the ATHENA-specific composition/adapters: authenticated human/tenant/session principal, a request-scoped WARDEN decision receipt for model generation, tenant-scoped atomic USD reservation, production rate-limit receipt and durable audit sink. These are not permission to build parallel identity, control-fabric, outbound-governor or budget systems. Keep the generation route disabled until each existing owner and its adapter contract is proven end-to-end.
+
+
+## Acoustic scene event perception implementation — 27 December 2026
+
+The existing MOSS audio adapter has been extended in place; no second audio platform or runtime was introduced.
+
+- `MossTranscribeDiarizeAdapter.parse_acoustic_events` normalises optional time-aligned acoustic event annotations, retaining source model, event time bounds, audio evidence reference, provider score and stable event identity.
+- `acoustic_events_to_observations` promotes event hypotheses into the existing `CognitiveFusionKernel` only when an explicit calibration mapping and calibration reference are supplied. A raw provider score is never treated as calibrated confidence.
+- A small allowlist maps explicit acoustic labels such as smoke/fire alarms, sirens, glass breaking, crashes, collisions, impacts, cries for help and distress calls to `hazard_cue`; all remain hypotheses, not confirmed events. Other sounds remain `acoustic_event` observations.
+- `MossTranscribeDiarizeClient.analyze` returns transcript segments and optional acoustic events from one consent-gated, bounded multipart request. The existing `transcribe` API remains backward-compatible and transcript-only. Custom prompt length is bounded to 4,000 characters; remote inference still requires HTTPS and explicit per-call consent.
+- Focused local verification on the connected Windows development machine: **29 passed** across `test_cognitive_fusion.py` and `test_audio_provider_adapters.py`. This validates parser, adapter, mock HTTP transport, calibrated evidence promotion and fusion. It does not validate MOSS model weights, live acoustic event output, calibration quality or a live inference service.
+- The private Kaggle MOSS benchmark `philliplivesley/athena-moss-audio-benchmark` was checked on 27 December 2026 and returned `KernelWorkerStatus.QUEUED`. No inference has run and no GPU result is claimed.
+
+**Remaining:** obtain actual MOSS output, verify whether its custom acoustic-event prompt returns structured event annotations, evaluate false positives/missed events and calibration on consented/public benchmark audio, then register the provider as available only if it passes the gates. Emotion inference remains a separate capability and must not be inferred from transcript text or uncalibrated acoustic labels.
