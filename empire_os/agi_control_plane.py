@@ -379,6 +379,19 @@ AUDIO_INTELLIGENCE_CAPABILITIES = {
     "audio_confidence_calibration",
 }
 
+AFFECTIVE_INTELLIGENCE_CAPABILITIES = {
+    "vocal_emotion_cue_estimation", "prosody_and_affect_change_detection",
+    "vocal_stress_and_arousal_cue_detection", "distress_cue_detection",
+    "emotion_context_fusion", "affect_uncertainty_calibration",
+}
+
+SAFETY_PERCEPTION_CAPABILITIES = {
+    "cries_for_help_detection", "threatening_language_detection",
+    "aggression_escalation_cue_detection", "alarm_and_siren_detection",
+    "impact_and_collision_sound_detection", "glass_breaking_detection",
+    "environmental_hazard_detection", "multimodal_situational_risk_assessment",
+}
+
 COGNITIVE_OUTPUT_MODALITIES = {
     "text", "speech", "visual", "file", "structured_data",
     "browser_action", "desktop_action", "application_action",
@@ -404,6 +417,8 @@ def build_frontier_task_packet(
     output_modalities: Sequence[str] = ("text",),
     sensory_evidence_refs: Sequence[str] = (),
     requested_audio_capabilities: Sequence[str] = (),
+    requested_affective_capabilities: Sequence[str] = (),
+    requested_safety_capabilities: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Create a universal, evidence-aware task intake packet.
 
@@ -461,6 +476,18 @@ def build_frontier_task_packet(
         raise ValueError(f"unsupported requested_audio_capabilities: {unsupported_audio}")
     if audio_capabilities and not ({"audio", "live_audio"} & set(inputs)):
         raise ValueError("audio capabilities require audio or live_audio input modality")
+    affective_capabilities = [item.lower() for item in clean_items(requested_affective_capabilities, "requested_affective_capabilities")]
+    unsupported_affective = sorted(set(affective_capabilities) - AFFECTIVE_INTELLIGENCE_CAPABILITIES)
+    if unsupported_affective:
+        raise ValueError(f"unsupported requested_affective_capabilities: {unsupported_affective}")
+    if affective_capabilities and not ({"audio", "live_audio"} & set(inputs)):
+        raise ValueError("affective capabilities require audio or live_audio input modality")
+    safety_capabilities = [item.lower() for item in clean_items(requested_safety_capabilities, "requested_safety_capabilities")]
+    unsupported_safety = sorted(set(safety_capabilities) - SAFETY_PERCEPTION_CAPABILITIES)
+    if unsupported_safety:
+        raise ValueError(f"unsupported requested_safety_capabilities: {unsupported_safety}")
+    if safety_capabilities and not ({"audio", "live_audio", "image", "video", "device_environment"} & set(inputs)):
+        raise ValueError("safety capabilities require audio, live_audio, image, video or device_environment input")
 
     unsupported_inputs = sorted(set(inputs) - SENSORY_INPUT_MODALITIES)
     unsupported_outputs = sorted(set(outputs) - COGNITIVE_OUTPUT_MODALITIES)
@@ -514,6 +541,20 @@ def build_frontier_task_packet(
                 "attribution_policy": "confidence_scored; unknown or overlapping speakers remain unresolved",
                 "background_audio_policy": "classify non-speech acoustic events separately from speech; do not silently discard context",
                 "live_processing_claimed": False,
+            },
+            "affective_intelligence": {
+                "requested_capabilities": affective_capabilities,
+                "availability": "not_resolved",
+                "interpretation_policy": "probabilistic vocal cues; not proof of internal emotional state",
+                "context_policy": "consider language, culture, individual variation and situational context",
+                "diagnosis_or_mind_reading_claimed": False,
+            },
+            "safety_perception": {
+                "requested_capabilities": safety_capabilities,
+                "availability": "not_resolved",
+                "risk_policy": "evidence_and_confidence_scored; distinguish detected cue from confirmed danger",
+                "response_policy": "recommend proportionate protective action; external escalation requires authorised workflow",
+                "live_monitoring_claimed": False,
             },
             "brain": "reasoning/planning/specialist selection remains separately evaluated",
         },
