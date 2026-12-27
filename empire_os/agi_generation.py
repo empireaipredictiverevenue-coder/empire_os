@@ -76,24 +76,28 @@ class AgiGenerationService:
         self,
         *,
         authenticate: Callable[[Request], Any] | None = None,
+        rate_limit: Callable[[Any, str, str], Mapping[str, Any]] | None = None,
         authorize: Callable[[Any, str, str], Mapping[str, Any]] | None = None,
         preflight_gateway: Callable[..., Mapping[str, Any]] | None = None,
         reserve_budget: Callable[[str, str, float], Any] | None = None,
         bounded_generate: Callable[..., Mapping[str, Any]] | None = None,
         settle_budget: Callable[[Any, float, Mapping[str, Any]], Any] | None = None,
         release_budget: Callable[[Any, str], Any] | None = None,
+        record_audit: Callable[[Mapping[str, Any]], Any] | None = None,
         enabled: bool = False,
         max_cost_usd: float = MAX_GENERATION_COST_USD,
         allowed_model_ids: frozenset[str] | set[str] = frozenset(),
         allowed_providers: frozenset[str] | set[str] = frozenset(),
     ) -> None:
         self.authenticate = authenticate
+        self.rate_limit = rate_limit
         self.authorize = authorize
         self.preflight_gateway = preflight_gateway
         self.reserve_budget = reserve_budget
         self.bounded_generate = bounded_generate
         self.settle_budget = settle_budget
         self.release_budget = release_budget
+        self.record_audit = record_audit
         self.enabled = enabled is True
         self.max_cost_usd = float(max_cost_usd)
         self.allowed_model_ids = frozenset(str(x).strip() for x in allowed_model_ids if str(x).strip())
@@ -103,9 +107,11 @@ class AgiGenerationService:
         return (
             self.enabled
             and all(callable(value) for value in (
-                self.authenticate, self.authorize, self.preflight_gateway,
+                self.authenticate, self.rate_limit, self.authorize,
+                self.preflight_gateway,
                 self.reserve_budget,
                 self.bounded_generate, self.settle_budget, self.release_budget,
+                self.record_audit,
             ))
             and math.isfinite(self.max_cost_usd)
             and 0 < self.max_cost_usd <= MAX_GENERATION_COST_USD
@@ -131,6 +137,20 @@ class AgiGenerationService:
         tenant_id = self._principal_value(principal, "tenant_id")
         if not subject or not tenant_id:
             raise AgiGenerationError("verified_tenant_principal_required", 401)
+
+        try:
+            rate_decision = self.rate_limit(
+                principal, GENERATION_ACTION, request_body.request_id
+            )
+        except Exception as exc:
+            raise AgiGenerationError("generation_rate_limit_unavailable", 503) from exc
+
+        if (
+            not isinstance(rate_decision, Mapping)
+            or rate_decision.get("allowed") is not True
+            or not str(rate_decision.get("receipt_id") or "").strip()
+        ):
+            raise AgiGenerationError("generation_rate_limited_or_unverifiable", 429)
 
         try:
             decision = self.authorize(principal, GENERATION_ACTION, f"tenant:{tenant_id}")
@@ -210,6 +230,24 @@ class AgiGenerationService:
                 self.release_budget(reservation, "invalid_budget_reservation")
             finally:
                 raise AgiGenerationError("invalid_budget_reservation", 503)
+
+        try:
+            self.record_audit({
+                "event": "athena_openui_generation_authorized",
+                "request_id": request_body.request_id,
+                "tenant_id": tenant_id,
+                "subject": subject,
+                "rate_limit_receipt_id": str(rate_decision["receipt_id"]),
+                "policy_decision_id": str(decision["decision_id"]),
+                "route_receipt_id": route_receipt_id,
+                "budget_reservation_id": reservation_id,
+                "worst_case_reserved_usd": estimated_max_cost,
+            })
+        except Exception as exc:
+            try:
+                self.release_budget(reservation, "generation_audit_unavailable")
+            finally:
+                raise AgiGenerationError("generation_audit_unavailable", 503) from exc
 
         try:
             result = self.bounded_generate(

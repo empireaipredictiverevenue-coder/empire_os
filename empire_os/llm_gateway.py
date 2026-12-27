@@ -813,7 +813,7 @@ class LLMGateway:
             raise GatewayError("bounded_provider_error")
 
         self._receipt(
-            task="athena_openui_generation",
+            task=f"athena_openui_generation:{request_id}",
             route="ROUTE_BOUNDED_SINGLE",
             provider=receipt["provider"],
             model=receipt["model"],

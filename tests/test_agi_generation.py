@@ -32,6 +32,14 @@ def build_service(*, authorize_result=None, auth_result=None, generated=None):
         events.append("authenticated")
         return principal
 
+    def rate_limit(_principal, action, request_id):
+        events.append(("rate_limit", action, request_id))
+        return {"allowed": True, "receipt_id": "rate-limit-receipt-1"}
+
+    def record_audit(event):
+        events.append(("audit", dict(event)))
+        return True
+
     def authorize(_principal, action, resource):
         events.append(("authorized", action, resource))
         return decision
@@ -64,12 +72,14 @@ def build_service(*, authorize_result=None, auth_result=None, generated=None):
 
     service = AgiGenerationService(
         authenticate=authenticate,
+        rate_limit=rate_limit,
         authorize=authorize,
         preflight_gateway=preflight,
         reserve_budget=reserve,
         bounded_generate=bounded_generate,
         settle_budget=settle,
         release_budget=release,
+        record_audit=record_audit,
         enabled=True,
         max_cost_usd=0.02,
         allowed_model_ids={"approved-model"},
@@ -224,3 +234,23 @@ def test_generation_service_requires_gateway_preflight_adapter():
     with pytest.raises(AgiGenerationError) as error:
         service.generate(AgiGenerationRequest(prompt="Render status"), None)
     assert error.value.status_code == 503
+
+
+def test_generation_requires_rate_limit_before_warden_and_budget():
+    service, events = build_service()
+    service.rate_limit = lambda *_args: {"allowed": False, "receipt_id": "denied"}
+    with pytest.raises(AgiGenerationError) as error:
+        service.generate(AgiGenerationRequest(prompt="Render status"), None)
+    assert error.value.status_code == 429
+    assert not any(isinstance(event, tuple) and event[0] == "authorized" for event in events)
+    assert not any(isinstance(event, tuple) and event[0] == "reserved" for event in events)
+
+
+def test_generation_requires_durable_authorization_audit_before_gateway_call():
+    service, events = build_service()
+    service.record_audit = lambda _event: (_ for _ in ()).throw(RuntimeError("audit offline"))
+    with pytest.raises(AgiGenerationError) as error:
+        service.generate(AgiGenerationRequest(prompt="Render status"), None)
+    assert error.value.code == "generation_audit_unavailable"
+    assert any(isinstance(event, tuple) and event[0] == "released" for event in events)
+    assert not any(isinstance(event, tuple) and event[0] == "generated" for event in events)
