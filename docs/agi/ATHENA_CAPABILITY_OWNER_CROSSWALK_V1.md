@@ -137,3 +137,20 @@ A second source-level pass checked adjacent canonical identity, tenant, governan
 - **Hub injection:** intentionally absent. `create_agi_control_router()` is mounted without `generation_service`; `POST /v1/agi-control/generation` therefore remains HTTP 503.
 
 No adapter was fabricated around an unrelated owner, no authentication scope was widened, no new competing governance or accounting system was created, and no provider call was made. The correct next implementation is a narrowly scoped integration against the actual canonical ATHENA identity/issuer, WARDEN/Governor, tenant-budget, rate-limit and audit owners once their callable contracts and trust boundaries are identified. Until then, model execution remains disabled.
+
+
+### Cross-repository recovery — Hermes and G-Brain (27 December 2026)
+
+The connected account's other repositories were inspected for candidate identity and governance owners. These are useful adjacent capabilities, but the source evidence does not establish them as the canonical ATHENA/WARDEN owners:
+
+| Repository / component | Evidence found | Integration decision |
+|---|---|---|
+| `EmpireHermes/hermes_cli/dashboard_auth` | Generic session and bearer-token provider interfaces; exact-path token-auth middleware; provider registry; token principals carry principal/provider/scopes; auth audit log redacts token-like fields. | Candidate reusable authentication pattern only. It belongs to Hermes' own dashboard/runtime and provider registry. No verified EmpireOS tenant-membership binding, ATHENA audience/scope issuer, or cross-runtime trust contract was found. Do not mount it directly or treat a Hermes principal as an EmpireOS principal. |
+| `EmpireHermes/gateway/relay/auth.py` | HMAC-signed relay upgrade tokens and per-tenant inbound delivery signatures with replay-window checks. | Relay transport authentication, not ATHENA user identity or WARDEN policy. Keep within the relay boundary. |
+| `EmpireHermes/agent/iteration_budget.py` | Thread-safe per-agent iteration counter. | Iteration cap only; not monetary USD budget, tenant accounting or provider-cost reservation. |
+| `g-brain/system/product_governance.md` | Product-line-specific operator-review rules: read-only/report-only behavior, no automatic outbound contact for selected agents, and event logging. | Operational product guardrails, not a general signed model-generation policy decision point. |
+| `IFOS/README.md` | Repository currently exposes a single high-level README in its default-branch tree. | No callable identity/governance/budget adapter evidenced by this repository snapshot. |
+
+**Cross-repository conclusion:** a potentially reusable machine-token authentication seam exists in Hermes, but no verified trust bridge connects it to EmpireOS tenant identity and ATHENA request authority. Reuse would require an explicit, reviewed issuer/audience/scope contract and tenant-membership resolution at the EmpireOS boundary. The Hermes relay HMAC and agent iteration budget are not substitutes.
+
+No cross-repository code was imported, no credentials or secrets were read, no unrelated repo was modified, and no provider execution was attempted.
