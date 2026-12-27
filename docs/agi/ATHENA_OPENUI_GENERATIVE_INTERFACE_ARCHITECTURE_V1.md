@@ -238,3 +238,36 @@ At the time of this specification:
 - OpenUI source repository and package/runtime overview: https://github.com/thesysdev/openui
 - OpenUI Lang and React runtime packages are documented by the upstream project; package selection and versions must be pinned after compatibility review.
 - W3C Open UI community project (different project): https://github.com/openui/open-ui
+
+
+## 11. Implementation update — 27 December 2026
+
+The canonical frontend owner has now been recovered: `apps/search-command-centre`, specifically its existing Empire Founder Console. The public marketing website was not used and no second frontend application was created.
+
+### Implemented in the existing frontend
+
+- Added the `/athena` route and navigation from the Founder Console.
+- Integrated **Thesys OpenUI Lang** using `@openuidev/react-lang@1.4.2` and `zod@4.6.7`.
+- Added a local, allowlisted component library with `AthenaOverview` and `RoutePreview`; both have typed Zod property contracts.
+- The overview reads the existing EmpireOS `/v1/agi-control/health`, `/capabilities` and `/intelligence/architecture` endpoints server-side.
+- The route-preview endpoint calls only `POST /v1/agi-control/intelligence/route/preview`. It selects a route; it does not invoke the model, create a task, execute tools or mutate state.
+- The browser does not receive the EmpireOS API base URL. Missing or invalid backend data is rendered as GATED/UNKNOWN, never replaced with fabricated values.
+- The interface exposes OBSERVE mode, execution authority, registered capabilities, approval boundaries, current engines, future compatibility slots and the API's AGI/ASI claim flags.
+
+### Verification evidence
+
+- `npm run build`: passed on the connected Windows development machine using Next.js 16.3.5 and React 19.
+- Targeted ESLint over every changed TypeScript/TSX file: passed.
+- Full-app ESLint: reports three pre-existing findings outside this change — one unused variable warning in `src/app/department/observed-trend.tsx` and two unescaped apostrophe errors in `src/app/department/quora/page.tsx`. No findings were reported in the changed files.
+- Runtime smoke test with no API configured: `/athena` returned HTTP 200 and rendered GATED/UNKNOWN without mock data; same-origin route preview failed closed with 503; cross-origin POST was rejected with 403.
+- Mock-contract integration test: the page rendered CONNECTED state, capability data and explicit “not claimed” AGI/ASI flags; route-preview returned the expected non-executing response. This validates the frontend/API contract only, not a live EmpireOS service.
+
+### Outstanding boundaries
+
+- No live EmpireOS backend was configured during the test; real runtime connectivity remains unverified.
+- No ATHENA-specific model-generation or OpenUI streaming endpoint was located. The current `/v1/agi-control` API is an observe/preview control plane, not an AGI chat or execution service.
+- The OpenUI renderer is integrated, but model-authored dynamic interface generation is not yet connected.
+- Existing frontend authentication / edge access protection must be independently verified before any external exposure. Same-origin validation is not authentication.
+- No deployment, publication, model inference, task execution or production state change was performed.
+
+**Current status:** frontend integration implemented and locally tested; live backend, access-control assurance and ATHENA generation remain outstanding. Keep PR #192 draft and unmerged pending the remaining gates.
