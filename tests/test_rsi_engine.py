@@ -33,7 +33,7 @@ def cycle(cycle_id="rsi-1", baseline_ref="artifact:baseline", candidate_ref="art
 
 
 def test_rsi_cycle_requires_measured_improvement_and_verified_evidence():
-    result = evaluate_rsi_cycle(cycle())
+    result = evaluate_rsi_cycle(cycle(), evidence_receipt_verifier=lambda _: True)
     assert result["cycle_passed"] is True
     assert result["promotion_state"] == "PROPOSED_FOR_HUMAN_REVIEW"
     assert result["improved_metrics"] == ["event_f1", "false_positive_rate"]
@@ -45,7 +45,7 @@ def test_rsi_cycle_requires_measured_improvement_and_verified_evidence():
 def test_rsi_holds_candidate_without_verified_outcome():
     proposal = cycle()
     proposal["verified_outcome"] = False
-    result = evaluate_rsi_cycle(proposal)
+    result = evaluate_rsi_cycle(proposal, evidence_receipt_verifier=lambda _: True)
     assert result["cycle_passed"] is False
     assert "verified_outcome_required" in result["blockers"]
 
@@ -89,7 +89,7 @@ def test_rsi_recursive_iterations_chain_candidate_into_next_baseline():
     second["metrics"]["false_positive_rate"] = {
         "baseline": 0.11, "candidate": 0.09, "direction": "lower"
     }
-    result = run_recursive_improvement([first, second], max_cycles=2)
+    result = run_recursive_improvement([first, second], max_cycles=2, evidence_receipt_verifier=lambda _: True)
     assert result["cycle_count"] == 2
     assert result["passed_cycle_count"] == 2
     assert result["latest_candidate_ref"] == "artifact:candidate-2"
@@ -116,7 +116,7 @@ def test_rsi_rejects_broken_iteration_chain_and_unbounded_cycles():
     with pytest.raises(RSIInputHeld, match="recursive_baseline"):
         run_recursive_improvement([first, second], max_cycles=2)
     with pytest.raises(RSIInputHeld, match="max_cycles_out_of_range"):
-        run_recursive_improvement([first], max_cycles=11)
+        run_recursive_improvement([first], max_cycles=11, evidence_receipt_verifier=lambda _: True)
 
 
 def test_rsi_requires_distinct_candidate_and_baseline():
@@ -134,3 +134,12 @@ def test_rsi_rejects_non_finite_metrics_and_missing_evidence():
     proposal["evaluation_ref"] = ""
     with pytest.raises(RSIInputHeld, match="evaluation_ref_required"):
         evaluate_rsi_cycle(proposal)
+
+
+def test_rsi_never_trusts_caller_claims_without_internal_receipt_verifier():
+    result = evaluate_rsi_cycle(cycle())
+    assert result["technical_evaluation_passed"] is True
+    assert result["trusted_evidence_receipts_verified"] is False
+    assert result["cycle_passed"] is False
+    assert "trusted_evidence_receipts_unverified" in result["blockers"]
+    assert result["promotion_state"] == "HELD"
