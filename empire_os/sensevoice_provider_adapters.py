@@ -18,7 +18,7 @@ from .cognitive_fusion import PerceptionObservation
 
 
 DEFAULT_MODEL_ID = "iic/SenseVoiceSmall"
-TAG_PATTERN = re.compile(r"<\\|([A-Za-z0-9_]+)\\|>")
+TAG_PATTERN = re.compile(r"<\|([A-Za-z0-9_]+)\|>")
 EMOTION_TAGS = frozenset({
     "happy", "sad", "angry", "neutral", "fearful", "disgusted", "surprised",
 })
