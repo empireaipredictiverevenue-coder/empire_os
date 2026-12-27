@@ -271,3 +271,12 @@ The canonical frontend owner has now been recovered: `apps/search-command-centre
 - No deployment, publication, model inference, task execution or production state change was performed.
 
 **Current status:** frontend integration implemented and locally tested; live backend, access-control assurance and ATHENA generation remain outstanding. Keep PR #192 draft and unmerged pending the remaining gates.
+
+
+### Model-generation ownership and cost gate
+
+The existing `empire_os/llm_gateway.py` contains the internal `LLMGateway.chat()` execution facade and reuses the canonical `ModelRouter` and model registry. It must be reused; ATHENA must not create another model gateway.
+
+The inspected Hub mounts the AGI control-plane router, whose current API exposes health, capability/architecture reads and non-executing intelligence-route preview. The conversation API is event normalization/readback, not a model-chat endpoint. No authenticated ATHENA generation or OpenUI streaming HTTP endpoint was located.
+
+Connecting model-authored OpenUI generation therefore requires a protected adapter over the existing LLMGateway, with tenant/session authentication, WARDEN/Governor policy checks, per-request token/cost ceilings, rate limits, audit receipts, prompt-injection handling and explicit model/provider allowlists. The gateway may select a provider that incurs cost. No live generation endpoint is enabled and no model call was made as part of this integration.
