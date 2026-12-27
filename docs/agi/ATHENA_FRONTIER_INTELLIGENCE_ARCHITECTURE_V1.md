@@ -625,3 +625,25 @@ The frontier task packet now declares typed input modalities (`text`, `image`, `
 This is a typed intake contract only. It does not connect a camera, microphone, speech service, desktop controller, browser, robot or physical device; it does not prove live perception or action. The task packet grants no execution authority.
 
 Focused tests have been added for declared multimodal inputs, speech outputs, sensory references and rejection of unsupported modalities. These tests have not yet been executed in this environment.
+
+
+## 20. Acoustic scene intelligence — speakers, background sound and conversational awareness
+
+**Status:** Capability requirements and fail-closed intake contract implemented; tests authored but not executed. No microphone, diarisation, source-separation or speaker-recognition runtime is claimed as connected.
+
+ATHENA voice intelligence must understand the acoustic scene, not merely transcribe a dominant speech stream. The existing sensory interface now accepts an explicit `requested_audio_capabilities` list and records the request separately from actual availability.
+
+Required capability dimensions:
+- **Speaker diarisation and turn tracking:** distinguish concurrent participants, maintain speaker labels across turns and detect interruptions. Use anonymous labels when identity is not established.
+- **Consented enrolled-speaker recognition:** match a voice only against an explicitly enrolled, consented reference. Voice similarity is not proof of legal identity; absent enrolment or adequate confidence, retain an unknown/anonymous label.
+- **Background sound classification:** detect and classify relevant non-speech sound such as traffic, wind, machinery, alarms, music, television, animals and room noise. Preserve uncertainty and temporal context rather than silently discarding background events.
+- **Speech overlap and source separation:** detect simultaneous speakers and attempt foreground/background or speaker separation where the model and signal quality support it. Mark unrecoverable speech as unresolved.
+- **Conversational addressee detection:** estimate whether speech is directed at ATHENA, another participant or an unknown addressee using conversational context and available acoustic cues. Never infer addressee solely from a name-like sound.
+- **Spatial acoustic estimation:** estimate direction or distance only where microphone geometry and channel metadata support it; do not imply spatial awareness from a single mono channel.
+- **Confidence and abstention:** attach calibrated confidence to speaker attribution, event labels and addressee estimates. Preserve unknown, ambiguous and overlapping states; request clarification where needed.
+
+The contract recognises these capability identifiers: `speaker_diarization`, `consented_enrolled_speaker_recognition`, `background_sound_classification`, `acoustic_event_detection`, `foreground_background_separation`, `overlapping_speech_detection`, `speech_source_separation`, `direction_of_arrival_estimation`, `conversational_addressee_detection`, `speaker_turn_tracking` and `audio_confidence_calibration`.
+
+Privacy boundary: ambient listening and recording require clear user control, consent and applicable legal compliance. Do not covertly identify bystanders, create voiceprints from incidental speech, or retain raw audio by default. Speaker recognition must be optional and scoped; anonymous diarisation is the default. Separate audio processing from durable memory retention and provide auditable retention/deletion controls in the eventual runtime.
+
+**Implementation boundary:** `build_frontier_task_packet` validates requested audio capabilities, requires `audio` or `live_audio` input, reports availability as `not_resolved`, and explicitly states that live processing is not claimed. It does not connect a microphone or implement signal processing. Three focused tests cover declared capabilities, missing audio input and unsupported capability names. Tests remain unexecuted until the repository test environment is available.
