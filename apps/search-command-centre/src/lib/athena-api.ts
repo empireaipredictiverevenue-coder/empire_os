@@ -144,7 +144,7 @@ export async function getAthenaOverview(): Promise<AthenaOverviewProjection> {
     capabilityCount: registryData ? String(registryData.capabilities.length) : "Unknown",
     capabilityRows,
     generationStatus:
-      "No ATHENA-specific model-generation or OpenUI streaming endpoint was located in this integration pass. OpenUI rendering is integrated; model-authored generation remains unconnected.",
+      "The existing LLMGateway is the model-execution owner, but no authenticated, budget-governed ATHENA generation endpoint was located. OpenUI model-authored generation remains disabled; route preview does not call a model.",
     sourceNote,
   };
 }
