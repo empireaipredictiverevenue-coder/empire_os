@@ -410,15 +410,6 @@ class MossTranscribeDiarizeClient:
         prompt: str | None = None,
         max_new_tokens: int = 8192,
     ) -> Mapping[str, Any]:
-        self,
-        audio_path: str | Path,
-        *,
-        audio_ref: str,
-        observed_at: str,
-        consent_to_transmit: bool,
-        language: str | None = None,
-        max_new_tokens: int = 8192,
-    ) -> list[AudioTranscriptSegment]:
         if consent_to_transmit is not True:
             raise PermissionError("explicit consent_to_transmit=true is required")
         if not audio_ref.strip():
