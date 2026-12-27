@@ -267,3 +267,64 @@ def test_frontier_task_packet_rejects_undeclared_sensory_modality():
             problem_source="from_scratch",
             input_modalities=["telepathy"],
         )
+
+
+
+def test_frontier_audio_contract_covers_speakers_background_and_conversation():
+    from empire_os.agi_control_plane import build_frontier_task_packet
+
+    packet = build_frontier_task_packet(
+        task_id="frontier-audio-1",
+        objective="Understand a live multi-person conversation in a noisy room.",
+        problem_statement="Separate speakers, identify background sounds and determine who is addressing the assistant.",
+        task_mode="analysis",
+        problem_source="from_scratch",
+        input_modalities=["live_audio"],
+        output_modalities=["speech", "text"],
+        requested_audio_capabilities=[
+            "speaker_diarization",
+            "consented_enrolled_speaker_recognition",
+            "background_sound_classification",
+            "overlapping_speech_detection",
+            "speech_source_separation",
+            "conversational_addressee_detection",
+            "audio_confidence_calibration",
+        ],
+    )
+    audio = packet["sensory_cognitive_interface"]["audio_intelligence"]
+    assert audio["availability"] == "not_resolved"
+    assert audio["speaker_identity_policy"].startswith("consented_enrolment_only")
+    assert audio["attribution_policy"].startswith("confidence_scored")
+    assert audio["background_audio_policy"].startswith("classify non-speech")
+    assert audio["live_processing_claimed"] is False
+    assert packet["execution_authority"] == "none"
+
+
+def test_frontier_audio_contract_rejects_audio_features_without_audio_input():
+    from empire_os.agi_control_plane import build_frontier_task_packet
+
+    with pytest.raises(ValueError, match="require audio or live_audio"):
+        build_frontier_task_packet(
+            task_id="frontier-audio-2",
+            objective="Identify speakers.",
+            problem_statement="Audio capabilities cannot be requested without audio input.",
+            task_mode="analysis",
+            problem_source="from_scratch",
+            input_modalities=["text"],
+            requested_audio_capabilities=["speaker_diarization"],
+        )
+
+
+def test_frontier_audio_contract_rejects_unknown_audio_capability():
+    from empire_os.agi_control_plane import build_frontier_task_packet
+
+    with pytest.raises(ValueError, match="unsupported requested_audio_capabilities"):
+        build_frontier_task_packet(
+            task_id="frontier-audio-3",
+            objective="Identify speakers.",
+            problem_statement="Reject an undeclared audio capability.",
+            task_mode="analysis",
+            problem_source="from_scratch",
+            input_modalities=["audio"],
+            requested_audio_capabilities=["mind_reading"],
+        )
