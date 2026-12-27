@@ -642,7 +642,7 @@ class LLMGateway:
         subject: str,
         request_id: str,
         policy_decision_id: str,
-        max_input_tokens: int,
+        max_input_bytes: int,
         max_output_tokens: int,
         max_cost_usd: float,
         allowed_model_ids: set[str] | frozenset[str],
@@ -654,8 +654,8 @@ class LLMGateway:
         )):
             raise GatewayError("bounded_preflight_identity_required")
         if (
-            type(max_input_tokens) is not int
-            or not 1 <= max_input_tokens <= 4096
+            type(max_input_bytes) is not int
+            or not 1 <= max_input_bytes <= 4096
             or type(max_output_tokens) is not int
             or not 1 <= max_output_tokens <= 512
         ):
@@ -663,7 +663,7 @@ class LLMGateway:
         # UTF-8 byte count is a conservative upper bound on byte-level token
         # counts. Reject rather than relying on a tokenizer approximation.
         input_bytes = len((system_prompt + prompt).encode("utf-8"))
-        if input_bytes > max_input_tokens:
+        if input_bytes > max_input_bytes:
             raise GatewayError("bounded_input_token_ceiling_exceeded")
 
         try:
@@ -715,7 +715,7 @@ class LLMGateway:
         ):
             raise GatewayError("bounded_model_pricing_invalid")
         worst_case_cost = (
-            (max_input_tokens / 1000.0) * input_rate
+            (max_input_bytes / 1000.0) * input_rate
             + (max_output_tokens / 1000.0) * output_rate
         )
         if not math.isfinite(worst_case_cost) or worst_case_cost > ceiling:
@@ -740,7 +740,7 @@ class LLMGateway:
                 "model_id": model_id,
                 "provider": provider,
                 "model": str(spec.model),
-                "max_input_tokens": max_input_tokens,
+                "max_input_bytes": max_input_bytes,
                 "max_output_tokens": max_output_tokens,
                 "max_cost_usd": worst_case_cost,
             }
@@ -759,7 +759,7 @@ class LLMGateway:
         system_prompt: str,
         tenant_id: str,
         subject: str,
-        max_input_tokens: int,
+        max_input_bytes: int,
         max_output_tokens: int,
         max_cost_usd: float,
         route_receipt_id: str,
@@ -785,7 +785,7 @@ class LLMGateway:
             or receipt["policy_decision_id"] != policy_decision_id
             or receipt["model_id"] != expected_model_id
             or receipt["provider"] != str(expected_provider).lower()
-            or receipt["max_input_tokens"] != max_input_tokens
+            or receipt["max_input_bytes"] != max_input_bytes
             or receipt["max_output_tokens"] != max_output_tokens
             or receipt["model_id"] not in set(allowed_model_ids)
             or receipt["provider"] not in {str(x).lower() for x in allowed_providers}
@@ -834,7 +834,7 @@ class LLMGateway:
             "content": result_text if error is None else "",
             "model_id": receipt["model_id"],
             "provider": receipt["provider"],
-            "usage": {"input_tokens_upper_bound": max_input_tokens, "output_tokens_max": max_output_tokens, "billing_basis": "worst_case_reserved"},
+            "usage": {"input_bytes_upper_bound": max_input_bytes, "output_tokens_max": max_output_tokens, "billing_basis": "worst_case_reserved"},
             "settled_cost_usd": receipt["max_cost_usd"],
             "cost_basis": "worst_case_reserved",
             "execution_attempted": True,

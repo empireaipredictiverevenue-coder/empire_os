@@ -141,7 +141,7 @@ def test_generation_settles_budget_after_bounded_gateway_receipt():
     assert result["model_id"] == "approved-model"
     assert any(isinstance(event, tuple) and event[0] == "settled" for event in events)
     call = next(event[1] for event in events if isinstance(event, tuple) and event[0] == "generated")
-    assert call["max_input_tokens"] == 4096
+    assert call["max_input_bytes"] == 4096
     assert call["route_receipt_id"] == "route-receipt-1"
     assert call["expected_model_id"] == "approved-model"
     assert call["max_output_tokens"] == 512
@@ -266,7 +266,7 @@ def test_generation_requires_durable_authorization_audit_before_gateway_call():
 def test_failed_provider_attempt_consumes_worst_case_reservation():
     service, events = build_service(generated={
         "content": "", "model_id": "approved-model", "provider": "approved-provider",
-        "usage": {"input_tokens_upper_bound": 4096, "output_tokens_max": 512},
+        "usage": {"input_bytes_upper_bound": 4096, "output_tokens_max": 512},
         "settled_cost_usd": 0.02, "cost_basis": "worst_case_reserved",
         "execution_attempted": True, "ok": False,
         "error_code": "bounded_provider_call_failed:TimeoutError",

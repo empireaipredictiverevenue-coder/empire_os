@@ -291,7 +291,7 @@ The route is **disabled by default** and returns HTTP 503 unless the Hub injects
 - An explicit WARDEN/Governor allow decision for `athena.openui.generate`, including a decision receipt and policy-owner identity.
 - A read-only gateway preflight that verifies the selected model, provider credentials, pinned route receipt and worst-case cost against server allowlists and the £/$ cost ceiling before budget reservation.
 - Atomic, idempotent tenant budget reservation for the preflight maximum.
-- A bounded, pinned-model execution adapter over the existing `LLMGateway` (one call, no retries/fallback, same route receipt, 4,096 input-token / 512 output-token ceilings).
+- A bounded, pinned-model execution adapter over the existing `LLMGateway` (one call, no retries/fallback, same route receipt, 4,096 UTF-8 input-byte / 512 output-token ceilings).
 - Budget settlement on success and reservation release on failure.
 
 The service requires a rate-limit decision and durable pre-execution authorization audit receipt. It rejects unverified policy decisions, missing credential preflight, unapproved route receipts, invalid reservations, provider/model mismatches, missing usage receipts and costs exceeding the reserved preflight ceiling. It returns OpenUI Lang content as untrusted data for the existing allowlisted frontend renderer; it does not authorise or execute UI actions.
@@ -311,10 +311,29 @@ Added service-level and gateway tests for disabled-by-default readiness, verifie
 The existing `LLMGateway` now owns `preflight_bounded()` and `chat_bounded()`; no second gateway was introduced. Preflight:
 - Routes only through the canonical `ModelRouter` with `untrusted_input=True`.
 - Excludes models/providers outside the server-side allowlists.
-- Requires verified input/output pricing and checks the maximum 4,096 input-token / 512 output-token cost against the USD 0.02 request ceiling.
+- Requires verified input/output pricing and checks the maximum 4,096 UTF-8 input-byte / 512 output-token cost against the USD 0.02 request ceiling.
 - Checks the selected provider credential is present without making a provider request.
 - Issues a one-use, 60-second route receipt bound to tenant, subject, request ID, policy decision ID and prompt/system fingerprint.
 
 Execution consumes that receipt once, rechecks the binding, sends one request to the pinned model/provider and disables provider retry/fallback. Success and failure receipts are written through the existing LLM receipt mechanism. Because current provider clients do not expose consistent token usage, the budget settlement is the calculated worst-case reservation, not a claim of actual provider cost.
 
 **Runtime remains inactive:** the Hub continues to mount the router without an `AgiGenerationService`; `POST /v1/agi-control/generation` therefore returns 503. The new rate-limit, identity, WARDEN/Governor, budget-ledger and authorization-audit callbacks are contracts only until their canonical owners are connected and independently verified.
+
+
+### Canonical-owner recovery crosswalk
+
+The existing repository components were inspected rather than replaced:
+
+| Existing component | Verified responsibility | ATHENA generation suitability |
+|---|---|---|
+| `SignedCrmTenantVerifier` + `EmpireDbCrmMembershipReader` | Ed25519 bearer verification, CRM-specific issuer/audience/scope, fresh tenant membership lookup | **Do not reuse as-is.** Its token audience and permission are CRM-read only; widening it would cross an existing security boundary. |
+| `SignedHumanPrincipalEvidenceVerifier` + `EmpireDbHumanPrincipalReader` | Verifies first-party identity evidence and reads one tenant's already-bound human-principal evidence | **Not a request authenticator.** The reader is tenant-pinned; the writer requires separately provisioned DB authority and replay control. |
+| `TenantMembership` + `authorize_tenant_resource` | Role/permission evaluation after trusted membership is obtained | Useful policy primitive, but does not authenticate a request or issue a WARDEN decision receipt. |
+| `DepartmentBudgetLedger` | File-backed monthly model-token/external-cost accounting by department/work attempt | **Not the generation ledger.** It has no tenant dimension, USD reservation contract, or release/settlement lifecycle; it must not be adapted by pretending those semantics exist. |
+| `outbound_governor.py` | Email/outbound-intent policy and contact safeguards | **Not WARDEN.** It governs external communications, not internal model-generation permission. |
+| `saas_api_access.py` / `saas_api.py` | Caller-supplied API-access readiness previews and read-only SaaS reporting | **Not authentication or authorization.** Preview evidence cannot grant execution rights. |
+| `coder.audit.AuditTrail` | Append-only local engineering task audit file | Not yet proven as a durable, tenant-scoped generation audit sink. |
+
+No production WARDEN/Governor adapter, ATHENA-scoped identity issuer/verifier, atomic tenant generation budget ledger, or durable generation audit service was found wired into the Hub. The repository's current Hub mounts `create_agi_control_router()` with its default `generation_service=None`; the endpoint therefore remains HTTP 503.
+
+**Correct next integration boundary:** the owners of first-party identity, WARDEN/Governor policy, tenant resource accounting and durable audit must expose narrowly scoped adapters with their own canonical receipts. Do not widen CRM scopes, repurpose outbound policy, or claim the department ledger provides tenant-level dollar accounting.

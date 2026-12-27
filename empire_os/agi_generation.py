@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 MAX_PROMPT_CHARS = 12_000
 MAX_OUTPUT_TOKENS = 512
-MAX_INPUT_TOKENS = 4096
+MAX_INPUT_BYTES = 4096
 MAX_GENERATION_COST_USD = 0.02
 GENERATION_ACTION = "athena.openui.generate"
 SYSTEM_PROMPT = """You are generating an ATHENA OpenUI interface projection.
@@ -173,7 +173,7 @@ class AgiGenerationService:
                 subject=subject,
                 request_id=request_body.request_id,
                 policy_decision_id=str(decision["decision_id"]),
-                max_input_tokens=MAX_INPUT_TOKENS,
+                max_input_bytes=MAX_INPUT_BYTES,
                 max_output_tokens=request_body.max_output_tokens,
                 max_cost_usd=self.max_cost_usd,
                 allowed_model_ids=self.allowed_model_ids,
@@ -258,7 +258,7 @@ class AgiGenerationService:
                 system_prompt=SYSTEM_PROMPT,
                 tenant_id=tenant_id,
                 subject=subject,
-                max_input_tokens=MAX_INPUT_TOKENS,
+                max_input_bytes=MAX_INPUT_BYTES,
                 max_output_tokens=request_body.max_output_tokens,
                 max_cost_usd=min(estimated_max_cost, reserved_amount),
                 route_receipt_id=route_receipt_id,
@@ -274,7 +274,7 @@ class AgiGenerationService:
                 raise AgiGenerationError("gateway_execution_receipt_missing", 502)
             usage = result.get("usage")
             if not isinstance(usage, Mapping):
-                usage = {"input_tokens_upper_bound": MAX_INPUT_TOKENS, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"}
+                usage = {"input_bytes_upper_bound": MAX_INPUT_BYTES, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"}
             self.settle_budget(reservation, estimated_max_cost, usage)
             budget_settled = True
             content = result.get("content")
@@ -311,14 +311,14 @@ class AgiGenerationService:
         except AgiGenerationError:
             if not budget_settled:
                 if gateway_invoked:
-                    self.settle_budget(reservation, estimated_max_cost, {"input_tokens_upper_bound": MAX_INPUT_TOKENS, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"})
+                    self.settle_budget(reservation, estimated_max_cost, {"input_bytes_upper_bound": MAX_INPUT_BYTES, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"})
                 else:
                     self.release_budget(reservation, "generation_contract_rejected")
             raise
         except Exception as exc:
             if not budget_settled:
                 if gateway_invoked:
-                    self.settle_budget(reservation, estimated_max_cost, {"input_tokens_upper_bound": MAX_INPUT_TOKENS, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"})
+                    self.settle_budget(reservation, estimated_max_cost, {"input_bytes_upper_bound": MAX_INPUT_BYTES, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"})
                 else:
                     self.release_budget(reservation, "generation_failed")
             raise AgiGenerationError("athena_generation_failed", 502) from exc

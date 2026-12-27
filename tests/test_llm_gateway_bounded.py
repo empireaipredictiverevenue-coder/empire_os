@@ -52,7 +52,7 @@ def preflight(gateway, **overrides):
         "subject": "session-1",
         "request_id": "request-1",
         "policy_decision_id": "warden-1",
-        "max_input_tokens": 4096,
+        "max_input_bytes": 4096,
         "max_output_tokens": 512,
         "max_cost_usd": 0.02,
         "allowed_model_ids": {"approved-model"},
@@ -81,7 +81,7 @@ def test_bounded_chat_uses_one_pinned_route_and_enforces_token_limits():
         system_prompt=values["system_prompt"],
         tenant_id=values["tenant_id"],
         subject=values["subject"],
-        max_input_tokens=values["max_input_tokens"],
+        max_input_bytes=values["max_input_bytes"],
         max_output_tokens=values["max_output_tokens"],
         max_cost_usd=receipt["max_cost_usd"],
         route_receipt_id=receipt["route_receipt_id"],
@@ -108,7 +108,7 @@ def test_bounded_route_receipt_is_single_use():
         "system_prompt": values["system_prompt"],
         "tenant_id": values["tenant_id"],
         "subject": values["subject"],
-        "max_input_tokens": values["max_input_tokens"],
+        "max_input_bytes": values["max_input_bytes"],
         "max_output_tokens": values["max_output_tokens"],
         "max_cost_usd": receipt["max_cost_usd"],
         "route_receipt_id": receipt["route_receipt_id"],
@@ -140,7 +140,7 @@ def test_bounded_preflight_rejects_unapproved_provider_and_unknown_pricing():
 def test_bounded_preflight_rejects_input_and_worst_case_cost_over_limit():
     gateway, _client, _route_calls = build_gateway()
     with pytest.raises(GatewayError, match="input_token_ceiling"):
-        preflight(gateway, max_input_tokens=10)
+        preflight(gateway, max_input_bytes=10)
 
     gateway, _client, _route_calls = build_gateway()
     with pytest.raises(GatewayError, match="worst_case_cost"):
