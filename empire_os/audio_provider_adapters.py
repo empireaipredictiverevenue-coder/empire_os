@@ -220,6 +220,17 @@ class MossTranscribeDiarizeClient:
     ) -> list[AudioTranscriptSegment]:
         if consent_to_transmit is not True:
             raise PermissionError("explicit consent_to_transmit=true is required")
+        if not audio_ref.strip():
+            raise ValueError("audio_ref is required before transmission")
+        if not observed_at.strip():
+            raise ValueError("observed_at is required before transmission")
+        from datetime import datetime
+        try:
+            capture_time = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError("observed_at must be ISO-8601") from None
+        if capture_time.tzinfo is None or capture_time.utcoffset() is None:
+            raise ValueError("observed_at must include a timezone")
         path = Path(audio_path)
         if not path.is_file():
             raise ValueError("audio_path must reference an existing file")
