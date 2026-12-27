@@ -172,3 +172,16 @@ def test_moss_client_streams_to_openai_compatible_endpoint(tmp_path):
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_moss_client_validates_provenance_before_any_transmission(tmp_path):
+    client = MossTranscribeDiarizeClient("https://inference.example.com")
+    audio_path = tmp_path / "private.wav"
+    audio_path.write_bytes(b"private-audio")
+    with pytest.raises(ValueError, match="audio_ref is required before transmission"):
+        client.transcribe(
+            audio_path,
+            audio_ref="",
+            observed_at="2026-12-27T12:00:00Z",
+            consent_to_transmit=True,
+        )
