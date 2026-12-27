@@ -7,7 +7,6 @@ atomic budget-ledger and bounded LLMGateway adapters before generation can run.
 from __future__ import annotations
 
 import math
-import re
 import uuid
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -18,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 MAX_PROMPT_CHARS = 12_000
 MAX_OUTPUT_TOKENS = 512
+MAX_INPUT_TOKENS = 4096
 MAX_GENERATION_COST_USD = 0.02
 GENERATION_ACTION = "athena.openui.generate"
 SYSTEM_PROMPT = """You are generating an ATHENA OpenUI interface projection.
@@ -173,6 +173,7 @@ class AgiGenerationService:
                 system_prompt=SYSTEM_PROMPT,
                 tenant_id=tenant_id,
                 subject=subject,
+                max_input_tokens=MAX_INPUT_TOKENS,
                 max_output_tokens=request_body.max_output_tokens,
                 max_cost_usd=min(self.max_cost_usd, reserved_amount),
                 allowed_model_ids=self.allowed_model_ids,

@@ -298,3 +298,8 @@ The service rejects unverified policy decisions, invalid reservations, provider/
 **Current activation state:** no verified WARDEN/Governor authentication adapter, atomic generation budget ledger or bounded one-shot LLMGateway execution method was found in the inspected branch. The Hub therefore does not inject a generation runtime. Model execution remains disabled and the endpoint returns 503. No credentials were read, no provider was called, and no cost was incurred.
 
 This is an endpoint/service contract implementation, not a live generation capability or production security certification. The next implementation gate is to connect actual canonical identity, WARDEN/Governor and budget-ledger owners, then implement and test the bounded one-shot method on the existing LLMGateway before enabling the route.
+
+
+### Focused generation-gate tests
+
+Added service-level tests for disabled-by-default readiness, verified tenant identity, WARDEN policy ownership and decision receipts, policy denial before budget reservation, bounded input/output tokens, model/provider allowlists, budget settlement and release on over-limit results. These use injected test doubles only; they do not call a model or provider. The bounded gateway callback contract now explicitly receives a 4,096-token input ceiling and a maximum 512-token output ceiling.
