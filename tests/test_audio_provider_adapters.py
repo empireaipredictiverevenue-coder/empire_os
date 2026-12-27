@@ -237,7 +237,10 @@ def test_moss_acoustic_event_calibration_marks_hazard_as_cue_not_confirmed_event
     assert observations[0].predicate == "hazard_cue"
     assert observations[0].value == "glass_breaking"
     assert observations[0].attributes["event_is_hypothesis_not_confirmed_truth"] is True
-    assert observations[0].execution_authority == "none"
+    kernel = CognitiveFusionKernel()
+    kernel.ingest_many(observations)
+    result = kernel.evaluate("2026-12-27T12:00:00Z")
+    assert result["execution_authority"] == "none"
 
 
 def test_moss_adapter_rejects_invalid_acoustic_event_bounds():
@@ -294,7 +297,7 @@ def test_moss_client_analyze_returns_transcript_and_acoustic_events(tmp_path):
         assert len(analysis.transcript_segments) == 1
         assert len(analysis.acoustic_events) == 1
         assert analysis.acoustic_events[0].label == "glass_breaking"
-        assert b'name="prompt"\\r\\n\\r\\nTranscribe speakers and annotate audible non-speech acoustic events.' in server.received_body
+        assert b'name="prompt"\r\n\r\nTranscribe speakers and annotate audible non-speech acoustic events.' in server.received_body
     finally:
         server.shutdown()
         server.server_close()
