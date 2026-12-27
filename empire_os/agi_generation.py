@@ -249,7 +249,10 @@ class AgiGenerationService:
             finally:
                 raise AgiGenerationError("generation_audit_unavailable", 503) from exc
 
+        gateway_invoked = False
+        budget_settled = False
         try:
+            gateway_invoked = True
             result = self.bounded_generate(
                 prompt=request_body.prompt,
                 system_prompt=SYSTEM_PROMPT,
@@ -267,32 +270,31 @@ class AgiGenerationService:
                 request_id=request_body.request_id,
                 policy_decision_id=str(decision["decision_id"]),
             )
-            if not isinstance(result, Mapping):
-                raise AgiGenerationError("invalid_gateway_receipt", 502)
-
+            if not isinstance(result, Mapping) or result.get("execution_attempted") is not True:
+                raise AgiGenerationError("gateway_execution_receipt_missing", 502)
+            usage = result.get("usage")
+            if not isinstance(usage, Mapping):
+                usage = {"input_tokens_upper_bound": MAX_INPUT_TOKENS, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"}
+            self.settle_budget(reservation, estimated_max_cost, usage)
+            budget_settled = True
             content = result.get("content")
             model_id = str(result.get("model_id") or "")
             provider = str(result.get("provider") or "").lower()
-            usage = result.get("usage")
             settled_cost = float(result.get("settled_cost_usd", math.inf))
             cost_basis = str(result.get("cost_basis") or "")
-
             if (
-                not isinstance(content, str) or not content.strip()
+                result.get("ok") is not True
+                or not isinstance(content, str) or not content.strip()
                 or len(content) > 32_000
                 or model_id != selected_model
                 or provider != selected_provider
                 or model_id not in self.allowed_model_ids
                 or provider not in self.allowed_providers
-                or not isinstance(usage, Mapping)
                 or not math.isfinite(settled_cost)
-                or settled_cost < 0
-                or settled_cost > min(estimated_max_cost, reserved_amount)
+                or abs(settled_cost - estimated_max_cost) > 1e-12
                 or cost_basis != "worst_case_reserved"
             ):
                 raise AgiGenerationError("gateway_result_exceeded_or_failed_contract", 502)
-
-            self.settle_budget(reservation, settled_cost, usage)
             return {
                 "schema_version": "athena.openui_generation.v1",
                 "request_id": request_body.request_id,
@@ -307,12 +309,16 @@ class AgiGenerationService:
                 "external_actions_performed": False,
             }
         except AgiGenerationError:
-            try:
-                self.release_budget(reservation, "generation_contract_rejected")
-            finally:
-                raise
+            if not budget_settled:
+                if gateway_invoked:
+                    self.settle_budget(reservation, estimated_max_cost, {"input_tokens_upper_bound": MAX_INPUT_TOKENS, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"})
+                else:
+                    self.release_budget(reservation, "generation_contract_rejected")
+            raise
         except Exception as exc:
-            try:
-                self.release_budget(reservation, "generation_failed")
-            finally:
-                raise AgiGenerationError("athena_generation_failed", 502) from exc
+            if not budget_settled:
+                if gateway_invoked:
+                    self.settle_budget(reservation, estimated_max_cost, {"input_tokens_upper_bound": MAX_INPUT_TOKENS, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"})
+                else:
+                    self.release_budget(reservation, "generation_failed")
+            raise AgiGenerationError("athena_generation_failed", 502) from exc

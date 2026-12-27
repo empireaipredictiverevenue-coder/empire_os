@@ -26,6 +26,8 @@ def build_service(*, authorize_result=None, auth_result=None, generated=None):
         "usage": {"input_tokens": 100, "output_tokens": 50},
         "settled_cost_usd": 0.02,
         "cost_basis": "worst_case_reserved",
+        "execution_attempted": True,
+        "ok": True,
     }
 
     def authenticate(_request):
@@ -154,12 +156,14 @@ def test_generation_rejects_cost_over_reservation_and_releases_it():
         "usage": {"input_tokens": 100, "output_tokens": 50},
         "settled_cost_usd": 0.021,
         "cost_basis": "worst_case_reserved",
+        "execution_attempted": True,
+        "ok": True,
     })
     with pytest.raises(AgiGenerationError) as error:
         service.generate(AgiGenerationRequest(prompt="Render status"), None)
     assert error.value.status_code == 502
-    assert any(isinstance(event, tuple) and event[0] == "released" for event in events)
-    assert not any(isinstance(event, tuple) and event[0] == "settled" for event in events)
+    assert any(isinstance(event, tuple) and event[0] == "settled" for event in events)
+    assert not any(isinstance(event, tuple) and event[0] == "released" for event in events)
 
 
 def test_generation_rejects_provider_and_model_outside_allowlist():
@@ -170,6 +174,8 @@ def test_generation_rejects_provider_and_model_outside_allowlist():
         "usage": {"input_tokens": 100, "output_tokens": 50},
         "settled_cost_usd": 0.02,
         "cost_basis": "worst_case_reserved",
+        "execution_attempted": True,
+        "ok": True,
     })
     with pytest.raises(AgiGenerationError):
         service.generate(AgiGenerationRequest(prompt="Render status"), None)
@@ -254,3 +260,17 @@ def test_generation_requires_durable_authorization_audit_before_gateway_call():
     assert error.value.code == "generation_audit_unavailable"
     assert any(isinstance(event, tuple) and event[0] == "released" for event in events)
     assert not any(isinstance(event, tuple) and event[0] == "generated" for event in events)
+
+
+def test_failed_provider_attempt_consumes_worst_case_reservation():
+    service, events = build_service(generated={
+        "content": "", "model_id": "approved-model", "provider": "approved-provider",
+        "usage": {"input_tokens_upper_bound": 4096, "output_tokens_max": 512},
+        "settled_cost_usd": 0.02, "cost_basis": "worst_case_reserved",
+        "execution_attempted": True, "ok": False,
+        "error_code": "bounded_provider_call_failed:TimeoutError",
+    })
+    with pytest.raises(AgiGenerationError):
+        service.generate(AgiGenerationRequest(prompt="Render status"), None)
+    assert ("settled", 0.02) in events
+    assert not any(isinstance(event, tuple) and event[0] == "released" for event in events)

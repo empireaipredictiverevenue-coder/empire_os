@@ -804,30 +804,17 @@ class LLMGateway:
                 temperature=0.2,
                 max_tokens=max_output_tokens,
             )
+            result_text = str(result or "").strip()
+            try:
+                parsed = json.loads(result_text)
+            except (json.JSONDecodeError, TypeError):
+                parsed = None
+            error = ("bounded_empty_or_provider_error" if not result_text or (isinstance(parsed, dict) and parsed.get("error")) else None)
         except Exception as exc:
-            latency_ms = round((time.monotonic() - started) * 1000, 1)
-            self._receipt(
-                task=f"athena_openui_generation:{request_id}",
-                route="ROUTE_BOUNDED_SINGLE",
-                provider=receipt["provider"],
-                model=receipt["model"],
-                score=0.0,
-                reasoning_gain=0.0,
-                estimated_cost=receipt["max_cost_usd"],
-                ok=False,
-                attempt=1,
-                latency_ms=latency_ms,
-                error=f"{type(exc).__name__}: {exc}"[:300],
-            )
-            raise GatewayError("bounded_provider_call_failed") from exc
-
+            result_text = ""
+            error = f"bounded_provider_call_failed:{type(exc).__name__}"
         latency_ms = round((time.monotonic() - started) * 1000, 1)
-        result_text = str(result or "").strip()
         try:
-            parsed = json.loads(result_text)
-        except (json.JSONDecodeError, TypeError):
-            parsed = None
-        if not result_text or (isinstance(parsed, dict) and parsed.get("error")):
             self._receipt(
                 task=f"athena_openui_generation:{request_id}",
                 route="ROUTE_BOUNDED_SINGLE",
@@ -836,36 +823,23 @@ class LLMGateway:
                 score=0.0,
                 reasoning_gain=0.0,
                 estimated_cost=receipt["max_cost_usd"],
-                ok=False,
+                ok=error is None,
                 attempt=1,
                 latency_ms=latency_ms,
-                error="bounded_empty_or_provider_error",
+                error=error,
             )
-            raise GatewayError("bounded_empty_or_provider_error")
-
-        self._receipt(
-            task=f"athena_openui_generation:{request_id}",
-            route="ROUTE_BOUNDED_SINGLE",
-            provider=receipt["provider"],
-            model=receipt["model"],
-            score=0.0,
-            reasoning_gain=0.0,
-            estimated_cost=receipt["max_cost_usd"],
-            ok=True,
-            attempt=1,
-            latency_ms=latency_ms,
-        )
+        except Exception:
+            error = "bounded_gateway_receipt_write_failed"
         return {
-            "content": result_text,
+            "content": result_text if error is None else "",
             "model_id": receipt["model_id"],
             "provider": receipt["provider"],
-            "usage": {
-                "input_tokens_upper_bound": max_input_tokens,
-                "output_tokens_max": max_output_tokens,
-                "billing_basis": "worst_case_reserved",
-            },
+            "usage": {"input_tokens_upper_bound": max_input_tokens, "output_tokens_max": max_output_tokens, "billing_basis": "worst_case_reserved"},
             "settled_cost_usd": receipt["max_cost_usd"],
             "cost_basis": "worst_case_reserved",
+            "execution_attempted": True,
+            "ok": error is None,
+            "error_code": error,
         }
 
     def structured_chat(
