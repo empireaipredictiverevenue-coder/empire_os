@@ -540,3 +540,28 @@ Every report must distinguish:
 A document, diagram, skill prompt, code file, passing CI job, benchmark score or model-generated explanation is not by itself a completed capability.
 
 The overall objective is to build a universal, continuously expanding intelligence ecosystem with measurable frontier performance, durable proprietary advantage and governed real-world capability. No promise of invulnerability, guaranteed market dominance, or guaranteed AGI is made.
+
+
+## 18. First implementation increment — universal task intake
+
+**Status:** Implemented in source; read-back verified; tests authored but not executed in the current environment.
+
+The existing `empire_os/agi_control_plane.py` now includes `build_frontier_task_packet`, extending the canonical cognitive control plane rather than introducing another orchestrator, registry or platform.
+
+The contract accepts universal-domain tasks across research, analysis, design, invention, engineering, scientific discovery, operations, decision, learning and creative work. It supports four explicit problem-source modes:
+- `provided_data`
+- `external_research`
+- `from_scratch`
+- `mixed`
+
+The packet can carry domain hints, requested specialist disciplines, evidence/data references, constraints, acceptance criteria and requested artifacts. It records specialist availability as `not_resolved`; a requested discipline is not evidence of an authenticated or operational specialist. Missing evidence remains explicitly unavailable.
+
+The contract always returns `execution_authority=none`, `execution_performed=false`, and disables model-weight, policy and permission mutation. It is an intake and traceability foundation, not a claim that the task has been solved or that agents have been dispatched.
+
+Focused regression tests were added to `tests/test_agi_control_plane.py` for:
+- universal data-driven scientific work;
+- from-scratch invention without fabricated evidence;
+- rejection of declared data/research modes without the required references;
+- rejection of unsupported task modes.
+
+**Verification:** GitHub read-back confirms both source and tests are present on the ATHENA branch. No GitHub Actions workflow run or commit status was reported for the latest commit, and no local test execution was available in this session. Therefore the change is **implemented, not yet tested**. It must not be promoted as verified until the focused tests and relevant regression suite run.
