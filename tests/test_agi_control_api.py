@@ -194,3 +194,63 @@ def test_generation_endpoint_rejects_unknown_request_fields():
         json={"prompt": "Render a status panel", "model": "untrusted-model"},
     )
     assert response.status_code == 422
+
+
+def test_cognitive_world_state_preview_is_read_only_and_preserves_event_hypotheses():
+    response = client().post(
+        "/v1/agi-control/world-state/preview",
+        json={
+            "generated_at": "2026-12-27T12:00:01Z",
+            "fusion_result": {
+                "schema_version": "athena.cognitive_fusion.v1",
+                "evaluated_at": "2026-12-27T12:00:00Z",
+                "beliefs": [{
+                    "subject_ref": "scene:1",
+                    "predicate": "hazard_cue",
+                    "value": "glass_breaking",
+                    "support_score": 0.86,
+                    "support_count": 1,
+                    "independent_source_count": 1,
+                    "observation_ids": ["obs:1"],
+                    "evidence_refs": ["media:audio:1#t=1.0-2.0"],
+                    "modalities": ["audio"],
+                    "observed_at": ["2026-12-27T12:00:00Z"],
+                    "temporal_spans": [{
+                        "start_seconds": 1.0,
+                        "end_seconds": 2.0,
+                        "evidence_ref": "media:audio:1#t=1.0-2.0",
+                    }],
+                    "epistemic_status": "SUPPORTED_HYPOTHESIS",
+                }],
+                "conflicts": [],
+                "risk_assessments": [{
+                    "subject_ref": "scene:1",
+                    "risk_cue": "hazard_cue",
+                    "cue_value": "glass_breaking",
+                    "status": "POSSIBLE_CUE",
+                    "confirmed_danger": False,
+                    "external_escalation_authorised": False,
+                }],
+                "requested_observations": [],
+                "evidence_count": 1,
+                "execution_authority": "none",
+                "external_actions_performed": False,
+            },
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["state"] == "EVIDENCE_PRESENT"
+    assert body["events"][0]["status"] == "HYPOTHESIS_NOT_CONFIRMED"
+    assert body["risk_assessments"][0]["confirmed_danger"] is False
+    assert body["execution_authority"] == "none"
+    assert body["persistence_performed"] is False
+
+
+def test_cognitive_world_state_preview_rejects_invalid_fusion_contract():
+    response = client().post(
+        "/v1/agi-control/world-state/preview",
+        json={"fusion_result": {"schema_version": "wrong"}},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "fusion_schema_mismatch"
