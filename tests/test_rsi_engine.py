@@ -114,7 +114,7 @@ def test_rsi_rejects_broken_iteration_chain_and_unbounded_cycles():
     first = cycle("rsi-1", "artifact:baseline", "artifact:candidate-1")
     second = cycle("rsi-2", "artifact:wrong-baseline", "artifact:candidate-2")
     with pytest.raises(RSIInputHeld, match="recursive_baseline"):
-        run_recursive_improvement([first, second], max_cycles=2)
+        run_recursive_improvement([first, second], max_cycles=2, evidence_receipt_verifier=lambda _: True)
     with pytest.raises(RSIInputHeld, match="max_cycles_out_of_range"):
         run_recursive_improvement([first], max_cycles=11, evidence_receipt_verifier=lambda _: True)
 
