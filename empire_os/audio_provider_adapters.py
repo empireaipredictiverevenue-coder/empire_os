@@ -37,6 +37,28 @@ class AudioTranscriptSegment:
     provider_score: float | None = None
 
 
+@dataclass(frozen=True)
+class AudioAcousticEvent:
+    event_id: str
+    start_seconds: float
+    end_seconds: float
+    label: str
+    category: str
+    description: str
+    evidence_ref: str
+    observed_at: str
+    provider_score: float | None = None
+
+
+@dataclass(frozen=True)
+class MossAudioSceneAnalysis:
+    model_id: str
+    audio_ref: str
+    observed_at: str
+    transcript_segments: tuple[AudioTranscriptSegment, ...]
+    acoustic_events: tuple[AudioAcousticEvent, ...]
+
+
 class MossTranscribeDiarizeAdapter:
     """Parse anonymous speaker turns and preserve source/time provenance."""
 
@@ -124,6 +146,120 @@ class MossTranscribeDiarizeAdapter:
             ))
         return parsed
 
+    def parse_acoustic_events(
+        self,
+        payload: Mapping[str, Any],
+        *,
+        audio_ref: str,
+        observed_at: str,
+    ) -> list[AudioAcousticEvent]:
+        """Parse optional provider event annotations without asserting real-world truth."""
+        if not audio_ref.strip():
+            raise ValueError("audio_ref is required")
+        if not observed_at.strip():
+            raise ValueError("observed_at is required")
+        from datetime import datetime
+        try:
+            parsed_time = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError("observed_at must be ISO-8601") from None
+        if parsed_time.tzinfo is None or parsed_time.utcoffset() is None:
+            raise ValueError("observed_at must include a timezone")
+        if not isinstance(payload, Mapping):
+            raise ValueError("provider payload must be a mapping")
+
+        raw_events = payload.get("acoustic_events")
+        if raw_events is None:
+            raw_events = payload.get("events", [])
+        if not isinstance(raw_events, Sequence) or isinstance(raw_events, (str, bytes)):
+            raise ValueError("acoustic_events must be a sequence")
+
+        parsed: list[AudioAcousticEvent] = []
+        for index, raw in enumerate(raw_events):
+            if not isinstance(raw, Mapping):
+                raise ValueError(f"acoustic event {index} must be an object")
+            start = self._number(raw.get("start"), "event_start")
+            end = self._number(raw.get("end"), "event_end")
+            if start < 0 or end <= start:
+                raise ValueError(f"acoustic event {index} has invalid time bounds")
+            label = str(
+                raw.get("label") or raw.get("event") or raw.get("class") or ""
+            ).strip().lower().replace(" ", "_")
+            if not label:
+                raise ValueError(f"acoustic event {index} label is required")
+            category = str(raw.get("category") or raw.get("kind") or "unclassified").strip().lower()
+            description = str(raw.get("description") or raw.get("caption") or "").strip()
+            provider_score = raw.get("confidence", raw.get("score"))
+            if provider_score is not None:
+                provider_score = self._number(provider_score, "event_provider_score")
+                if not 0 <= provider_score <= 1:
+                    raise ValueError("event provider score must be between 0 and 1")
+
+            evidence_ref = f"{audio_ref}#t={start:.3f}-{end:.3f}"
+            identity = "|".join((
+                self.model_id, audio_ref, str(index), f"{start:.6f}",
+                f"{end:.6f}", label, category, description,
+            ))
+            event_id = sha256(identity.encode("utf-8")).hexdigest()
+            parsed.append(AudioAcousticEvent(
+                event_id=event_id,
+                start_seconds=start,
+                end_seconds=end,
+                label=label,
+                category=category,
+                description=description,
+                evidence_ref=evidence_ref,
+                observed_at=observed_at,
+                provider_score=provider_score,
+            ))
+        return parsed
+
+    def acoustic_events_to_observations(
+        self,
+        events: Sequence[AudioAcousticEvent],
+        *,
+        calibrated_confidence: Mapping[str, float],
+        calibration_ref: str,
+    ) -> list[PerceptionObservation]:
+        """Promote event hypotheses only with explicit calibration evidence."""
+        if not calibration_ref.strip():
+            raise ValueError("calibration_ref is required")
+        hazard_labels = {
+            "smoke_alarm", "fire_alarm", "siren", "glass_breaking",
+            "crash", "collision", "impact", "cry_for_help", "distress_call",
+        }
+        observations: list[PerceptionObservation] = []
+        for event in events:
+            confidence = calibrated_confidence.get(event.event_id)
+            if confidence is None:
+                continue
+            confidence = self._number(confidence, "calibrated_confidence")
+            if not 0 <= confidence <= 1:
+                raise ValueError("calibrated_confidence must be between 0 and 1")
+            predicate = "hazard_cue" if event.label in hazard_labels else "acoustic_event"
+            observations.append(PerceptionObservation(
+                observation_id=f"{event.event_id}:acoustic-event",
+                modality="audio",
+                subject_ref=f"audio-event:{event.event_id}",
+                predicate=predicate,
+                value=event.label,
+                confidence=confidence,
+                observed_at=event.observed_at,
+                source_id=self.model_id,
+                evidence_ref=event.evidence_ref,
+                attributes={
+                    "start_seconds": event.start_seconds,
+                    "end_seconds": event.end_seconds,
+                    "category": event.category,
+                    "description": event.description,
+                    "model_id": self.model_id,
+                    "provider_score": event.provider_score,
+                    "calibration_ref": calibration_ref,
+                    "event_is_hypothesis_not_confirmed_truth": True,
+                },
+            ))
+        return observations
+
     def to_observations(
         self,
         segments: Sequence[AudioTranscriptSegment],
@@ -208,7 +344,72 @@ class MossTranscribeDiarizeClient:
         self.max_response_bytes = max_response_bytes
         self.adapter = MossTranscribeDiarizeAdapter(model_id=model_id)
 
+    def analyze(
+        self,
+        audio_path: str | Path,
+        *,
+        audio_ref: str,
+        observed_at: str,
+        consent_to_transmit: bool,
+        language: str | None = None,
+        prompt: str | None = None,
+        max_new_tokens: int = 8192,
+    ) -> MossAudioSceneAnalysis:
+        """Return transcript and optional acoustic-event annotations from one call."""
+        payload = self._request_payload(
+            audio_path,
+            audio_ref=audio_ref,
+            observed_at=observed_at,
+            consent_to_transmit=consent_to_transmit,
+            language=language,
+            prompt=prompt,
+            max_new_tokens=max_new_tokens,
+        )
+        segments = self.adapter.parse(
+            payload, audio_ref=audio_ref, observed_at=observed_at
+        )
+        events = self.adapter.parse_acoustic_events(
+            payload, audio_ref=audio_ref, observed_at=observed_at
+        )
+        return MossAudioSceneAnalysis(
+            model_id=self.model_id,
+            audio_ref=audio_ref,
+            observed_at=observed_at,
+            transcript_segments=tuple(segments),
+            acoustic_events=tuple(events),
+        )
+
     def transcribe(
+        self,
+        audio_path: str | Path,
+        *,
+        audio_ref: str,
+        observed_at: str,
+        consent_to_transmit: bool,
+        language: str | None = None,
+        max_new_tokens: int = 8192,
+    ) -> list[AudioTranscriptSegment]:
+        """Backward-compatible transcript-only call."""
+        return list(self.analyze(
+            audio_path,
+            audio_ref=audio_ref,
+            observed_at=observed_at,
+            consent_to_transmit=consent_to_transmit,
+            language=language,
+            max_new_tokens=max_new_tokens,
+        ).transcript_segments)
+
+    def _request_payload(
+        self,
+        audio_path: str | Path,
+        *,
+        audio_ref: str,
+        observed_at: str,
+        consent_to_transmit: bool,
+        language: str | None = None,
+        prompt: str | None = None,
+        max_new_tokens: int = 8192,
+    ) -> Mapping[str, Any]:
         self,
         audio_path: str | Path,
         *,
@@ -239,6 +440,8 @@ class MossTranscribeDiarizeClient:
             raise ValueError("audio file is empty or exceeds max_upload_bytes")
         if max_new_tokens < 1:
             raise ValueError("max_new_tokens must be positive")
+        if prompt is not None and (not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 4000):
+            raise ValueError("prompt must contain 1-4000 characters")
         parsed = urlsplit(self.base_url)
         host = parsed.hostname or ""
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
@@ -256,6 +459,8 @@ class MossTranscribeDiarizeClient:
         }
         if language:
             fields["language"] = language
+        if prompt:
+            fields["prompt"] = prompt.strip()
         chunks = []
         for name, value in fields.items():
             chunks.append(
@@ -310,10 +515,6 @@ class MossTranscribeDiarizeClient:
                 raise ValueError("inference endpoint did not return valid JSON") from None
             if not isinstance(payload, Mapping):
                 raise ValueError("inference endpoint JSON must be an object")
-            return self.adapter.parse(
-                payload,
-                audio_ref=audio_ref,
-                observed_at=observed_at,
-            )
+            return payload
         finally:
             connection.close()
