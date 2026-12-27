@@ -757,3 +757,12 @@ The implementation specification is `docs/agi/ATHENA_OPENUI_GENERATIVE_INTERFACE
 OpenUI renders only allowlisted, schema-validated components using typed, tenant-scoped, provenance-bearing data from existing EmpireOS owners. Generated UI is untrusted declarative content: no arbitrary code execution, direct privileged API calls or policy bypass. State-changing interactions route through existing backend owners and WARDEN/Governor/Control Fabric approval and audit.
 
 GHOST may reuse the same governed components without becoming ATHENA's cognitive authority. OpenUI Cloud/Gateway is not a required dependency; use the open-source core and the existing model-routing infrastructure. Retrieve the canonical frontend and framework before any package installation or app scaffolding. This is an architecture decision, not a claim of a working or deployed UI.
+
+
+## 26. OpenUI implementation status
+
+The Thesys OpenUI integration now exists in the canonical `apps/search-command-centre` frontend, using its existing Empire Founder Console rather than a new application. The `/athena` route renders a Zod-validated, allowlisted OpenUI Lang component library and reads the existing AGI control-plane health, capability registry and intelligence architecture endpoints server-side.
+
+A non-executing route preview is wired to the existing `/v1/agi-control/intelligence/route/preview` contract. It does not invoke a model or execute a task. Missing backend data is displayed as GATED/UNKNOWN. The UI displays the backend's human-level AGI and ASI claim flags without asserting either capability.
+
+Local verification: Next.js production build passed; targeted ESLint passed; runtime fallback and mock-contract tests passed. Full-app lint still has three unrelated pre-existing findings in department pages. No live EmpireOS backend, ATHENA generation/stream endpoint, production authentication boundary or deployment was verified. The renderer is implemented; model-authored OpenUI generation remains outstanding.
