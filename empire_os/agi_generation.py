@@ -149,6 +149,10 @@ class AgiGenerationService:
             preflight = self.preflight_gateway(
                 prompt=request_body.prompt,
                 system_prompt=SYSTEM_PROMPT,
+                tenant_id=tenant_id,
+                subject=subject,
+                request_id=request_body.request_id,
+                policy_decision_id=str(decision["decision_id"]),
                 max_input_tokens=MAX_INPUT_TOKENS,
                 max_output_tokens=request_body.max_output_tokens,
                 max_cost_usd=self.max_cost_usd,
@@ -200,7 +204,7 @@ class AgiGenerationService:
             reserved_amount = math.inf
 
         if not reservation_id or not math.isfinite(reserved_amount) or not (
-            0 <= reserved_amount <= min(self.max_cost_usd, estimated_max_cost)
+            estimated_max_cost <= reserved_amount <= self.max_cost_usd
         ):
             try:
                 self.release_budget(reservation, "invalid_budget_reservation")
@@ -232,7 +236,8 @@ class AgiGenerationService:
             model_id = str(result.get("model_id") or "")
             provider = str(result.get("provider") or "").lower()
             usage = result.get("usage")
-            actual_cost = float(result.get("actual_cost_usd", math.inf))
+            settled_cost = float(result.get("settled_cost_usd", math.inf))
+            cost_basis = str(result.get("cost_basis") or "")
 
             if (
                 not isinstance(content, str) or not content.strip()
@@ -242,13 +247,14 @@ class AgiGenerationService:
                 or model_id not in self.allowed_model_ids
                 or provider not in self.allowed_providers
                 or not isinstance(usage, Mapping)
-                or not math.isfinite(actual_cost)
-                or actual_cost < 0
-                or actual_cost > min(estimated_max_cost, reserved_amount)
+                or not math.isfinite(settled_cost)
+                or settled_cost < 0
+                or settled_cost > min(estimated_max_cost, reserved_amount)
+                or cost_basis != "worst_case_reserved"
             ):
                 raise AgiGenerationError("gateway_result_exceeded_or_failed_contract", 502)
 
-            self.settle_budget(reservation, actual_cost, usage)
+            self.settle_budget(reservation, settled_cost, usage)
             return {
                 "schema_version": "athena.openui_generation.v1",
                 "request_id": request_body.request_id,
@@ -256,7 +262,8 @@ class AgiGenerationService:
                 "model_id": model_id,
                 "provider": provider,
                 "usage": dict(usage),
-                "actual_cost_usd": actual_cost,
+                "settled_cost_usd": settled_cost,
+                "cost_basis": cost_basis,
                 "policy_decision_id": str(decision["decision_id"]),
                 "execution_performed": True,
                 "external_actions_performed": False,

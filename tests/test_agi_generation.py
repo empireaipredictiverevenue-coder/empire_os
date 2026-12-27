@@ -24,7 +24,8 @@ def build_service(*, authorize_result=None, auth_result=None, generated=None):
         "model_id": "approved-model",
         "provider": "approved-provider",
         "usage": {"input_tokens": 100, "output_tokens": 50},
-        "actual_cost_usd": 0.001,
+        "settled_cost_usd": 0.02,
+        "cost_basis": "worst_case_reserved",
     }
 
     def authenticate(_request):
@@ -141,7 +142,8 @@ def test_generation_rejects_cost_over_reservation_and_releases_it():
         "model_id": "approved-model",
         "provider": "approved-provider",
         "usage": {"input_tokens": 100, "output_tokens": 50},
-        "actual_cost_usd": 0.021,
+        "settled_cost_usd": 0.021,
+        "cost_basis": "worst_case_reserved",
     })
     with pytest.raises(AgiGenerationError) as error:
         service.generate(AgiGenerationRequest(prompt="Render status"), None)
@@ -156,7 +158,8 @@ def test_generation_rejects_provider_and_model_outside_allowlist():
         "model_id": "other-model",
         "provider": "approved-provider",
         "usage": {"input_tokens": 100, "output_tokens": 50},
-        "actual_cost_usd": 0.001,
+        "settled_cost_usd": 0.02,
+        "cost_basis": "worst_case_reserved",
     })
     with pytest.raises(AgiGenerationError):
         service.generate(AgiGenerationRequest(prompt="Render status"), None)
