@@ -6,7 +6,11 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from empire_os.cognitive_world_state import (\n    build_cognitive_world_state,\n    WorldStateInputHeld,\n)\nfrom empire_os.agi_control_plane import (
+from empire_os.cognitive_world_state import (
+    build_cognitive_world_state,
+    WorldStateInputHeld,
+)
+from empire_os.agi_control_plane import (
     assess_agi_layer_readiness,
     build_cognitive_packet,
     review_learning_candidate,
