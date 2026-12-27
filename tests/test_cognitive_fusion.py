@@ -108,6 +108,16 @@ def test_speaker_identity_requires_explicit_consent():
         kernel.ingest(obs(
             "speaker-1", predicate="speaker_identity", value="Phillip",
             identity_consent=False, speaker_ref="speaker:1",
+            consent_evidence_ref="consent:1",
+        ))
+
+
+def test_consented_speaker_identity_requires_consent_evidence_reference():
+    kernel = CognitiveFusionKernel()
+    with pytest.raises(ValueError, match="consent_evidence_ref"):
+        kernel.ingest(obs(
+            "speaker-2", predicate="speaker_identity", value="speaker:known",
+            identity_consent=True, speaker_ref="speaker:known",
         ))
 
 
@@ -125,6 +135,16 @@ def test_batch_validation_is_atomic():
         kernel.ingest_many([
             obs("valid"),
             obs("invalid", confidence=1.5),
+        ])
+    assert kernel.evaluate(NOW)["evidence_count"] == 0
+
+
+def test_batch_duplicate_id_collision_is_atomic():
+    kernel = CognitiveFusionKernel()
+    with pytest.raises(ValueError, match="within batch"):
+        kernel.ingest_many([
+            obs("duplicate", value="glass_breaking"),
+            obs("duplicate", value="fire"),
         ])
     assert kernel.evaluate(NOW)["evidence_count"] == 0
 
