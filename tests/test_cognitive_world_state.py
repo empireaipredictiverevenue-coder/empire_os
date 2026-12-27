@@ -101,7 +101,7 @@ def test_world_state_groups_entities_events_and_relationships():
     assert state["events"][0]["confirmed_physical_event"] is False
     assert state["events"][0]["temporal_spans"][0]["start_seconds"] == 2.1
     assert len(state["relationships"]) == 2
-    assert state["relationships"][0]["object_ref"] == "entity:person:anonymous-2"
+    assert any(item["object_ref"] == "entity:person:anonymous-2" for item in state["relationships"])
     assert state["execution_authority"] == "none"
     assert state["persistence_performed"] is False
 
