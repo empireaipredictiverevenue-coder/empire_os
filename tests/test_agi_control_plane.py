@@ -328,3 +328,47 @@ def test_frontier_audio_contract_rejects_unknown_audio_capability():
             input_modalities=["audio"],
             requested_audio_capabilities=["mind_reading"],
         )
+
+
+def test_frontier_affective_contract_treats_emotion_as_uncertain_vocal_cues():
+    from empire_os.agi_control_plane import build_frontier_task_packet
+
+    packet = build_frontier_task_packet(
+        task_id="frontier-affect-1", objective="Estimate emotional cues in a conversation.",
+        problem_statement="Assess vocal affect without claiming to know internal emotional states.",
+        task_mode="analysis", problem_source="from_scratch", input_modalities=["live_audio"],
+        requested_affective_capabilities=["vocal_emotion_cue_estimation", "prosody_and_affect_change_detection", "distress_cue_detection", "affect_uncertainty_calibration"],
+    )
+    affect = packet["sensory_cognitive_interface"]["affective_intelligence"]
+    assert affect["availability"] == "not_resolved"
+    assert "not proof" in affect["interpretation_policy"]
+    assert affect["diagnosis_or_mind_reading_claimed"] is False
+    assert packet["execution_authority"] == "none"
+
+
+def test_frontier_safety_contract_covers_audio_and_environmental_dangers():
+    from empire_os.agi_control_plane import build_frontier_task_packet
+
+    packet = build_frontier_task_packet(
+        task_id="frontier-safety-1", objective="Detect potential environmental danger.",
+        problem_statement="Recognise distress calls, threats, alarms and physical hazard cues.",
+        task_mode="analysis", problem_source="from_scratch", input_modalities=["live_audio", "video"],
+        requested_safety_capabilities=["cries_for_help_detection", "threatening_language_detection", "aggression_escalation_cue_detection", "alarm_and_siren_detection", "impact_and_collision_sound_detection", "glass_breaking_detection", "multimodal_situational_risk_assessment"],
+    )
+    safety = packet["sensory_cognitive_interface"]["safety_perception"]
+    assert safety["availability"] == "not_resolved"
+    assert "confidence_scored" in safety["risk_policy"]
+    assert "authorised workflow" in safety["response_policy"]
+    assert safety["live_monitoring_claimed"] is False
+
+
+def test_frontier_affective_contract_requires_audio_input():
+    from empire_os.agi_control_plane import build_frontier_task_packet
+
+    with pytest.raises(ValueError, match="require audio or live_audio"):
+        build_frontier_task_packet(
+            task_id="frontier-affect-2", objective="Estimate vocal emotion.",
+            problem_statement="Reject affective analysis without audio.",
+            task_mode="analysis", problem_source="from_scratch", input_modalities=["text"],
+            requested_affective_capabilities=["vocal_emotion_cue_estimation"],
+        )
