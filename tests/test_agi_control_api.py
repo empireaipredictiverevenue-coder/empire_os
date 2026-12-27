@@ -169,3 +169,28 @@ def test_agi_orchestration_preview_is_nonexecuting():
     assert body["verification_requirements"][
         "classical_reference_required_for_quantum_claim"
     ] is True
+
+
+def test_generation_endpoint_fails_closed_without_runtime():
+    response = client().post(
+        "/v1/agi-control/generation",
+        json={"prompt": "Render a status panel"},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "athena_generation_runtime_not_configured"
+
+
+def test_generation_endpoint_rejects_oversized_output_budget():
+    response = client().post(
+        "/v1/agi-control/generation",
+        json={"prompt": "Render a status panel", "max_output_tokens": 513},
+    )
+    assert response.status_code == 422
+
+
+def test_generation_endpoint_rejects_unknown_request_fields():
+    response = client().post(
+        "/v1/agi-control/generation",
+        json={"prompt": "Render a status panel", "model": "untrusted-model"},
+    )
+    assert response.status_code == 422

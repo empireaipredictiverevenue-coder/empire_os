@@ -280,3 +280,21 @@ The existing `empire_os/llm_gateway.py` contains the internal `LLMGateway.chat()
 The inspected Hub mounts the AGI control-plane router, whose current API exposes health, capability/architecture reads and non-executing intelligence-route preview. The conversation API is event normalization/readback, not a model-chat endpoint. No authenticated ATHENA generation or OpenUI streaming HTTP endpoint was located.
 
 Connecting model-authored OpenUI generation therefore requires a protected adapter over the existing LLMGateway, with tenant/session authentication, WARDEN/Governor policy checks, per-request token/cost ceilings, rate limits, audit receipts, prompt-injection handling and explicit model/provider allowlists. The gateway may select a provider that incurs cost. No live generation endpoint is enabled and no model call was made as part of this integration.
+
+
+## 12. Protected generation endpoint — implementation increment
+
+Added `POST /v1/agi-control/generation` as a typed, tenant-scoped endpoint contract. It accepts a bounded prompt and output-token ceiling; callers cannot select a model, provider, system prompt, tools or execution capability. Unknown request fields are rejected.
+
+The route is **disabled by default** and returns HTTP 503 unless the Hub injects all trusted adapters. The service requires:
+- Verified principal resolution with subject and tenant identity.
+- An explicit WARDEN/Governor allow decision for `athena.openui.generate`, including a decision receipt and policy-owner identity.
+- Atomic, idempotent tenant budget reservation.
+- A bounded, pinned-model execution adapter over the existing `LLMGateway` (one call, no retries/fallback, allowlisted model/provider, strict token and cost ceiling).
+- Budget settlement on success and reservation release on failure.
+
+The service rejects unverified policy decisions, invalid reservations, provider/model mismatches, missing usage receipts and costs exceeding the reservation. It returns OpenUI Lang content as untrusted data for the existing allowlisted frontend renderer; it does not authorise or execute UI actions.
+
+**Current activation state:** no verified WARDEN/Governor authentication adapter, atomic generation budget ledger or bounded one-shot LLMGateway execution method was found in the inspected branch. The Hub therefore does not inject a generation runtime. Model execution remains disabled and the endpoint returns 503. No credentials were read, no provider was called, and no cost was incurred.
+
+This is an endpoint/service contract implementation, not a live generation capability or production security certification. The next implementation gate is to connect actual canonical identity, WARDEN/Governor and budget-ledger owners, then implement and test the bounded one-shot method on the existing LLMGateway before enabling the route.

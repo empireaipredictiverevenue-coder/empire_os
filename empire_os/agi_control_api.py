@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from empire_os.agi_control_plane import (
@@ -20,6 +20,11 @@ from empire_os.agi_capabilities import (
 from empire_os.intelligence_router import (
     intelligence_architecture,
     preview_intelligence_route,
+)
+from empire_os.agi_generation import (
+    AgiGenerationRequest,
+    AgiGenerationService,
+    AgiGenerationError,
 )
 
 
@@ -87,11 +92,25 @@ class IntelligenceRouteRequest(BaseModel):
     remaining_queries: int | None = None
 
 
-def create_agi_control_router() -> APIRouter:
+def create_agi_control_router(
+    *, generation_service: AgiGenerationService | None = None,
+) -> APIRouter:
     router = APIRouter(
         prefix="/v1/agi-control",
         tags=["agentic-intelligence-control"],
     )
+
+    @router.post("/generation")
+    def generation(req: AgiGenerationRequest, request: Request):
+        if generation_service is None:
+            raise HTTPException(
+                status_code=503,
+                detail="athena_generation_runtime_not_configured",
+            )
+        try:
+            return generation_service.generate(req, request)
+        except AgiGenerationError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.code) from exc
 
     @router.get("/health")
     def health():
