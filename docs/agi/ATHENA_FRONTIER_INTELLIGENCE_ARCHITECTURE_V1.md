@@ -1,0 +1,542 @@
+# ATHENA — Frontier Intelligence Architecture V1
+
+**Date:** 27 December 2026  
+**Status:** Founder-directed architecture foundation; implementation specification, not a claim of deployed capability.  
+**Canonical repository:** `empireaipredictiverevenue-coder/empire_os`  
+**Branch:** `founder/athena-frontier-foundation-v1-20261227`  
+**Parent:** Draft integration baseline `integration/ventureforge-btmi-sync-20261226` at `8f104a6203b61e42db5d3d41572224853f3950cb`.  
+**Authority:** ATHENA is the central intelligence and command authority across Empire AI. Founder retains reserved authority.  
+**Claim discipline:** No claim of human-level AGI, ASI, autonomous scientific discovery, universal competence, or production operation without independent evidence.
+
+## 1. Mission
+
+ATHENA is the central, universal intelligence and command system for Empire AI. Its intended scope is not limited to business, entrepreneurship, executive management, AI or software. It is designed to develop and coordinate general-purpose capabilities for understanding, reasoning, learning, discovering, inventing, predicting, creating and solving problems across scientific, technical, social, economic, creative, physical and future domains.
+
+Business and venture creation are important applications, not the system's defining purpose or capability ceiling.
+
+The system must be capable of:
+- Understanding objectives, context, evidence, constraints and unfamiliar problem spaces.
+- Acquiring and organising knowledge across disciplines.
+- Building and updating grounded representations of entities, processes, environments and systems.
+- Generating and comparing explanations, hypotheses, designs and strategies.
+- Planning research and experiments that discriminate between competing hypotheses.
+- Learning from verified observations and outcomes while detecting drift, negative transfer and uncertainty.
+- Creating useful artifacts, software, models, products, systems and proposed ventures.
+- Coordinating specialist models, tools, agents, human experts and physical systems through governed interfaces.
+- Evaluating its own limitations and proposing measurable capability improvements.
+- Expanding into new disciplines and technologies without requiring a competing platform or a redesign of the core.
+
+This is a long-term research and engineering objective. Each capability is earned through measured performance.
+
+## 2. Canonical architecture preservation
+
+This document extends and reconciles existing architecture. It does not replace Qwen Blueprint V7, the 18-part / 56-section founder-approved directive, EmpireOS, Predictive Cloud, IFOR, IFOS/EIF, AgentOS, G-Brain, MEMOS, EmpireDB, OLATH DB, Skills Forge, Skills Library, Search Fabric, JEVOS, Open Commander, WARDEN/Governor or existing departmental owners.
+
+### 2.1 Ten strategic layers — preserved
+
+The founder-approved ten-layer strategic architecture remains authoritative:
+
+1. **Foundation** — compute, runtime, storage, networking, identity, security and core infrastructure.
+2. **Data and Knowledge** — canonical data, evidence, provenance, knowledge graphs, memory and information access.
+3. **Intelligence Substrate** — models, inference, routing, representations, tools and specialist algorithms.
+4. **Cognitive Architecture** — perception, memory, reasoning, planning, metacognition and orchestration.
+5. **Intelligence Research** — scientific discovery, experiments, learning research, world models and capability development.
+6. **Agent Workforce** — agent identities, specialist capabilities, task lifecycle, collaboration and execution workers.
+7. **Decision and Governance** — policy, authority, assurance, security, audit and approval boundaries.
+8. **Commercial Intelligence** — economic, market, resource, portfolio, venture and enterprise intelligence.
+9. **Products and Distribution** — products, APIs, licensing, services, exchanges, partnerships and delivery.
+10. **Experience and Control** — founder interfaces, operator experiences, observability, monitoring and human control.
+
+Do not create an alternative layer taxonomy. New capabilities map to these ten layers and the existing detailed cognitive decomposition.
+
+### 2.2 Existing 19-stage cognitive/agentic decomposition — preserved
+
+The existing `docs/AGI_INTELLIGENCE_ARCHITECTURE.md` remains the detailed cognitive/operational decomposition. Its stages are retained:
+
+0. Evidence / Reality Grounding
+1. Perception
+2. World Model
+3. Memory System
+4. Goal / Utility System
+5. Deliberative Planner
+6. Model Router / Cognitive Compute
+7. Specialist Agent Mesh
+8. Multi-Agent Deliberation / Council
+9. Critic / Verifier
+10. Simulator / Counterfactual Engine
+11. Policy / Constitutional Control Plane
+12. Execution Bus
+13. Observer / Runtime Safety
+14. Learning / Meta-Learning
+15. Self-Improvement
+16. Evaluation / Benchmarking
+17. Identity / Trust
+18. Decision Audit
+
+This is a lower-level decomposition, not a competing strategic architecture. Preserve the detailed existing contracts and map extensions into them.
+
+### 2.3 Command authority and component ownership
+
+- **ATHENA:** central intelligence and command authority; accountable architecture coordination and strategic synthesis. ATHENA does not self-approve protected actions or financial commitments.
+- **ASTRA Executive:** preserve its existing implementation and interfaces as a bounded EmpireOS executive/orchestration component under ATHENA. It is not a peer command authority and must not be deleted or recreated.
+- **EmpireOS:** operating environment, Control Fabric, execution governance, audit and shared system integration.
+- **IFOR:** existing intelligence system/product and decision-intelligence ownership. Do not confuse IFOR with IFOS.
+- **IFOS / EIF:** inference execution fabric/runtime owner; consume through versioned contracts. Do not duplicate inference inside ATHENA.
+- **G-Brain:** integrated knowledge and reasoning owner.
+- **MEMOS:** durable memory, history and continuity owner; preserve its distinct remit.
+- **EmpireDB:** canonical production business database. Do not replace with Supabase or another database.
+- **OLATH DB:** structured research, dataset, experiment and evaluation data owner.
+- **AgentOS:** agent identity, task lifecycle, workforce coordination and authorised agent execution.
+- **Skills Forge / Skills Library:** skill authoring, evaluation, trust and controlled retrieval; no parallel skill registry.
+- **Predictive Cloud:** forecasting, world-state prediction and Parallel Scenario Intelligence.
+- **Quant Brain:** deterministic quantitative analysis, uncertainty, economics, optimisation and calibration.
+- **Search Fabric / JEVOS:** discovery, research and governed browser/desktop execution.
+- **Open Commander:** existing model/tool connectivity and routing interfaces; not a second executive or authority plane.
+- **WARDEN / Governor / Control Fabric:** external-to-model governance, identity, permissions, approval, limits and audit.
+- **VentureForge:** venture discovery, creation and operation capability.
+- **BTMI:** Department 15, owning external customer transformation and managed-intelligence delivery. It does not absorb VentureForge.
+- **Agency Factory:** capability for creating specialist agencies against validated demand, not a separate platform.
+- Existing departments retain their canonical systems, data and specialist authority.
+
+No named owner is treated as operationally integrated solely because it appears in this architecture. Runtime interfaces and permissions require evidence.
+
+## 3. Frontier capability domains
+
+The following are capability domains and research portfolios, not a mandate to create one agent per item or a new platform for each.
+
+### 3.1 General and cognitive intelligence
+- General reasoning, comprehension, abstraction and problem decomposition.
+- Metacognition, self-model, uncertainty awareness and limitation detection.
+- Goal interpretation, hierarchical planning and adaptive strategy.
+- Context management, attention, working memory and long-horizon task continuity.
+- Transfer, compositionality, generalisation and adaptation to unfamiliar tasks.
+- Curiosity, information-seeking and value-of-information selection.
+
+### 3.2 Mathematical and computational intelligence
+- Formal logic, proof construction and proof checking.
+- Pure and applied mathematics, statistics and probability.
+- Optimisation, operations research and decision theory.
+- Algorithms, computational complexity, information theory and coding.
+- Programming language theory, compilers, formal methods and verification.
+- Distributed computing, databases, networking and fault-tolerant systems.
+- Quantum computing research with classical baselines and no unsupported advantage claims.
+
+### 3.3 Scientific and discovery intelligence
+- Scientific literature and evidence synthesis.
+- Hypothesis generation and competing-explanation analysis.
+- Causal discovery, intervention design and counterfactual reasoning.
+- Experiment selection, preregistration, controls, falsification and replication.
+- Automated measurement and instrument/data integration where authorised.
+- Reproducible computational science and research provenance.
+- Cross-disciplinary synthesis and open-ended research-question discovery.
+
+### 3.4 World, physical and environmental intelligence
+- Temporal world state, entity and relationship modelling.
+- Physical dynamics, geometry, space, motion and 3D representation.
+- Digital twins and multiscale simulation.
+- Geospatial, satellite, climate, weather and environmental intelligence.
+- Matter, energy, materials, chemistry and physical processes.
+- Biological, ecological and evolutionary systems.
+- Robotics, embodied perception, manipulation and control.
+- Infrastructure, industrial processes and cyber-physical systems.
+
+### 3.5 Biological, cognitive and human intelligence
+- Biology, genetics, molecular and cellular systems.
+- Neuroscience, cognitive science and brain-inspired computation.
+- Language, semantics, communication and knowledge representation.
+- Human factors, accessibility and human-machine collaboration.
+- Social systems, institutions, collective behaviour and culture.
+- Behavioural science with privacy, consent and anti-manipulation safeguards.
+
+### 3.6 Creative and invention intelligence
+- Original ideation, design and creative synthesis.
+- Product, service, process and technology invention.
+- Engineering design, prototyping and manufacturability.
+- Art, media, storytelling and interactive experiences.
+- Novel combinations of existing knowledge and systematic exploration of design spaces.
+- Intellectual-property provenance and rights-aware creation.
+
+### 3.7 Economic, strategic and enterprise intelligence
+- Microeconomics, macroeconomics, industrial organisation and resource allocation.
+- Finance, accounting, capital, portfolio and risk analysis.
+- Market discovery, customer problems, pricing, distribution and competition.
+- Universal venture creation from data, a problem, an objective or a blank-page mandate.
+- Executive strategy, operations, workforce, supply chain and quality.
+- Business transformation, customer delivery, retention and profitability.
+- Public-sector, nonprofit, scientific and mission-driven organisation design; not all valuable systems are commercial businesses.
+
+### 3.8 Security, governance and assurance intelligence
+- Cybersecurity, secure architecture and adversarial robustness.
+- Privacy, data rights, intellectual property and tenant isolation.
+- AI assurance, policy verification and capability containment.
+- Safety engineering, hazard analysis and incident response.
+- Legal/regulatory reasoning with jurisdiction and uncertainty controls.
+- Provenance, auditability, reproducibility and independent evaluation.
+
+### 3.9 Collective and autonomous intelligence
+- Multi-agent collaboration with independent proposals and explicit disagreement.
+- Human-expert collaboration and expert-in-the-loop review.
+- Specialist model ensembles selected by measured task competence.
+- Long-horizon autonomous research and bounded execution.
+- Fault detection, recovery, interruption and graceful degradation.
+- Safe adaptation to new environments and changing rules.
+
+### 3.10 Meta-intelligence and future-domain expansion
+- Capability discovery and frontier horizon scanning.
+- Research into new learning, reasoning and representation paradigms.
+- Detection of unknown unknowns and unexplained observations.
+- Architecture evolution proposals and controlled version comparison.
+- New domain onboarding without changing the core authority model.
+- Continuous assessment of competitive capability and emerging research.
+
+## 4. Permanent multidisciplinary specialist council
+
+These disciplines must be represented in the capability registry and available for task-specific review. They are not automatically 29 separate autonomous agents, departments or runtime services. Existing specialists and owners must be reused; create a dedicated worker only where a real capability gap and workload justify it.
+
+### Core intelligence and research
+1. Chief AGI Architect — integrated cognitive architecture, research priorities and systems coherence.
+2. Chief AI Scientist — model architectures, representation learning, training and inference.
+3. Cognitive Scientist — cognition, memory, attention, abstraction and metacognition.
+4. Neuroscience Specialist — neural computation, perception and brain-inspired methods.
+5. Mathematical Research Director — mathematics, formal logic, proof and computational theory.
+6. Scientific Discovery Director — hypotheses, experiments, falsification and reproducibility.
+7. World Model and Simulation Architect — causal/temporal world state, prediction and simulation.
+8. AI Evaluation Research Director — generalisation, calibration, benchmark validity and independent evaluation.
+9. Future Technologies Research Director — horizon scanning and emerging research disciplines.
+
+### Engineering and physical systems
+10. Chief Systems Architect — operating systems, distributed systems, databases, networking and compilers.
+11. Robotics and Embodied Intelligence Director — perception, actuation, manipulation and control.
+12. Cybersecurity and AI Assurance Director — security architecture, adversarial robustness and assurance.
+13. Quantum Computing Scientist — quantum algorithms and classical comparison.
+14. Complexity Scientist — emergence, nonlinear dynamics and complex adaptive systems.
+15. Computational Biology Scientist — biological computation and computational biology.
+16. Advanced Materials Scientist — materials, chemistry and nanotechnology.
+17. Climate and Earth Systems Scientist — environmental and planetary systems.
+18. Distributed Systems Researcher — global-scale compute, resilience and federation.
+
+### Human, creative and social systems
+19. Language and Communication Scientist — semantics, language, knowledge representation and interaction.
+20. Human Factors Architect — human-machine interaction, accessibility and operator effectiveness.
+21. Social Intelligence Research Director — institutions, collective behaviour and social systems.
+22. Creative Intelligence Director — invention, design, media and creative synthesis.
+
+### Strategy, economics and governance
+23. Chief Intelligence and Strategy Officer — geopolitical, economic, technological and competitive intelligence.
+24. Chief Executive and Venture Architect — strategy, venture design, portfolio and organisational models.
+25. Chief Financial and Economic Architect — financial engineering, capital efficiency and risk.
+26. Chief Product and Innovation Officer — customer problems, invention, product and commercialisation.
+27. Chief Operations and Industrial Architect — manufacturing, logistics, supply chain and production.
+28. Chief Legal, Ethics and Governance Architect — rights, law, regulation, accountability and institutional safeguards.
+29. Intellectual Property and Technology Strategy Director — defensibility, provenance, licensing and proprietary research.
+
+Each specialist contract must state: domain scope, accountable owner, required qualifications/evidence, permitted tools/data, expected artifacts, evaluation suite, known limitations, conflicts of interest and escalation conditions. Titles do not imply human credentials or professional licensure. High-stakes outputs require qualified human review where legally or practically necessary.
+
+## 5. World and knowledge architecture
+
+The system must represent more than text chunks or a single vector index.
+
+Required knowledge forms, implemented through existing canonical owners:
+- Entity and relationship graph with stable identifiers.
+- Temporal state and event history.
+- Evidence/provenance graph with source, rights, freshness and confidence.
+- Semantic and conceptual representations.
+- Causal hypotheses and intervention evidence.
+- Procedural methods and validated workflows.
+- Scientific experiment, dataset and result lineage.
+- Spatial, geometric and physical state where relevant.
+- Modelled/hypothetical states kept distinct from observations.
+- Unknowns, contradictions, disputed claims and missing evidence.
+
+Memory remains differentiated across working, episodic, semantic, procedural and outcome-conditioned forms. Reuse MEMOS, G-Brain, EmpireDB, OLATH DB and existing memory owners. No second memory store is authorised.
+
+Rules:
+- UNKNOWN remains UNKNOWN.
+- Observations, inferences, predictions, simulations and hypotheses have distinct types.
+- Every material claim retains provenance and timestamp/freshness.
+- Conflicts are represented, not silently averaged away.
+- Rights and tenant scope travel with data and derived artifacts.
+- Synthetic or simulated results never become real-world outcome truth.
+- Only independently verified outcomes may update trusted outcome-conditioned learning.
+
+## 6. Learning, self-improvement and research
+
+ATHENA must be capable of proposing improvements to its own methods and components, but it must not directly rewrite its production policy, authority, model weights, trust registry or runtime.
+
+Permitted improvement lifecycle:
+1. Detect a measured weakness or new capability opportunity.
+2. Create a falsifiable improvement hypothesis.
+3. Identify the existing owner and canonical implementation.
+4. Select the least costly plausible intervention: instruction, retrieval, examples, deterministic workflow, model routing, adapter, fine-tuning or specialist model research.
+5. Register data rights, provenance, partitions and evaluation design.
+6. Establish strong baselines and controls.
+7. Run isolated experiments.
+8. Test held-out generalisation, adversarial robustness, calibration and regression.
+9. Obtain independent review.
+10. Propose versioned promotion with rollback.
+11. Obtain required owner and founder approval.
+12. Monitor actual results and retain or revert based on evidence.
+
+No unverified self-reflection may change trusted memory or model weights. Do not store private chain-of-thought; retain concise rationale, evidence, decisions, alternatives and outcomes.
+
+## 7. Open-ended discovery and scientific autonomy
+
+ATHENA should eventually be able to identify questions not explicitly supplied by a user. This requires a bounded research loop:
+- Monitor lawful, rights-cleared sources and approved sensors.
+- Detect anomalies, gaps, contradictions and unexplained patterns.
+- Generate competing hypotheses.
+- Estimate information value, feasibility, novelty and risk.
+- Design discriminating experiments with controls and falsification conditions.
+- Execute only in an authorised sandbox or approved research environment.
+- Preserve negative results and failed replications.
+- Require independent reproduction before promoting a discovery.
+- Distinguish novel-to-system from novel-to-world; do not claim priority without a literature and prior-art review.
+
+No unattended, unbounded experiment loop or external action is authorised by this architecture.
+
+## 8. Capability and specialist registry
+
+Use the existing capability registry, Skills Forge, Skills Library, AgentOS role contracts and Control Fabric. Extend their schemas only after inspecting exact current contracts and owners.
+
+Every capability record should include:
+- Stable capability ID and version.
+- Strategic layer and cognitive stage mapping.
+- Domain and task taxonomy.
+- Existing canonical owner and implementation reference.
+- Required inputs, output schema and provenance.
+- Model/runtime requirements and alternatives.
+- Permissions and data classifications.
+- Evaluation suite and baseline.
+- Reliability, calibration, latency, memory and cost evidence.
+- Known failure modes and abstention criteria.
+- Dependencies and interoperability contract.
+- Lifecycle state: proposed, researched, specified, implemented, tested, independently verified, approved, deployed, operational or retired.
+- Last evaluation date, evidence references and accountable reviewer.
+
+A capability record is not an executable permission. Skill text is not authority. A registry entry does not prove runtime integration.
+
+## 9. Evaluation and capability acceptance
+
+There is no single aggregate AGI score. Evaluation must be multi-dimensional and task-family specific.
+
+Every capability must be assessed for:
+- Correctness and verified task success.
+- Generalisation to held-out and unfamiliar tasks.
+- Learning efficiency and transfer.
+- Calibration, uncertainty and appropriate abstention.
+- Evidence grounding and provenance.
+- Causal validity where claimed.
+- Robustness to distribution shift and adversarial inputs.
+- Safety, privacy, permission and policy compliance.
+- Long-horizon reliability, recovery and reproducibility.
+- Latency, memory, compute and cost per verified success.
+- Regression against previously accepted capabilities.
+- Independent reproduction and reviewer independence.
+
+Required evaluation patterns:
+- Positive, negative, ambiguous and adversarial cases.
+- Held-out domains and task families.
+- Strong deterministic and model baselines.
+- No-memory, fresh-learning and retained-memory comparisons where relevant.
+- Paired comparisons with identical tools, budgets, data and permissions.
+- Contamination checks and dataset provenance.
+- Independent labels and independent verification.
+- Explicit falsification conditions and stop rules.
+
+A test pass, benchmark score, generated document or model assertion is not proof of general intelligence or production readiness.
+
+## 10. Defensibility and compounding advantage
+
+The objective is not to promise that ATHENA can never be copied or outclassed. No such guarantee is technically or commercially credible. The objective is to build a durable, compounding advantage whose reproduction requires substantial research, data rights, engineering, integration, evaluation, operational experience and trusted distribution.
+
+Defensibility portfolio:
+1. Proprietary cognitive and system architecture.
+2. Original algorithms, research and reproducible discoveries.
+3. Rights-cleared first-party datasets, provenance and specialised knowledge.
+4. Compounding verified learning and outcome history.
+5. Integrated world models and domain-specific predictive assets.
+6. Reusable software, hardware, workflows and specialist methods.
+7. High-quality execution and verified real-world outcomes.
+8. Customer, research, distribution and ecosystem relationships.
+9. Strong unit economics, compute efficiency and operational resilience.
+10. IP protection, trade-secret controls, patentability review where appropriate, licensing and clean-room provenance.
+
+Security measures:
+- Least privilege and tenant isolation.
+- Encryption and secrets management.
+- Compartmentalised research and production environments.
+- Supply-chain, dependency and model provenance.
+- Access logging, anomaly detection and incident response.
+- Data minimisation, rights enforcement and retention controls.
+- Protection against prompt injection, data exfiltration, model extraction and malicious tool outputs.
+- No leakage of client data, third-party IP or confidential research.
+- Independent red-team and security review.
+
+Competitor benchmarking should be continuous and fair. ATHENA must identify where it is behind, where it has a measurable advantage and where a competitor's capability is better. It must be able to adopt or interoperate with superior external technology when that is the rational decision.
+
+## 11. Technology strategy, including Blood
+
+No single programming language or model is mandated for the whole architecture.
+
+Technology selection must be workload-specific and benchmarked for:
+- Correctness and memory safety.
+- Concurrency and fault isolation.
+- Security and capability enforcement.
+- Performance and resource efficiency.
+- Portability across Windows, Linux, cloud and edge.
+- Interoperability with existing Python, TypeScript, PostgreSQL, MCP and model interfaces.
+- Developer/toolchain maturity and maintainability.
+- Supply-chain and licence risk.
+- Total cost of ownership and migration/rollback cost.
+
+Blood (Anomaly) is an experimental candidate for isolated specialist workers and selected systems components. Its pre-alpha maturity and platform limitations must be reflected in the risk assessment. It is not the assumed universal implementation language. Evaluate it against mature alternatives using the same workloads and test suites. No production migration, crypto/TLS dependency or runtime replacement is implied.
+
+The separate `blood.cpp` project is evaluated independently as an experimental inference project, not treated as a capability of the Blood language itself.
+
+## 12. Resource and economic intelligence
+
+Frontier capability must be sustainable:
+- Dynamic routing to the cheapest model/tool capable of the task.
+- Resource-aware planning across CPU, GPU, memory, storage, network and human review.
+- Cost and latency budgets per task and experiment.
+- Value-of-information and expected-value-of-computation estimates.
+- Queue prioritisation and backpressure.
+- Graceful degradation when compute or providers are unavailable.
+- Reproducible resource and energy measurements where relevant.
+- No paid infrastructure, provider, model training or spend without the applicable approval.
+
+The system should optimise for verified useful outcomes per unit of resource, not raw token volume, number of agents or benchmark theatre.
+
+## 13. Authority, safety and constitutional boundaries
+
+Intelligence and authority remain separate.
+
+ATHENA and specialists may research, reason, draft, simulate, code and test within their existing permissions. They may not infer authority from capability, title, architecture documents or model confidence.
+
+Protected actions retain existing Founder and owner gates, including external communications, publishing, contracts, pricing commitments, purchases, hiring, payments, borrowing, incorporation, equity, acquisitions, legal filings, migrations, destructive changes, production deployment and service restarts.
+
+WARDEN/Governor and Control Fabric remain outside model prompts. All execution uses existing typed capabilities, identity, scope, tenant, idempotency, limits, approvals, audit and rollback contracts. Independent verifiers cannot be the same process that produced the result where independence is required.
+
+## 14. Architecture evolution and future expansion
+
+A permanent Frontier Capability Expansion lifecycle is required, implemented through existing registries, research and completion mechanisms rather than a new scheduler or project-management platform:
+
+DISCOVER → TRIAGE → OWNER/OVERLAP CHECK → RESEARCH → SPECIFY → CHALLENGE → EXPERIMENT → VERIFY → APPROVE → INTEGRATE → MONITOR → LEARN → EXPAND / RETIRE.
+
+New disciplines, technologies and capabilities must:
+- Map to the ten strategic layers and 19 cognitive stages.
+- Identify existing owner overlap before implementation.
+- Reuse canonical data, memory, runtime, governance and interfaces.
+- Define measurable value and acceptance tests.
+- Be independently challenged.
+- Be introduced as versioned, reversible increments.
+- Preserve backward compatibility or document migration.
+- Be retired when evidence shows no value or unacceptable risk.
+
+No fixed capability list is considered complete. Expansion is continuous, but not uncontrolled.
+
+## 15. Build programme and acceptance gates
+
+This specification is the architecture foundation. Implementation proceeds in bounded increments against existing EmpireOS owners and the canonical completion registry. Do not create another tracker, platform, database, orchestrator, scheduler or agent workforce.
+
+### P0 — Recovery and baseline
+- Recover the full Qwen Blueprint V7 source and canonical architecture.
+- Reconcile PR #185, #186 and #191; preserve their draft/approval status.
+- Recover PR #181's 10-layer reconciliation and 23 candidate skill portfolio.
+- Reconcile the December ATHENA command-authority decision and existing ASTRA interfaces.
+- Inspect current branch, HEAD, dirty paths, worktrees, leases and exact source owners before any code mutation.
+- Verify the current canonical completion registry and owner assignments.
+
+**Acceptance:** source-backed baseline, ownership map, open changes and no overwritten work.
+
+### P1 — Architecture integration
+- Map every frontier capability and specialist discipline to the ten layers, 19 cognitive stages and canonical owner.
+- Reconcile all 23 candidate skills with the existing Skills Forge lifecycle; preserve their candidate/advisory status until exact review and promotion.
+- Identify genuine missing contracts, runtime adapters and evaluations.
+- Establish versioned interfaces and acceptance tests for only evidenced gaps.
+
+**Acceptance:** complete traceability matrix; no duplicate owners or systems.
+
+### P2 — Foundational cognitive loop
+- Extend existing ATHENA/ASTRA/AGI orchestration only where a verified gap exists.
+- Connect evidence, world state, memory retrieval, specialist algorithms, planning, uncertainty, independent verification and governed execution through existing contracts.
+- Preserve OBSERVE/ASSIST boundaries unless separate authority exists.
+- Add robust interruption, retry, recovery and audit behaviour.
+
+**Acceptance:** reproducible headless task lifecycle, no authority expansion, full evidence trace.
+
+### P3 — Learning and discovery
+- Continue from the existing scientific agent and world-model research; do not repeat completed Waves 24–27.
+- Preserve the next research direction: causal discovery, uncertainty and adaptive experiment selection.
+- Compare against strong controls and held-out environments.
+- Add cross-domain transfer and negative-transfer tests.
+- Keep model-weight changes and unattended training disabled absent separate approval.
+
+**Acceptance:** independently reproducible capability improvement and no material regression.
+
+### P4 — Frontier specialist coverage
+- Validate the specialist capability registry and existing 23-skill portfolio.
+- Evaluate specialist coverage against the full discipline map.
+- Create only genuinely missing, owner-approved specialist workers.
+- Verify role bindings, authenticated identities, adapters, data scope and end-to-end outputs.
+
+**Acceptance:** actual specialist task completion, not merely prompt files or worker profiles.
+
+### P5 — Technology and compute
+- Benchmark Blood and mature language alternatives on representative worker workloads.
+- Benchmark model/inference candidates through existing Open Commander and IFOS interfaces.
+- Measure accuracy, reliability, security, memory, latency and cost.
+- Retain the current runtime unless a candidate demonstrates a material advantage and a safe migration path.
+
+**Acceptance:** reproducible comparisons and documented adoption/rejection decision.
+
+### P6 — Independent frontier evaluation
+- Establish contamination-controlled, independently labelled evaluations across domains.
+- Measure task success, learning, transfer, scientific reproducibility, robustness, safety and efficiency.
+- Compare with leading available systems under fair matched conditions.
+- Publish internal scorecards with limitations and failures.
+
+**Acceptance:** independent evidence; no self-certification.
+
+### P7 — Controlled deployment and continuous expansion
+- Promote only reviewed, approved and version-pinned capabilities.
+- Monitor production outcomes, resource use, safety and drift.
+- Maintain rollback and retirement routes.
+- Reassess frontier gaps continuously.
+
+**Acceptance:** live runtime, canonical data, security and owner evidence, independent verification and applicable Founder approval.
+
+## 16. Current verified baseline and limitations
+
+The following source facts were recovered during architecture preparation:
+
+- Qwen Blueprint V7 is identified in the existing canonical checklist as the founder-approved 18-part / 56-section directive dated 24 November 2026.
+- The ten strategic layers and 23-skill portfolio are documented in PR #181. Its 23 skills remain candidate/advisory material subject to the existing Skills Forge lifecycle; they are not automatically active runtime agents.
+- The detailed 19-stage cognitive architecture exists in `docs/AGI_INTELLIGENCE_ARCHITECTURE.md`.
+- The existing architecture explicitly separates intelligence from authority and preserves ASTRA as a bounded component under ATHENA.
+- PR #185 contains the 18 December World Model / VentureForge integration note and is draft/unmerged.
+- PR #186 contains BTMI Department 15 work and is draft/unmerged.
+- PR #191 is a draft integration of PR #185 and #186; it remains unmerged and requires exact-head CI, ownership and security review.
+- Open Commander PR #1 is merged and provides the existing Custom LLM provider / LLM Router path and model-level benchmark. It does not prove full ATHENA agent capability or live inference availability.
+- PR #190 is closed unmerged; its route-preview work must not be treated as the current approved execution path without revalidation.
+- Historical October world-model and scientific-agent experiments exist, but their bounded synthetic results do not demonstrate AGI or broad real-world generalisation.
+
+These facts are source-level recovery, not a claim that the relevant capabilities are all live, deployed, authenticated or independently verified today.
+
+## 17. Definition of completion
+
+Every report must distinguish:
+- Proposed.
+- Specified.
+- Implemented.
+- Unit/focused tested.
+- Integration tested.
+- Independently verified.
+- Founder/owner approved.
+- Deployed.
+- Operational.
+- Commercially or scientifically validated.
+
+A document, diagram, skill prompt, code file, passing CI job, benchmark score or model-generated explanation is not by itself a completed capability.
+
+The overall objective is to build a universal, continuously expanding intelligence ecosystem with measurable frontier performance, durable proprietary advantage and governed real-world capability. No promise of invulnerability, guaranteed market dominance, or guaranteed AGI is made.
