@@ -91,3 +91,15 @@ The adapter, mock-tested streaming client, fusion kernel and control-plane tests
 - **Security:** model-generated OpenUI Lang is untrusted declarative data. Only allowlisted, schema-validated components render. Generated UI cannot execute arbitrary code or invoke privileged APIs. State changes route through existing backend owners and WARDEN/Governor.
 - **Implementation status:** architecture specification committed to this branch. Canonical frontend/framework has not yet been retrieved; no package installed, app scaffolded, UI deployed or live integration verified.
 - **Next:** retrieve the existing frontend owner and stack, then run a minimal read-only compatibility spike. Do not create a second frontend platform or require OpenUI Cloud/Gateway.
+
+
+## OpenUI implementation verification — 27 December 2026
+
+- **Canonical frontend owner:** `apps/search-command-centre` — existing Empire Founder Console. No parallel frontend app created.
+- **Implementation:** `/athena` route, Founder Console navigation, Thesys OpenUI Lang renderer (`@openuidev/react-lang@1.4.2`), Zod 4.6.7 component schemas and local allowlisted components.
+- **Read-only integration:** server-side reads from `/v1/agi-control/health`, `/capabilities` and `/intelligence/architecture`.
+- **Preview integration:** same-origin POST route to `/v1/agi-control/intelligence/route/preview`; routing preview only, no model inference, task creation or execution.
+- **Security boundary:** generated UI is declarative and schema-validated; no arbitrary code or privileged action dispatch. Same-origin validation is not authentication; existing frontend/edge access control must be verified before external exposure.
+- **Verification:** Next.js production build passed; targeted ESLint passed. Full-app ESLint reports three unrelated existing findings in `department/observed-trend.tsx` and `department/quora/page.tsx`. GATED fallback and mock API contract runtime tests passed.
+- **Not verified:** live EmpireOS API connectivity, live model routing, live ATHENA generation/streaming, frontend access-control assurance or deployment.
+- **Owner status:** OpenUI presentation layer implemented locally; ATHENA model-authored generation remains unconnected because no dedicated generation/stream endpoint was located. WARDEN/Governor remain the authority owners.
