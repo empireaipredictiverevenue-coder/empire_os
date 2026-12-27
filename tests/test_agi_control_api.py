@@ -288,7 +288,7 @@ def test_recursive_self_improvement_api_evaluates_bounded_cycle_without_mutation
     )
     assert response.status_code == 200
     body = response.json()
-    assert body["promotion_state"] == "PROPOSED_FOR_HUMAN_REVIEW"
+    assert body["promotion_state"] == "HELD"
     assert body["latest_candidate_ref"] == "artifact:candidate"
     assert body["production_mutation_performed"] is False
     assert body["execution_authority"] == "none"
