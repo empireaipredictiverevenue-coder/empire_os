@@ -766,3 +766,12 @@ The Thesys OpenUI integration now exists in the canonical `apps/search-command-c
 A non-executing route preview is wired to the existing `/v1/agi-control/intelligence/route/preview` contract. It does not invoke a model or execute a task. Missing backend data is displayed as GATED/UNKNOWN. The UI displays the backend's human-level AGI and ASI claim flags without asserting either capability.
 
 Local verification: Next.js production build passed; targeted ESLint passed; runtime fallback and mock-contract tests passed. Full-app lint still has three unrelated pre-existing findings in department pages. No live EmpireOS backend, ATHENA generation/stream endpoint, production authentication boundary or deployment was verified. The renderer is implemented; model-authored OpenUI generation remains outstanding.
+
+
+## 27. Existing LLM gateway ownership and generation gate
+
+The existing `empire_os/llm_gateway.py` provides `LLMGateway.chat()` and reuses the canonical `ModelRouter` and model registry. This remains the model-execution owner; ATHENA/OpenUI must not create a competing gateway.
+
+The Hub exposes the AGI control-plane router for health, capability/architecture reads and non-executing route preview, but no authenticated ATHENA generation or OpenUI streaming endpoint was found. Conversation OS handles provider-event normalization and readback, not general model chat.
+
+A future model-authored OpenUI generation endpoint must be a protected adapter over the existing LLMGateway, with tenant/session authentication, WARDEN/Governor policy, explicit provider/model allowlists, token and cost ceilings, rate limits, audit receipts and prompt-injection controls. Because the router may select a provider that incurs cost, no live generation endpoint is enabled by this UI change. No model inference was invoked.
