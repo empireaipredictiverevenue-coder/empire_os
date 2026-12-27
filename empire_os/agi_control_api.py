@@ -25,7 +25,7 @@ from empire_os.intelligence_router import (
     intelligence_architecture,
     preview_intelligence_route,
 )
-from empire_os.agi_generation import (
+from empire_os.rsi_engine import (\n    RSIInputHeld,\n    run_recursive_improvement,\n)\nfrom empire_os.agi_generation import (
     AgiGenerationRequest,
     AgiGenerationService,
     AgiGenerationError,
@@ -49,6 +49,11 @@ class CognitivePacketRequest(BaseModel):
     policy: dict[str, Any] = Field(default_factory=dict)
     authority_mode: str = "OBSERVE"
     side_effect_class: str = "none"
+
+
+class RecursiveSelfImprovementRequest(BaseModel):
+    cycles: list[dict[str, Any]]
+    max_cycles: int = Field(default=10, ge=1, le=10)
 
 
 class CognitiveWorldStateRequest(BaseModel):
@@ -155,6 +160,16 @@ def create_agi_control_router(
                 side_effect_class=req.side_effect_class,
             )
         except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/rsi/cycle/preview")
+    def recursive_self_improvement_preview(req: RecursiveSelfImprovementRequest):
+        try:
+            return run_recursive_improvement(
+                req.cycles,
+                max_cycles=req.max_cycles,
+            )
+        except RSIInputHeld as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/world-state/preview")
