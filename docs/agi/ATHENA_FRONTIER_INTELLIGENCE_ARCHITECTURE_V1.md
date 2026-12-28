@@ -911,4 +911,18 @@ The ATHENA control plane now reads the existing completion-task monitor through 
 - Missing, stale, malformed or unavailable snapshots fail closed with HTTP 503. No caller-supplied snapshot is substituted by the live route.
 - The returned attention plan remains advisory: no scheduling, dispatch, checklist mutation, task-state ownership, persistence or external action is added. Checklist state is not production or commercial outcome proof.
 
-**Verification:** The hosted ATHENA CI regression suite passes with 157 tests, including shared-reader freshness/authority checks and live-provider integration tests. The OpenUI targeted lint and production build remain separate checks. This verifies code-level integration against test fixtures; it does not prove the production Founder API service is currently running or that the production monitor artifact is fresh.
+**Verification:** The current hosted ATHENA CI run passed 214 tests; targeted OpenUI lint and the production build also passed. This verifies code-level integration against test fixtures; it does not prove the production Founder API service is currently running or that the production monitor artifact is fresh.
+
+## 36. Actual task verification evidence and metacognitive review
+
+ATHENA now receives task-result evidence from the existing Coder VERIFY job records through the established completion reconciliation and monitor pipeline.
+
+- The completion reconciler reads the existing Coder queue records and derives a bounded verification summary from the stored VerificationReport. It does not create a second job store or instantiate a mutating queue.
+- The summary binds the terminal job ID/status, verdict, update time, test-file references, check counts, warning count and SHA-256 digest of the verification report. Raw command output is not copied into the monitor snapshot.
+- The existing completion-task monitor carries the optional summary alongside its task identity and state. The canonical task monitor remains the owner of task identity and attention state.
+- GET /v1/agi-control/metacognition/task-verification/preview?task_key=... resolves the task through the current monitor snapshot, checks the linked job identity and report digest, evaluates freshness, and sends explicit observation claims into the existing metacognitive review function.
+- A fresh PASS report can reach REVIEW_REQUIRED, never VERIFIED, because local job-record authenticity and independent re-execution remain unproven. Failed checks or stale results leave acceptance criteria unaddressed and produce HOLD.
+- The response exposes bounded check metadata and evidence references only. It does not expose raw test output, mutate task/checklist state, schedule work, dispatch agents, persist memory or execute external actions.
+- Passing code tests are not proof of deployment, runtime behaviour, customer acceptance or commercial outcome. Production and real-world evidence remain separate gates.
+
+**Verification:** Hosted CI on the current code head passed 214 Python tests, targeted ATHENA frontend lint and the OpenUI production build. The job-result adapter tests, monitor propagation tests and metacognitive task-review tests are included. Production runtime retrieval and independent evidence authenticity verification remain unproven.
