@@ -37,6 +37,46 @@ def _read_json_artifact(path: Path, label: str) -> tuple[dict[str, Any] | None, 
     return payload, None
 
 
+def read_completion_task_monitor_snapshot(
+    task_monitor_path: Path = DEFAULT_TASK_MONITOR,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Read and validate the existing department-cycle monitor snapshot.
+
+    This is the shared read-only source adapter for Founder and ATHENA.
+    It never refreshes the monitor, changes task state or writes artifacts.
+    """
+    from empire_os.completion_task_monitor import SCHEMA, _stamp
+
+    snapshot, blocked = _read_json_artifact(task_monitor_path, "task_monitor")
+    if blocked is not None or snapshot is None:
+        return None, blocked
+    generated_at = snapshot.get("generated_at")
+    try:
+        stamped = _stamp(generated_at)
+    except ValueError:
+        stamped = None
+    current = datetime.now(timezone.utc)
+    if (
+        snapshot.get("schema_version") != SCHEMA
+        or snapshot.get("status") != "AVAILABLE"
+        or snapshot.get("execution_authority") != "none"
+        or snapshot.get("monitoring_not_dispatch") is not True
+        or snapshot.get("external_execution_performed") is not False
+        or not isinstance(snapshot.get("items"), list)
+        or stamped is None
+        or stamped > current + timedelta(minutes=2)
+        or current - stamped > timedelta(minutes=20)
+    ):
+        return None, "task_monitor_snapshot_stale_or_untrusted"
+    items = snapshot["items"]
+    if (
+        len(items) != snapshot.get("tracked_pending_count")
+        or any(not isinstance(row, dict) for row in items)
+    ):
+        return None, "task_monitor_item_count_invalid"
+    return snapshot, None
+
+
 def create_founder_execution_ledger_router(
     checklist_path: Path = DEFAULT_CHECKLIST,
     completion_progress_path: Path = DEFAULT_COMPLETION_PROGRESS,
@@ -94,34 +134,10 @@ def create_founder_execution_ledger_router(
     ):
         # Read the existing department-cycle snapshot only. No task claims,
         # outbound notifications, queue writes or implementation authority.
-        from empire_os.completion_task_monitor import SCHEMA, _stamp
-        snapshot, blocked = _read_json_artifact(
-            task_monitor_path, "task_monitor",
-        )
+        snapshot, blocked = read_completion_task_monitor_snapshot(task_monitor_path)
         if blocked is not None or snapshot is None:
             return {
                 "available": False, "reason": blocked,
-                "read_only": True, "execution_authority": "none",
-            }
-        generated_at = snapshot.get("generated_at")
-        try:
-            stamped = _stamp(generated_at)
-        except ValueError:
-            stamped = None
-        current = datetime.now(timezone.utc)
-        if (snapshot.get("schema_version") != SCHEMA
-                or snapshot.get("status") != "AVAILABLE"
-                or snapshot.get("execution_authority") != "none"
-                or snapshot.get("monitoring_not_dispatch") is not True
-                or snapshot.get("external_execution_performed") is not False
-                or not isinstance(snapshot.get("items"), list)
-                or stamped is None
-                or stamped > current + timedelta(minutes=2)
-                or current - stamped > timedelta(minutes=20)):
-            return {
-                "available": False,
-                "reason": "task_monitor_snapshot_stale_or_untrusted",
-                "last_observed_at": generated_at,
                 "read_only": True, "execution_authority": "none",
             }
         if type(limit) is not int or not 1 <= limit <= 200:
@@ -130,20 +146,14 @@ def create_founder_execution_ledger_router(
                 "read_only": True, "execution_authority": "none",
             }
         items = snapshot["items"]
-        if (len(items) != snapshot.get("tracked_pending_count")
-                or any(not isinstance(row, dict) for row in items)):
-            return {
-                "available": False, "reason": "task_monitor_item_count_invalid",
-                "read_only": True, "execution_authority": "none",
-            }
         if department:
             items = [row for row in items if row.get("department") == department]
         if state:
             items = [row for row in items if row.get("state") == state]
         return {
-            "schema_version": SCHEMA,
+            "schema_version": snapshot["schema_version"],
             "available": True,
-            "generated_at": generated_at,
+            "generated_at": snapshot.get("generated_at"),
             "checklist": snapshot.get("checklist"),
             "state_counts": snapshot.get("state_counts"),
             "department_counts": snapshot.get("department_counts"),
