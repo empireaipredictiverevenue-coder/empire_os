@@ -366,3 +366,82 @@ def test_metacognitive_review_api_rejects_invalid_claim_type():
         ]},
     )
     assert response.status_code == 422
+
+
+def test_cognitive_feedback_preview_connects_attention_metacognition_and_world_state():
+    response = client().post(
+        "/v1/agi-control/cognitive-feedback/preview",
+        json={
+            "attention_plan": {
+                "schema_version": "athena.cognitive_attention.v1",
+                "evaluated_at": "2026-12-28T01:00:00Z",
+                "ranked_candidates": [{
+                    "candidate_id": "task-feedback-1",
+                    "objective": "Investigate a low-confidence observation",
+                    "attention_score": 0.8,
+                    "evidence_refs": ["media:1"],
+                }],
+                "execution_authority": "none",
+            },
+            "metacognitive_review": {
+                "schema_version": "athena.metacognitive_review.v1",
+                "result_id": "result-feedback-1",
+                "review_state": "REVIEW_REQUIRED",
+                "issue_codes": ["low_confidence_claims"],
+                "claims_verified": False,
+                "execution_authority": "none",
+            },
+            "world_state": {
+                "schema_version": "athena.cognitive_world_state.v1",
+                "generated_at": "2026-12-28T01:00:01Z",
+                "source_evaluated_at": "2026-12-28T01:00:00Z",
+                "state": "EVIDENCE_PRESENT",
+                "entities": [{"claims": [{"evidence_refs": ["media:1"]}]}],
+                "conflicts": [],
+                "unknowns": [],
+                "requested_observations": [],
+                "execution_authority": "none",
+                "persistence_performed": False,
+            },
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["investigation_queue"][0]["candidate_id"] == "task-feedback-1"
+    assert body["investigation_queue"][0]["linked_world_evidence_refs"] == ["media:1"]
+    assert body["investigation_queue"][0]["rsi_execution_authorized"] is False
+    assert body["execution_authority"] == "none"
+    assert body["persistence_performed"] is False
+
+
+def test_cognitive_feedback_preview_rejects_untrusted_authority():
+    payload = {
+        "attention_plan": {
+            "schema_version": "athena.cognitive_attention.v1",
+            "evaluated_at": "2026-12-28T01:00:00Z",
+            "ranked_candidates": [],
+            "execution_authority": "GUARDED_EXECUTE",
+        },
+        "metacognitive_review": {
+            "schema_version": "athena.metacognitive_review.v1",
+            "result_id": "result-feedback-2",
+            "review_state": "HOLD",
+            "claims_verified": False,
+            "execution_authority": "none",
+        },
+        "world_state": {
+            "schema_version": "athena.cognitive_world_state.v1",
+            "generated_at": "2026-12-28T01:00:01Z",
+            "source_evaluated_at": "2026-12-28T01:00:00Z",
+            "state": "UNKNOWN",
+            "entities": [],
+            "conflicts": [],
+            "unknowns": [],
+            "requested_observations": [],
+            "execution_authority": "none",
+            "persistence_performed": False,
+        },
+    }
+    response = client().post("/v1/agi-control/cognitive-feedback/preview", json=payload)
+    assert response.status_code == 422
+    assert response.json()["detail"] == "attention_plan_authority_invalid"
