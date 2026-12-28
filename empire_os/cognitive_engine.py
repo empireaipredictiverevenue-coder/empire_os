@@ -360,11 +360,19 @@ def run_cognitive_engine(
     completion_snapshot: Mapping[str, Any] | None = None,
     previous_run_state: Mapping[str, Any] | None = None,
     inference_service: Any | None = None,
+    run_store: Any | None = None,
+    tenant_id: str | None = None,
+    checkpoint_expected_version: int | None = None,
+    cognitive_run_id: str | None = None,
+    request_idempotency_key: str | None = None,
 ) -> dict[str, Any]:
     """Run or continue one explicit-state ATHENA cognitive lifecycle.
 
-    All inputs and returned state remain caller-visible data. No task is
-    dispatched, no memory is written and no authority is granted.
+    All inputs and returned state remain caller-visible data. By default no
+    task is dispatched, no memory or run state is written and no authority is
+    granted. When an explicit ``run_store`` and ``tenant_id`` are supplied,
+    the returned record is durably checkpointed through that adapter without
+    granting execution or approval authority.
     """
     timestamp = _now(evaluated_at)
     previous = (
@@ -372,6 +380,39 @@ def run_cognitive_engine(
         if previous_run_state is None
         else _validate_previous_state(previous_run_state)
     )
+    store_enabled = run_store is not None
+    tenant_value: str | None = None
+    if tenant_id is not None:
+        if not isinstance(tenant_id, str) or not tenant_id.strip():
+            raise ValueError("tenant_id_required")
+        tenant_value = tenant_id.strip()
+        if len(tenant_value) > 256:
+            raise ValueError("tenant_id_too_long")
+    if store_enabled:
+        if not callable(getattr(run_store, "append_checkpoint", None)) or not callable(
+            getattr(run_store, "load_latest", None)
+        ):
+            raise ValueError("run_store_invalid")
+        if tenant_value is None:
+            raise ValueError("tenant_id_required")
+        if checkpoint_expected_version is not None and (
+            isinstance(checkpoint_expected_version, bool)
+            or not isinstance(checkpoint_expected_version, int)
+            or checkpoint_expected_version < 0
+        ):
+            raise ValueError("checkpoint_expected_version_invalid")
+        if cognitive_run_id is not None and (
+            not isinstance(cognitive_run_id, str)
+            or not cognitive_run_id.startswith("athena-crun:")
+            or len(cognitive_run_id) > 64
+        ):
+            raise ValueError("cognitive_run_id_invalid")
+        if request_idempotency_key is not None and (
+            not isinstance(request_idempotency_key, str)
+            or not request_idempotency_key.strip()
+            or len(request_idempotency_key) > 256
+        ):
+            raise ValueError("request_idempotency_key_invalid")
     if inference_service is not None and not callable(
         getattr(inference_service, "structured_complete", None)
     ):
@@ -703,7 +744,79 @@ def run_cognitive_engine(
         run_id = f"athena-run:{_run_digest(digest_payload)[:32]}"
         record["run_id"] = run_id
         record["run_lineage"] = [*lineage, run_id][-MAX_LINEAGE:]
-        return record
+        if not store_enabled:
+            return record
+        previous_ref = None
+        if isinstance(previous_run_state, Mapping):
+            candidate_ref = previous_run_state.get("durable_checkpoint")
+            if isinstance(candidate_ref, Mapping):
+                previous_ref = candidate_ref
+        resolved_run_id = cognitive_run_id
+        if resolved_run_id is None and previous_ref is not None:
+            ref_run_id = previous_ref.get("cognitive_run_id")
+            if isinstance(ref_run_id, str) and ref_run_id.startswith("athena-crun:"):
+                resolved_run_id = ref_run_id
+        if resolved_run_id is None:
+            make_run_id = getattr(run_store, "make_run_id", None)
+            if callable(make_run_id):
+                resolved_run_id = make_run_id(
+                    tenant_value or "",
+                    record["task_id"],
+                    request_idempotency_key or record["run_id"],
+                )
+            else:
+                resolved_run_id = "athena-crun:" + _run_digest({
+                    "tenant_id": tenant_value,
+                    "task_id": record["task_id"],
+                    "discriminator": request_idempotency_key or record["run_id"],
+                })[:32]
+        if checkpoint_expected_version is not None:
+            expected_version = checkpoint_expected_version
+        elif previous_ref is not None:
+            ref_version = previous_ref.get("checkpoint_version")
+            if isinstance(ref_version, bool) or not isinstance(ref_version, int):
+                raise ValueError("previous_checkpoint_ref_invalid")
+            expected_version = ref_version
+        else:
+            expected_version = 0
+        lifecycle_state = (
+            "COMPLETED"
+            if record["status"] in {"COMPLETED", "PENDING_APPROVAL_REVIEW"}
+            else "ACTIVE"
+        )
+        result = run_store.append_checkpoint(
+            resolved_run_id,
+            tenant_value,
+            expected_version,
+            record,
+            lifecycle_state=lifecycle_state,
+            idempotency_key=request_idempotency_key,
+            recorded_at=record["generated_at"],
+        )
+        checkpoint = result["checkpoint"]
+        persisted = dict(checkpoint["engine_record"])
+        persisted["persistence_performed"] = True
+        boundaries = dict(persisted.get("capability_boundaries") or {})
+        boundaries["durable_run_store_connected"] = True
+        boundaries["durable_run_store_schema"] = "athena.cognitive_run_store.v1"
+        boundaries["execution_authority"] = "none"
+        persisted["capability_boundaries"] = boundaries
+        used = list(persisted.get("capabilities_used") or [])
+        if "cognitive_run_store.FileCognitiveRunStore" not in used:
+            used.append("cognitive_run_store.FileCognitiveRunStore")
+        persisted["capabilities_used"] = used
+        persisted["durable_checkpoint"] = {
+            "schema_version": "athena.cognitive_run_checkpoint_ref.v1",
+            "cognitive_run_id": resolved_run_id,
+            "checkpoint_version": checkpoint["checkpoint_version"],
+            "checkpoint_ref": result["checkpoint_ref"],
+            "checkpoint_digest": checkpoint["checkpoint_digest"],
+            "lifecycle_state": checkpoint["lifecycle_state"],
+            "created": bool(result.get("created")),
+            "idempotent_replay": bool(result.get("idempotent_replay")),
+            "execution_authority": "none",
+        }
+        return persisted
 
     option_rows = list(options or [])
     if len(option_rows) > 50:
@@ -910,6 +1023,7 @@ def run_cognitive_engine(
         specialist_source=specialist_source,
         memory_source=memory_source,
         memory_tenant_id=memory_tenant_id,
+        memory_retrieved_at=timestamp,
     )
     capabilities_used.append("cognitive_planner.build_deliberative_plan")
     if memory_source == "owners":
@@ -1051,6 +1165,7 @@ def run_cognitive_engine(
                         specialist_source=specialist_source,
                         memory_source=memory_source,
                         memory_tenant_id=memory_tenant_id,
+                        memory_retrieved_at=timestamp,
                     )
                 except ValueError as exc:
                     candidate_plan = None

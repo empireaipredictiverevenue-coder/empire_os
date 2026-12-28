@@ -1012,6 +1012,7 @@ def build_deliberative_plan(
     specialist_source: str = "caller_supplied",
     memory_source: str = "query_only",
     memory_tenant_id: str | None = None,
+    memory_retrieved_at: str | None = None,
 ) -> dict[str, Any]:
     """Evaluate candidate plan options and return an auditable plan preview.
 
@@ -1055,6 +1056,10 @@ def build_deliberative_plan(
         )
         if memory_source != "owners":
             raise ValueError("memory_tenant_id_requires_owners_source")
+    if memory_retrieved_at is not None:
+        memory_retrieved_at = _aware_timestamp(
+            memory_retrieved_at, "memory_retrieved_at"
+        )
 
     authority_mode = _text(
         authority_mode, "authority_mode", required=False, max_length=32
@@ -1357,12 +1362,21 @@ def build_deliberative_plan(
         topic_keys=topic_keys,
         max_items_per_type=20,
     )
+    if memory_source == "owners" and "outcome_conditioned" not in memory_query[
+        "memory_types"
+    ]:
+        # Verified prior experience is stored as outcome-conditioned memory by
+        # the experience adapter. Planning may retrieve it read-only through
+        # the existing memory owner; unverified outcomes stay disabled by the
+        # query contract's filters.
+        memory_query["memory_types"].append("outcome_conditioned")
     if memory_source == "owners":
-        memory_retrieval = (
-            retrieve_memory(memory_query, tenant_id=memory_tenant_id)
-            if memory_tenant_id is not None
-            else retrieve_memory(memory_query)
-        )
+        retrieval_kwargs: dict[str, Any] = {}
+        if memory_tenant_id is not None:
+            retrieval_kwargs["tenant_id"] = memory_tenant_id
+        if memory_retrieved_at is not None:
+            retrieval_kwargs["retrieved_at"] = memory_retrieved_at
+        memory_retrieval = retrieve_memory(memory_query, **retrieval_kwargs)
     else:
         memory_retrieval = None
 

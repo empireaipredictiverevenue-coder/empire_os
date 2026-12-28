@@ -1,0 +1,1199 @@
+"""Durable local checkpoint adapter for ATHENA cognitive runs.
+
+This module supplies the persistence boundary required by the cognitive engine
+without introducing a database, event platform or second cognitive runtime.
+Checkpoints are immutable, digest-chained JSON records published atomically
+under the tenant-scoped local runtime directory
+``runtime/athena/cognitive_runs`` (the same bounded runtime-file persistence
+pattern used by the execution-plane completion checkpoint owner).
+
+Design properties:
+
+- immutable version files (``v000001.json`` ...) with SHA-256 digest chaining;
+- optimistic concurrency using expected checkpoint version and exclusive atomic
+  publication (temp file + fsync + hard-link + exclusive fallback);
+- idempotent replay of an identical submission, stale/gap version rejection;
+- explicit ``RECOVERY_REQUIRED`` / reconciliation lifecycle for interrupted
+  stages (a stage is never silently marked complete);
+- explicit ``RETIRED`` lifecycle state and bounded retention;
+- tenant-scoped directories plus stored tenant validation on every read;
+- fail-closed validation of schema, authority flags and lineage continuity.
+
+This is a local runtime checkpoint adapter. It can be replaced by an external
+authoritative persistence owner through the same method contract; no external
+persistence owner is claimed to be connected.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from hashlib import sha256
+import errno
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+from typing import Any, Mapping
+
+STORE_SCHEMA_VERSION = "athena.cognitive_run_store.v1"
+CHECKPOINT_SCHEMA_VERSION = "athena.cognitive_checkpoint.v1"
+RESULT_SCHEMA_VERSION = "athena.cognitive_run_checkpoint_result.v1"
+RESUME_SCHEMA_VERSION = "athena.cognitive_run_resume.v1"
+LIST_SCHEMA_VERSION = "athena.cognitive_run_store_list.v1"
+ENGINE_SCHEMA_VERSION = "athena.cognitive_run.v1"
+RUN_ID_PREFIX = "athena-crun:"
+RUN_ID_PATTERN = re.compile(r"^athena-crun:[0-9a-f]{32}$")
+ENGINE_RUN_ID_PATTERN = re.compile(r"^athena-run:[0-9a-f]{32}$")
+VERSION_FILE_PATTERN = re.compile(r"^v(\d{6})\.json$")
+TENANT_DIR_PATTERN = re.compile(r"^tenant_[0-9a-f]{24}$")
+RUN_DIR_PATTERN = re.compile(r"^run_[0-9a-f]{24}$")
+LIFECYCLE_STATES = (
+    "ACTIVE",
+    "COMPLETED",
+    "RECOVERY_REQUIRED",
+    "RETIRED",
+)
+RECONCILIATION_RESOLUTIONS = (
+    "CONFIRMED_NOT_COMPLETED",
+    "CONFIRMED_COMPLETED",
+)
+MAX_RECORD_BYTES = 1024 * 1024
+MAX_CHECKPOINT_BYTES = MAX_RECORD_BYTES + 64 * 1024
+MAX_CHECKPOINTS_PER_RUN = 128
+MAX_RETURNED_RUNS = 200
+MAX_STAGE_HISTORY = 2000
+MAX_LIFECYCLE_HISTORY = 512
+MAX_TEXT_LENGTH = 512
+
+
+class CognitiveRunStoreError(ValueError):
+    """Base class for durable cognitive-run checkpoint errors."""
+
+
+class CognitiveRunConflict(CognitiveRunStoreError):
+    """Optimistic concurrency or lineage conflict."""
+
+
+class CognitiveRunNotFound(CognitiveRunStoreError):
+    """The requested cognitive run or checkpoint does not exist."""
+
+
+class CognitiveRunRecoveryRequired(CognitiveRunStoreError):
+    """A run has an unresolved interrupted stage and must be reconciled."""
+
+
+class CognitiveRunRetired(CognitiveRunStoreError):
+    """A run has been retired and accepts no more checkpoints."""
+
+
+def _text(value: Any, field: str, *, max_length: int = MAX_TEXT_LENGTH) -> str:
+    if not isinstance(value, str):
+        raise CognitiveRunStoreError(f"{field}_invalid")
+    cleaned = value.strip()
+    if not cleaned:
+        raise CognitiveRunStoreError(f"{field}_required")
+    if len(cleaned) > max_length:
+        raise CognitiveRunStoreError(f"{field}_too_long")
+    return cleaned
+
+
+def _tenant(tenant_id: Any) -> str:
+    return _text(tenant_id, "tenant_id", max_length=256)
+
+
+def _run_id(cognitive_run_id: Any) -> str:
+    value = _text(cognitive_run_id, "cognitive_run_id", max_length=64)
+    if RUN_ID_PATTERN.fullmatch(value) is None:
+        raise CognitiveRunStoreError("cognitive_run_id_invalid")
+    return value
+
+
+def _digest(payload: Any) -> str:
+    raw = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
+    return sha256(raw).hexdigest()
+
+
+def _aware_timestamp(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise CognitiveRunStoreError(f"{field}_required")
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise CognitiveRunStoreError(f"{field}_invalid") from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise CognitiveRunStoreError(f"{field}_must_be_timezone_aware")
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
+def _now(value: str | None) -> str:
+    if value is None:
+        return datetime.now(timezone.utc).isoformat()
+    return _aware_timestamp(value, "recorded_at")
+
+
+def _version_number(value: Any, field: str, *, minimum: int = 1) -> int:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or value < minimum
+        or value > MAX_CHECKPOINTS_PER_RUN
+    ):
+        raise CognitiveRunStoreError(f"{field}_invalid")
+    return value
+
+
+def write_immutable_json(path: Path, payload: Mapping[str, Any]) -> bool:
+    """Publish a JSON file once without overwriting an existing file.
+
+    Returns ``True`` when this call created the file, ``False`` when the target
+    already exists. The target directory must not be a symbolic link.
+    """
+    target = Path(path)
+    if target.parent.is_symlink():
+        raise CognitiveRunStoreError("checkpoint_directory_symlink_not_allowed")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists() or target.is_symlink():
+        return False
+    raw = json.dumps(
+        payload, sort_keys=True, indent=2, ensure_ascii=False
+    ).encode("utf-8")
+    if len(raw) > MAX_CHECKPOINT_BYTES:
+        raise CognitiveRunStoreError("checkpoint_size_limit_exceeded")
+    fd, temp_name = tempfile.mkstemp(
+        prefix=".tmp-checkpoint-", dir=str(target.parent)
+    )
+    temp_path = Path(temp_name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.link(temp_path, target)
+        except FileExistsError:
+            return False
+        except OSError as exc:
+            if getattr(exc, "errno", None) == errno.EEXIST:
+                return False
+            # Hard links are unavailable on some filesystems. Fall back to an
+            # exclusive create; the version file is still never overwritten.
+            flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+            try:
+                out_fd = os.open(str(target), flags, 0o600)
+            except FileExistsError:
+                return False
+            with os.fdopen(out_fd, "wb") as handle:
+                handle.write(raw)
+                handle.flush()
+                os.fsync(handle.fileno())
+        for directory in (target.parent, target.parent.parent):
+            try:
+                dir_fd = os.open(str(directory), os.O_RDONLY)
+            except OSError:
+                continue
+            try:
+                os.fsync(dir_fd)
+            except OSError:
+                pass
+            finally:
+                os.close(dir_fd)
+        return True
+    finally:
+        try:
+            temp_path.unlink()
+        except FileNotFoundError:
+            pass
+
+
+class FileCognitiveRunStore:
+    """Tenant-scoped immutable checkpoint store for cognitive runs."""
+
+    def __init__(
+        self,
+        repo_root: str | Path | None = None,
+        *,
+        base_path: str | Path | None = None,
+        clock: Any | None = None,
+    ) -> None:
+        if clock is not None and not callable(clock):
+            raise CognitiveRunStoreError("clock_invalid")
+        self.repo_root = (
+            Path(repo_root).resolve()
+            if repo_root is not None
+            else Path(__file__).resolve().parent.parent
+        )
+        self.base_path = (
+            Path(base_path)
+            if base_path is not None
+            else self.repo_root / "runtime" / "athena" / "cognitive_runs"
+        )
+        self._clock = clock
+
+    @staticmethod
+    def make_run_id(
+        tenant_id: str,
+        task_id: str,
+        discriminator: str | None = None,
+    ) -> str:
+        tenant = _tenant(tenant_id)
+        task = _text(task_id, "task_id", max_length=256)
+        disc = (
+            _text(discriminator, "discriminator", max_length=512)
+            if discriminator is not None
+            else "athena-cognitive-run"
+        )
+        digest = _digest({
+            "tenant_id": tenant,
+            "task_id": task,
+            "discriminator": disc,
+        })
+        return f"{RUN_ID_PREFIX}{digest[:32]}"
+
+    def _now(self, recorded_at: str | None) -> str:
+        if recorded_at is not None:
+            return _now(recorded_at)
+        if self._clock is not None:
+            value = self._clock()
+            if isinstance(value, datetime):
+                if value.tzinfo is None or value.utcoffset() is None:
+                    raise CognitiveRunStoreError("clock_must_be_timezone_aware")
+                return value.astimezone(timezone.utc).isoformat()
+            return _aware_timestamp(value, "recorded_at")
+        return _now(None)
+
+    def _tenant_dir(self, tenant_id: str) -> Path:
+        tenant = _tenant(tenant_id)
+        token = sha256(tenant.encode("utf-8")).hexdigest()[:24]
+        return self.base_path / f"tenant_{token}"
+
+    def _run_dir(self, tenant_id: str, cognitive_run_id: str) -> Path:
+        run_id = _run_id(cognitive_run_id)
+        token = sha256(run_id.encode("utf-8")).hexdigest()[:24]
+        return self._tenant_dir(tenant_id) / f"run_{token}"
+
+    def _checkpoint_path(
+        self, tenant_id: str, cognitive_run_id: str, version: int
+    ) -> Path:
+        version_number = _version_number(version, "checkpoint_version")
+        return self._run_dir(tenant_id, cognitive_run_id) / (
+            f"v{version_number:06d}.json"
+        )
+
+    def _reference(self, tenant_id: str, cognitive_run_id: str, version: int) -> str:
+        path = self._checkpoint_path(tenant_id, cognitive_run_id, version)
+        return path.relative_to(self.base_path).as_posix()
+
+    def _validate_engine_record(self, record: Any) -> dict[str, Any]:
+        if not isinstance(record, Mapping):
+            raise CognitiveRunStoreError("engine_record_invalid")
+        if record.get("schema_version") != ENGINE_SCHEMA_VERSION:
+            raise CognitiveRunStoreError("engine_record_schema_mismatch")
+        task_id = _text(record.get("task_id"), "task_id", max_length=256)
+        run_id = _text(record.get("run_id"), "engine_run_id", max_length=64)
+        if ENGINE_RUN_ID_PATTERN.fullmatch(run_id) is None:
+            raise CognitiveRunStoreError("engine_run_id_invalid")
+        revision = record.get("run_revision")
+        if (
+            isinstance(revision, bool)
+            or not isinstance(revision, int)
+            or revision < 1
+            or revision > 1000
+        ):
+            raise CognitiveRunStoreError("engine_run_revision_invalid")
+        status = _text(record.get("status"), "engine_run_status", max_length=64)
+        del status
+        lineage = record.get("run_lineage")
+        if (
+            not isinstance(lineage, list)
+            or not lineage
+            or len(lineage) > 64
+            or lineage[-1] != run_id
+            or not all(
+                isinstance(item, str)
+                and ENGINE_RUN_ID_PATTERN.fullmatch(item) is not None
+                for item in lineage
+            )
+        ):
+            raise CognitiveRunStoreError("engine_run_lineage_invalid")
+        parent = record.get("parent_run_id")
+        if parent is not None and (
+            not isinstance(parent, str)
+            or ENGINE_RUN_ID_PATTERN.fullmatch(parent) is None
+        ):
+            raise CognitiveRunStoreError("engine_parent_run_id_invalid")
+        stages = record.get("stages")
+        if not isinstance(stages, list) or len(stages) > 50:
+            raise CognitiveRunStoreError("engine_stages_invalid")
+        for stage in stages:
+            if not isinstance(stage, Mapping):
+                raise CognitiveRunStoreError("engine_stages_invalid")
+            _text(stage.get("stage"), "stage", max_length=64)
+            _text(stage.get("status"), "stage_status", max_length=64)
+        required_false_flags = (
+            "execution_ready",
+            "execution_performed",
+            "tasks_dispatched",
+            "tasks_scheduled",
+            "external_actions_performed",
+            "raw_media_persisted",
+            "private_chain_of_thought_persisted",
+            "approval_granted",
+            "policy_mutation",
+            "permission_expansion",
+            "production_promotion_allowed",
+        )
+        for field in required_false_flags:
+            if record.get(field) is not False:
+                raise CognitiveRunStoreError(
+                    f"engine_record_authority_invalid:{field}"
+                )
+        if record.get("execution_authority") != "none":
+            raise CognitiveRunStoreError("engine_record_authority_invalid")
+        if not isinstance(record.get("task_id"), str) or not task_id:
+            raise CognitiveRunStoreError("task_id_required")
+        try:
+            encoded = json.dumps(
+                record,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+        except (TypeError, ValueError):
+            raise CognitiveRunStoreError("engine_record_not_json_serializable") from None
+        if len(encoded) > MAX_RECORD_BYTES:
+            raise CognitiveRunStoreError("engine_record_size_limit_exceeded")
+        return json.loads(encoded.decode("utf-8"))
+
+    @staticmethod
+    def _stage_entries(record: Mapping[str, Any]) -> list[dict[str, Any]]:
+        revision = record["run_revision"]
+        return [
+            {
+                "run_revision": revision,
+                "stage": str(stage["stage"]).strip(),
+                "status": str(stage["status"]).strip(),
+                "stage_digest": _digest(stage),
+            }
+            for stage in record["stages"]
+        ]
+
+    @staticmethod
+    def _submission_digest(
+        *,
+        version: int,
+        tenant_id: str,
+        cognitive_run_id: str,
+        idempotency_key: str | None,
+        lifecycle_state: str,
+        recovery_state: Mapping[str, Any],
+        engine_record: Mapping[str, Any],
+    ) -> str:
+        return _digest({
+            "checkpoint_version": version,
+            "tenant_id": tenant_id,
+            "cognitive_run_id": cognitive_run_id,
+            "request_idempotency_key": idempotency_key,
+            "lifecycle_state": lifecycle_state,
+            "recovery_state": dict(recovery_state),
+            "engine_record": dict(engine_record),
+        })
+
+    def _validate_checkpoint(
+        self,
+        payload: Any,
+        *,
+        tenant_id: str,
+        cognitive_run_id: str,
+        expected_version: int,
+    ) -> dict[str, Any]:
+        if not isinstance(payload, Mapping):
+            raise CognitiveRunStoreError("checkpoint_invalid")
+        if payload.get("schema_version") != CHECKPOINT_SCHEMA_VERSION:
+            raise CognitiveRunStoreError("checkpoint_schema_mismatch")
+        version = payload.get("checkpoint_version")
+        if (
+            isinstance(version, bool)
+            or not isinstance(version, int)
+            or version != expected_version
+        ):
+            raise CognitiveRunStoreError("checkpoint_version_mismatch")
+        if payload.get("tenant_id") != tenant_id:
+            raise CognitiveRunStoreError("checkpoint_tenant_mismatch")
+        if payload.get("cognitive_run_id") != cognitive_run_id:
+            raise CognitiveRunStoreError("checkpoint_run_id_mismatch")
+        digest = payload.get("checkpoint_digest")
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise CognitiveRunStoreError("checkpoint_digest_missing")
+        body = {k: v for k, v in payload.items() if k != "checkpoint_digest"}
+        if _digest(body) != digest:
+            raise CognitiveRunStoreError("checkpoint_digest_mismatch")
+        lifecycle = payload.get("lifecycle_state")
+        if lifecycle not in LIFECYCLE_STATES:
+            raise CognitiveRunStoreError("checkpoint_lifecycle_invalid")
+        recovery = payload.get("recovery_state")
+        if not isinstance(recovery, Mapping):
+            raise CognitiveRunStoreError("checkpoint_recovery_state_invalid")
+        if recovery.get("execution_authority", "none") != "none":
+            raise CognitiveRunStoreError("checkpoint_recovery_authority_invalid")
+        record = self._validate_engine_record(payload.get("engine_record"))
+        if payload.get("engine_run_id") != record["run_id"]:
+            raise CognitiveRunStoreError("checkpoint_engine_run_id_mismatch")
+        if payload.get("engine_run_revision") != record["run_revision"]:
+            raise CognitiveRunStoreError("checkpoint_engine_revision_mismatch")
+        if payload.get("task_id") != record["task_id"]:
+            raise CognitiveRunStoreError("checkpoint_task_mismatch")
+        _aware_timestamp(payload.get("recorded_at"), "recorded_at")
+        previous = payload.get("previous_checkpoint_digest")
+        if version == 1:
+            if previous is not None:
+                raise CognitiveRunStoreError("checkpoint_chain_start_invalid")
+        elif not isinstance(previous, str) or len(previous) != 64:
+            raise CognitiveRunStoreError("checkpoint_previous_digest_invalid")
+        stage_history = payload.get("stage_history")
+        lifecycle_history = payload.get("lifecycle_history")
+        if (
+            not isinstance(stage_history, list)
+            or len(stage_history) > MAX_STAGE_HISTORY
+            or not all(isinstance(row, Mapping) for row in stage_history)
+        ):
+            raise CognitiveRunStoreError("checkpoint_stage_history_invalid")
+        if (
+            not isinstance(lifecycle_history, list)
+            or not lifecycle_history
+            or len(lifecycle_history) > MAX_LIFECYCLE_HISTORY
+            or not all(isinstance(row, Mapping) for row in lifecycle_history)
+        ):
+            raise CognitiveRunStoreError("checkpoint_lifecycle_history_invalid")
+        idempotency_key = payload.get("request_idempotency_key")
+        if idempotency_key is not None and (
+            not isinstance(idempotency_key, str)
+            or not idempotency_key.strip()
+            or len(idempotency_key) > 256
+        ):
+            raise CognitiveRunStoreError("checkpoint_idempotency_key_invalid")
+        expected_submission = self._submission_digest(
+            version=version,
+            tenant_id=tenant_id,
+            cognitive_run_id=cognitive_run_id,
+            idempotency_key=idempotency_key,
+            lifecycle_state=lifecycle,
+            recovery_state=recovery,
+            engine_record=record,
+        )
+        if payload.get("submission_digest") != expected_submission:
+            raise CognitiveRunStoreError("checkpoint_submission_digest_mismatch")
+        return dict(payload)
+
+    def _read_checkpoint_file(
+        self,
+        path: Path,
+        *,
+        tenant_id: str,
+        cognitive_run_id: str,
+        version: int,
+    ) -> dict[str, Any]:
+        if path.is_symlink() or not path.is_file():
+            raise CognitiveRunStoreError("checkpoint_file_invalid")
+        try:
+            if path.stat().st_size > MAX_CHECKPOINT_BYTES:
+                raise CognitiveRunStoreError("checkpoint_size_limit_exceeded")
+            raw = path.read_bytes()
+        except OSError:
+            raise CognitiveRunNotFound("cognitive_run_not_found") from None
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+        except (UnicodeError, ValueError):
+            raise CognitiveRunStoreError("checkpoint_invalid_json") from None
+        return self._validate_checkpoint(
+            payload,
+            tenant_id=tenant_id,
+            cognitive_run_id=cognitive_run_id,
+            expected_version=version,
+        )
+
+    def _read_chain(
+        self, tenant_id: str, cognitive_run_id: str
+    ) -> list[dict[str, Any]]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        if self.base_path.is_symlink():
+            raise CognitiveRunStoreError("run_store_symlink_not_allowed")
+        run_dir = self._run_dir(tenant, run_id)
+        if run_dir.is_symlink():
+            raise CognitiveRunStoreError("run_directory_symlink_not_allowed")
+        if not run_dir.is_dir():
+            raise CognitiveRunNotFound("cognitive_run_not_found")
+        versions: list[int] = []
+        for entry in run_dir.iterdir():
+            if entry.is_symlink():
+                raise CognitiveRunStoreError("checkpoint_symlink_not_allowed")
+            match = VERSION_FILE_PATTERN.fullmatch(entry.name)
+            if match is None:
+                continue
+            versions.append(int(match.group(1)))
+        versions.sort()
+        if not versions:
+            raise CognitiveRunNotFound("cognitive_run_not_found")
+        if versions != list(range(1, versions[-1] + 1)):
+            raise CognitiveRunStoreError("checkpoint_chain_gap")
+        if len(versions) > MAX_CHECKPOINTS_PER_RUN:
+            raise CognitiveRunStoreError("checkpoint_retention_limit_exceeded")
+        chain: list[dict[str, Any]] = []
+        for version in versions:
+            path = self._checkpoint_path(tenant, run_id, version)
+            checkpoint = self._read_checkpoint_file(
+                path,
+                tenant_id=tenant,
+                cognitive_run_id=run_id,
+                version=version,
+            )
+            if chain:
+                previous = chain[-1]
+                if checkpoint["previous_checkpoint_digest"] != previous["checkpoint_digest"]:
+                    raise CognitiveRunStoreError("checkpoint_chain_digest_mismatch")
+                if checkpoint["task_id"] != previous["task_id"]:
+                    raise CognitiveRunStoreError("checkpoint_chain_task_mismatch")
+                if checkpoint["engine_run_revision"] < previous["engine_run_revision"]:
+                    raise CognitiveRunStoreError("checkpoint_chain_revision_regressed")
+                if checkpoint["engine_run_revision"] == previous["engine_run_revision"]:
+                    if checkpoint["engine_record"] != previous["engine_record"]:
+                        raise CognitiveRunStoreError("checkpoint_same_revision_changed")
+                else:
+                    if (
+                        checkpoint["engine_run_revision"]
+                        != previous["engine_run_revision"] + 1
+                    ):
+                        raise CognitiveRunStoreError(
+                            "checkpoint_chain_revision_gap"
+                        )
+                    record = checkpoint["engine_record"]
+                    prior_record = previous["engine_record"]
+                    if record.get("parent_run_id") != prior_record["run_id"]:
+                        raise CognitiveRunStoreError("checkpoint_chain_parent_mismatch")
+                    prior_lineage = prior_record["run_lineage"]
+                    if (
+                        len(record["run_lineage"]) != len(prior_lineage) + 1
+                        or record["run_lineage"][:-1] != prior_lineage
+                    ):
+                        raise CognitiveRunStoreError("checkpoint_chain_lineage_mismatch")
+                prior_stages = previous["stage_history"]
+                if checkpoint["stage_history"][: len(prior_stages)] != prior_stages:
+                    raise CognitiveRunStoreError("checkpoint_stage_history_rewritten")
+            chain.append(checkpoint)
+        return chain
+
+    def _result(
+        self,
+        checkpoint: Mapping[str, Any],
+        *,
+        tenant_id: str,
+        cognitive_run_id: str,
+        created: bool,
+        idempotent_replay: bool,
+    ) -> dict[str, Any]:
+        version = checkpoint["checkpoint_version"]
+        return {
+            "schema_version": RESULT_SCHEMA_VERSION,
+            "created": created,
+            "idempotent_replay": idempotent_replay,
+            "checkpoint": dict(checkpoint),
+            "checkpoint_ref": self._reference(tenant_id, cognitive_run_id, version),
+            "execution_authority": "none",
+        }
+
+    def _build_checkpoint(
+        self,
+        *,
+        version: int,
+        previous: Mapping[str, Any] | None,
+        tenant_id: str,
+        cognitive_run_id: str,
+        engine_record: dict[str, Any],
+        lifecycle_state: str,
+        recovery_state: Mapping[str, Any],
+        event: str,
+        stage: str | None,
+        reason: str | None,
+        resolution: str | None,
+        evidence_ref: str | None,
+        idempotency_key: str | None,
+        recorded_at: str,
+    ) -> dict[str, Any]:
+        if previous is None:
+            stage_history = self._stage_entries(engine_record)
+            lifecycle_history: list[dict[str, Any]] = []
+            previous_digest = None
+        else:
+            prior_stages = list(previous["stage_history"])
+            if engine_record["run_revision"] == previous["engine_run_revision"]:
+                if engine_record != previous["engine_record"]:
+                    raise CognitiveRunConflict("same_revision_engine_record_changed")
+                stage_history = prior_stages
+            else:
+                stage_history = [*prior_stages, *self._stage_entries(engine_record)]
+            if len(stage_history) > MAX_STAGE_HISTORY:
+                raise CognitiveRunStoreError("stage_history_limit_exceeded")
+            lifecycle_history = list(previous["lifecycle_history"])
+            previous_digest = previous["checkpoint_digest"]
+        lifecycle_history.append({
+            "checkpoint_version": version,
+            "lifecycle_state": lifecycle_state,
+            "event": event,
+            "stage": stage,
+            "reason": reason,
+            "resolution": resolution,
+            "evidence_ref": evidence_ref,
+            "recorded_at": recorded_at,
+        })
+        if len(lifecycle_history) > MAX_LIFECYCLE_HISTORY:
+            raise CognitiveRunStoreError("lifecycle_history_limit_exceeded")
+        submission_digest = self._submission_digest(
+            version=version,
+            tenant_id=tenant_id,
+            cognitive_run_id=cognitive_run_id,
+            idempotency_key=idempotency_key,
+            lifecycle_state=lifecycle_state,
+            recovery_state=recovery_state,
+            engine_record=engine_record,
+        )
+        checkpoint: dict[str, Any] = {
+            "schema_version": CHECKPOINT_SCHEMA_VERSION,
+            "checkpoint_version": version,
+            "previous_checkpoint_digest": previous_digest,
+            "cognitive_run_id": cognitive_run_id,
+            "tenant_id": tenant_id,
+            "task_id": engine_record["task_id"],
+            "recorded_at": recorded_at,
+            "lifecycle_state": lifecycle_state,
+            "recovery_state": dict(recovery_state),
+            "engine_run_id": engine_record["run_id"],
+            "engine_run_revision": engine_record["run_revision"],
+            "engine_run_status": engine_record["status"],
+            "request_idempotency_key": idempotency_key,
+            "stage_history": stage_history,
+            "lifecycle_history": lifecycle_history,
+            "submission_digest": submission_digest,
+            "engine_record": engine_record,
+        }
+        checkpoint["checkpoint_digest"] = _digest(checkpoint)
+        return checkpoint
+
+    def _publish(
+        self,
+        *,
+        tenant_id: str,
+        cognitive_run_id: str,
+        version: int,
+        checkpoint: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        path = self._checkpoint_path(tenant_id, cognitive_run_id, version)
+        created = write_immutable_json(path, checkpoint)
+        if created:
+            return self._result(
+                checkpoint,
+                tenant_id=tenant_id,
+                cognitive_run_id=cognitive_run_id,
+                created=True,
+                idempotent_replay=False,
+            )
+        existing = self._read_checkpoint_file(
+            path,
+            tenant_id=tenant_id,
+            cognitive_run_id=cognitive_run_id,
+            version=version,
+        )
+        if existing["submission_digest"] == checkpoint["submission_digest"]:
+            return self._result(
+                existing,
+                tenant_id=tenant_id,
+                cognitive_run_id=cognitive_run_id,
+                created=False,
+                idempotent_replay=True,
+            )
+        raise CognitiveRunConflict("checkpoint_version_conflict")
+
+    def _check_continuation(
+        self,
+        *,
+        previous: Mapping[str, Any] | None,
+        engine_record: Mapping[str, Any],
+        allow_same_revision: bool,
+    ) -> None:
+        if previous is None:
+            return
+        same_revision = engine_record["run_revision"] == previous["engine_run_revision"]
+        if same_revision:
+            if engine_record != previous["engine_record"]:
+                raise CognitiveRunConflict("same_revision_engine_record_changed")
+            if not allow_same_revision:
+                raise CognitiveRunConflict("engine_run_revision_not_advanced")
+            return
+        if engine_record["run_revision"] != previous["engine_run_revision"] + 1:
+            raise CognitiveRunConflict("run_revision_conflict")
+        if engine_record.get("parent_run_id") != previous["engine_run_id"]:
+            raise CognitiveRunConflict("parent_run_id_mismatch")
+        prior_lineage = previous["engine_record"]["run_lineage"]
+        lineage = engine_record["run_lineage"]
+        if len(lineage) != len(prior_lineage) + 1 or lineage[:-1] != prior_lineage:
+            raise CognitiveRunConflict("run_lineage_conflict")
+
+    def append_checkpoint(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        expected_version: int,
+        engine_record: Mapping[str, Any],
+        *,
+        lifecycle_state: str | None = None,
+        idempotency_key: str | None = None,
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        expected = _version_number(expected_version, "expected_version", minimum=0)
+        record = self._validate_engine_record(engine_record)
+        if lifecycle_state is None:
+            lifecycle_state = (
+                "COMPLETED"
+                if record["status"] in {"COMPLETED", "PENDING_APPROVAL_REVIEW"}
+                else "ACTIVE"
+            )
+        if lifecycle_state not in {"ACTIVE", "COMPLETED"}:
+            raise CognitiveRunStoreError("checkpoint_lifecycle_transition_invalid")
+        key = None
+        if idempotency_key is not None:
+            key = _text(idempotency_key, "idempotency_key", max_length=256)
+        timestamp = self._now(recorded_at)
+
+        chain: list[dict[str, Any]] = []
+        try:
+            chain = self._read_chain(tenant, run_id)
+        except CognitiveRunNotFound:
+            chain = []
+        latest = chain[-1] if chain else None
+
+        if latest is not None:
+            if latest["lifecycle_state"] == "RETIRED":
+                raise CognitiveRunRetired("cognitive_run_retired")
+            if latest["lifecycle_state"] == "RECOVERY_REQUIRED":
+                raise CognitiveRunRecoveryRequired("cognitive_run_recovery_required")
+            if expected < latest["checkpoint_version"]:
+                replay_version = expected + 1
+                if replay_version <= latest["checkpoint_version"]:
+                    existing = next(
+                        row
+                        for row in chain
+                        if row["checkpoint_version"] == replay_version
+                    )
+                    submitted = self._submission_digest(
+                        version=replay_version,
+                        tenant_id=tenant,
+                        cognitive_run_id=run_id,
+                        idempotency_key=key,
+                        lifecycle_state=lifecycle_state,
+                        recovery_state={},
+                        engine_record=record,
+                    )
+                    if existing["submission_digest"] == submitted:
+                        return self._result(
+                            existing,
+                            tenant_id=tenant,
+                            cognitive_run_id=run_id,
+                            created=False,
+                            idempotent_replay=True,
+                        )
+                raise CognitiveRunConflict("stale_checkpoint_version")
+            if expected > latest["checkpoint_version"]:
+                raise CognitiveRunConflict("checkpoint_version_gap")
+            self._check_continuation(
+                previous=latest,
+                engine_record=record,
+                allow_same_revision=False,
+            )
+        elif expected != 0:
+            raise CognitiveRunConflict("checkpoint_version_gap")
+
+        version = expected + 1
+        if version > MAX_CHECKPOINTS_PER_RUN:
+            raise CognitiveRunStoreError("checkpoint_retention_limit_exceeded")
+        checkpoint = self._build_checkpoint(
+            version=version,
+            previous=latest,
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            engine_record=record,
+            lifecycle_state=lifecycle_state,
+            recovery_state={},
+            event="ENGINE_RECORD_CHECKPOINTED",
+            stage=None,
+            reason=None,
+            resolution=None,
+            evidence_ref=None,
+            idempotency_key=key,
+            recorded_at=timestamp,
+        )
+        return self._publish(
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            version=version,
+            checkpoint=checkpoint,
+        )
+
+    def _append_lifecycle_transition(
+        self,
+        *,
+        cognitive_run_id: str,
+        tenant_id: str,
+        expected_version: int,
+        lifecycle_state: str,
+        recovery_state: Mapping[str, Any],
+        event: str,
+        stage: str | None,
+        reason: str | None,
+        resolution: str | None,
+        evidence_ref: str | None,
+        recorded_at: str | None,
+    ) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        expected = _version_number(expected_version, "expected_version", minimum=1)
+        timestamp = self._now(recorded_at)
+        chain = self._read_chain(tenant, run_id)
+        latest = chain[-1]
+        if latest["checkpoint_version"] != expected:
+            raise CognitiveRunConflict("stale_checkpoint_version")
+        if latest["lifecycle_state"] == "RETIRED":
+            raise CognitiveRunRetired("cognitive_run_retired")
+        version = expected + 1
+        if version > MAX_CHECKPOINTS_PER_RUN:
+            raise CognitiveRunStoreError("checkpoint_retention_limit_exceeded")
+        engine_record = self._record_copy(latest["engine_record"])
+        checkpoint = self._build_checkpoint(
+            version=version,
+            previous=latest,
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            engine_record=engine_record,
+            lifecycle_state=lifecycle_state,
+            recovery_state=recovery_state,
+            event=event,
+            stage=stage,
+            reason=reason,
+            resolution=resolution,
+            evidence_ref=evidence_ref,
+            idempotency_key=None,
+            recorded_at=timestamp,
+        )
+        return self._publish(
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            version=version,
+            checkpoint=checkpoint,
+        )
+
+    @staticmethod
+    def _record_copy(record: Mapping[str, Any]) -> dict[str, Any]:
+        return json.loads(json.dumps(dict(record)))
+
+    def mark_interrupted(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        expected_version: int,
+        *,
+        stage: str,
+        reason: str = "process_interrupted",
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        expected = _version_number(expected_version, "expected_version", minimum=1)
+        stage_name = _text(stage, "stage", max_length=64)
+        reason_text = _text(reason, "reason", max_length=256)
+        timestamp = self._now(recorded_at)
+        chain = self._read_chain(tenant, run_id)
+        latest = chain[-1]
+        if latest["checkpoint_version"] != expected:
+            raise CognitiveRunConflict("stale_checkpoint_version")
+        if latest["lifecycle_state"] == "RETIRED":
+            raise CognitiveRunRetired("cognitive_run_retired")
+        if latest["lifecycle_state"] == "RECOVERY_REQUIRED":
+            raise CognitiveRunConflict("run_already_requires_reconciliation")
+        recovery_state = {
+            "state": "RECONCILIATION_REQUIRED",
+            "interrupted_stage": stage_name,
+            "stage_completion_known": False,
+            "reason": reason_text,
+            "recorded_at": timestamp,
+            "requires_evidence_for_resolution": True,
+            "previous_lifecycle_state": latest["lifecycle_state"],
+            "execution_authority": "none",
+        }
+        return self._append_lifecycle_transition(
+            cognitive_run_id=run_id,
+            tenant_id=tenant,
+            expected_version=expected,
+            lifecycle_state="RECOVERY_REQUIRED",
+            recovery_state=recovery_state,
+            event="STAGE_INTERRUPTED",
+            stage=stage_name,
+            reason=reason_text,
+            resolution=None,
+            evidence_ref=None,
+            recorded_at=timestamp,
+        )
+
+    def reconcile_interrupted(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        expected_version: int,
+        *,
+        resolution: str,
+        evidence_ref: str,
+        stage: str | None = None,
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        expected = _version_number(expected_version, "expected_version", minimum=1)
+        if resolution not in RECONCILIATION_RESOLUTIONS:
+            raise CognitiveRunStoreError("reconciliation_resolution_invalid")
+        evidence = _text(evidence_ref, "evidence_ref", max_length=512)
+        timestamp = self._now(recorded_at)
+        chain = self._read_chain(tenant, run_id)
+        latest = chain[-1]
+        if latest["checkpoint_version"] != expected:
+            raise CognitiveRunConflict("stale_checkpoint_version")
+        if latest["lifecycle_state"] != "RECOVERY_REQUIRED":
+            raise CognitiveRunStoreError("no_recovery_required")
+        recovery = latest["recovery_state"]
+        interrupted_stage = recovery.get("interrupted_stage")
+        if stage is not None:
+            requested_stage = _text(stage, "stage", max_length=64)
+            if requested_stage != interrupted_stage:
+                raise CognitiveRunStoreError("reconciliation_stage_mismatch")
+        previous_lifecycle = recovery.get("previous_lifecycle_state")
+        if previous_lifecycle not in {"ACTIVE", "COMPLETED"}:
+            previous_lifecycle = "ACTIVE"
+        stage_completed = resolution == "CONFIRMED_COMPLETED"
+        reconciliation_state = {
+            "state": "RECONCILED",
+            "interrupted_stage": interrupted_stage,
+            "resolution": resolution,
+            "stage_completion_known": True,
+            "stage_completed": stage_completed,
+            "evidence_ref": evidence,
+            "reconciled_at": timestamp,
+            "recovery_requires_review": False,
+            "execution_authority": "none",
+        }
+        return self._append_lifecycle_transition(
+            cognitive_run_id=run_id,
+            tenant_id=tenant,
+            expected_version=expected,
+            lifecycle_state=previous_lifecycle,
+            recovery_state=reconciliation_state,
+            event="INTERRUPTION_RECONCILED",
+            stage=interrupted_stage,
+            reason=None,
+            resolution=resolution,
+            evidence_ref=evidence,
+            recorded_at=timestamp,
+        )
+
+    def retire_run(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        expected_version: int,
+        *,
+        reason: str = "retention_lifecycle_retired",
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        expected = _version_number(expected_version, "expected_version", minimum=1)
+        reason_text = _text(reason, "reason", max_length=256)
+        timestamp = self._now(recorded_at)
+        chain = self._read_chain(tenant, run_id)
+        latest = chain[-1]
+        if latest["checkpoint_version"] != expected:
+            raise CognitiveRunConflict("stale_checkpoint_version")
+        if latest["lifecycle_state"] == "RETIRED":
+            raise CognitiveRunConflict("run_already_retired")
+        if latest["lifecycle_state"] == "RECOVERY_REQUIRED":
+            raise CognitiveRunRecoveryRequired("cognitive_run_recovery_required")
+        retirement_state = {
+            "state": "RETIRED",
+            "reason": reason_text,
+            "retired_at": timestamp,
+            "execution_authority": "none",
+        }
+        return self._append_lifecycle_transition(
+            cognitive_run_id=run_id,
+            tenant_id=tenant,
+            expected_version=expected,
+            lifecycle_state="RETIRED",
+            recovery_state=retirement_state,
+            event="RUN_RETIRED",
+            stage=None,
+            reason=reason_text,
+            resolution=None,
+            evidence_ref=None,
+            recorded_at=timestamp,
+        )
+
+    def load_latest(
+        self, cognitive_run_id: str, tenant_id: str
+    ) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        chain = self._read_chain(tenant, run_id)
+        return dict(chain[-1])
+
+    def load_checkpoint(
+        self, cognitive_run_id: str, tenant_id: str, version: int
+    ) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        version_number = _version_number(version, "checkpoint_version")
+        chain = self._read_chain(tenant, run_id)
+        if version_number > len(chain):
+            raise CognitiveRunNotFound("checkpoint_not_found")
+        return dict(chain[version_number - 1])
+
+    def resume_state(
+        self, cognitive_run_id: str, tenant_id: str
+    ) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        latest = self.load_latest(run_id, tenant)
+        version = latest["checkpoint_version"]
+        lifecycle = latest["lifecycle_state"]
+        recovery = latest["recovery_state"]
+        recovery_required = lifecycle == "RECOVERY_REQUIRED"
+        retired = lifecycle == "RETIRED"
+        if retired:
+            required_action = "run_retired"
+        elif recovery_required:
+            required_action = "reconcile_interrupted_stage"
+        else:
+            required_action = None
+        record = self._record_copy(latest["engine_record"])
+        record["durable_checkpoint"] = {
+            "schema_version": "athena.cognitive_run_checkpoint_ref.v1",
+            "cognitive_run_id": run_id,
+            "checkpoint_version": version,
+            "checkpoint_ref": self._reference(tenant, run_id, version),
+            "checkpoint_digest": latest["checkpoint_digest"],
+            "lifecycle_state": lifecycle,
+            "execution_authority": "none",
+        }
+        return {
+            "schema_version": RESUME_SCHEMA_VERSION,
+            "cognitive_run_id": run_id,
+            "tenant_id": tenant,
+            "task_id": latest["task_id"],
+            "checkpoint_version": version,
+            "checkpoint_digest": latest["checkpoint_digest"],
+            "checkpoint_ref": self._reference(tenant, run_id, version),
+            "lifecycle_state": lifecycle,
+            "recovery_state": dict(recovery),
+            "recovery_required": recovery_required,
+            "can_resume": (not recovery_required and not retired),
+            "required_action": required_action,
+            "stage_history_count": len(latest["stage_history"]),
+            "lifecycle_history_count": len(latest["lifecycle_history"]),
+            "engine_record": record,
+            "read_only": True,
+            "execution_authority": "none",
+        }
+
+    def list_runs(self, tenant_id: str) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        tenant_dir = self._tenant_dir(tenant)
+        if self.base_path.is_symlink():
+            raise CognitiveRunStoreError("run_store_symlink_not_allowed")
+        if tenant_dir.is_symlink():
+            raise CognitiveRunStoreError("tenant_directory_symlink_not_allowed")
+        if not tenant_dir.is_dir():
+            return {
+                "schema_version": LIST_SCHEMA_VERSION,
+                "tenant_id": tenant,
+                "runs": [],
+                "invalid_count": 0,
+                "invalid_runs": [],
+                "read_only": True,
+                "execution_authority": "none",
+            }
+        run_dirs = sorted(
+            (
+                entry
+                for entry in tenant_dir.iterdir()
+                if entry.is_dir() and not entry.is_symlink()
+            ),
+            key=lambda entry: entry.name,
+        )
+        runs: list[dict[str, Any]] = []
+        invalid: list[dict[str, Any]] = []
+        for run_dir in run_dirs:
+            if RUN_DIR_PATTERN.fullmatch(run_dir.name) is None:
+                continue
+            version_files = [
+                entry
+                for entry in run_dir.iterdir()
+                if VERSION_FILE_PATTERN.fullmatch(entry.name) is not None
+            ]
+            if not version_files:
+                continue
+            sample = next(
+                (
+                    entry
+                    for entry in sorted(version_files, key=lambda item: item.name)
+                    if entry.is_file() and not entry.is_symlink()
+                ),
+                None,
+            )
+            if sample is None:
+                invalid.append({"run_dir": run_dir.name, "reason": "empty_run_record"})
+                continue
+            try:
+                raw = json.loads(sample.read_text(encoding="utf-8"))
+                candidate_id = raw.get("cognitive_run_id")
+                latest = self.load_latest(candidate_id, tenant)
+            except (OSError, UnicodeError, ValueError, TypeError):
+                invalid.append({"run_dir": run_dir.name, "reason": "run_record_invalid"})
+                continue
+            runs.append({
+                "cognitive_run_id": latest["cognitive_run_id"],
+                "task_id": latest["task_id"],
+                "engine_run_id": latest["engine_run_id"],
+                "engine_run_revision": latest["engine_run_revision"],
+                "engine_run_status": latest["engine_run_status"],
+                "lifecycle_state": latest["lifecycle_state"],
+                "checkpoint_version": latest["checkpoint_version"],
+                "recorded_at": latest["recorded_at"],
+                "recovery_required": latest["lifecycle_state"] == "RECOVERY_REQUIRED",
+                "checkpoint_ref": self._reference(
+                    tenant,
+                    latest["cognitive_run_id"],
+                    latest["checkpoint_version"],
+                ),
+            })
+            if len(runs) >= MAX_RETURNED_RUNS:
+                break
+        return {
+            "schema_version": LIST_SCHEMA_VERSION,
+            "tenant_id": tenant,
+            "runs": runs,
+            "invalid_count": len(invalid),
+            "invalid_runs": invalid,
+            "read_only": True,
+            "execution_authority": "none",
+        }

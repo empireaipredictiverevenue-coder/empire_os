@@ -494,6 +494,7 @@ def test_memory_retrieval_api_preview_is_read_only_and_fails_closed():
     assert set(body["owners_queried"]) == {
         "economic_memory",
         "completion_task_memory",
+        "athena_verified_experience",
     }
     assert body["retrieved_at"] == "2026-12-28T12:00:00+00:00"
 

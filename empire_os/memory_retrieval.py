@@ -5,9 +5,12 @@ Composes existing canonical memory owners without creating a new store:
 - Economic Memory snapshot (``runtime/economic_memory/latest.json``,
   ``empire.economic_memory.v1``);
 - completion task-attempt memory
-  (``completion_task_memory.load_attempt_memory``).
+  (``completion_task_memory.load_attempt_memory``);
+- ATHENA verified-experience ledger adapter
+  (``experience_memory.load_verified_experiences``), tenant-scoped and
+  readable only for accepted, contradiction-free owner-verified outcomes.
 
-Both owner formats are transformed into typed memory candidates and every
+All owner formats are transformed into typed memory candidates and every
 candidate is re-checked through the existing ``agi_memory.review_memory_item``
 contract before it can be returned. Unverified or synthetic
 outcome-conditioned memory is never returned, and a caller cannot enable it.
@@ -384,6 +387,7 @@ def retrieve_memory(
     owner_rows: list[dict[str, Any]] = []
     accepted: list[dict[str, Any]] = []
     rejections: list[dict[str, Any]] = []
+    conflicts: list[dict[str, Any]] = []
     rejected_count = 0
 
     def collect(
@@ -403,7 +407,18 @@ def retrieve_memory(
             if not _matches_filters(candidate, validated):
                 continue
             considered += 1
-            review = review_memory_item(candidate["raw"])
+            pre_blockers = [
+                str(item)
+                for item in (candidate.get("pre_review_blockers") or [])
+                if str(item).strip()
+            ]
+            if pre_blockers:
+                review = {
+                    "accepted_for_retrieval": False,
+                    "blockers": pre_blockers,
+                }
+            else:
+                review = review_memory_item(candidate["raw"])
             if review.get("accepted_for_retrieval") is not True:
                 rejected_here += 1
                 rejected_count += 1
@@ -470,6 +485,41 @@ def retrieve_memory(
         completion_candidates,
     )
 
+    try:
+        from empire_os.experience_memory import (
+            LEDGER_SOURCE as EXPERIENCE_LEDGER_SOURCE,
+            load_verified_experiences,
+        )
+        experience_state = load_verified_experiences(
+            root,
+            tenant_id=scope_tenant,
+        )
+    except (ImportError, OSError, ValueError, TypeError):
+        experience_state = {
+            "status": "INVALID_HOLD",
+            "reason": "verified_experience_ledger_unavailable",
+            "candidates": [],
+            "conflicts": [],
+        }
+        EXPERIENCE_LEDGER_SOURCE = "runtime/athena/verified_experience"
+    if experience_state.get("status") == "AVAILABLE":
+        conflicts.extend(list(experience_state.get("conflicts") or []))
+        collect(
+            "athena_verified_experience",
+            EXPERIENCE_LEDGER_SOURCE,
+            "AVAILABLE",
+            None,
+            experience_state.get("candidates") or (),
+        )
+    else:
+        collect(
+            "athena_verified_experience",
+            EXPERIENCE_LEDGER_SOURCE,
+            str(experience_state.get("status") or "UNAVAILABLE"),
+            experience_state.get("reason"),
+            (),
+        )
+
     accepted.sort(
         key=lambda item: (
             str(item["memory_type"]),
@@ -520,6 +570,7 @@ def retrieve_memory(
         "truncated_count": truncated_count,
         "counts_by_type": counts_by_type,
         "rejections": rejections,
+        "conflicts": conflicts,
         "retrieval_only": True,
         "evidence_authenticity_verified": False,
         "retrieved_items_are_verified_facts": False,
