@@ -222,6 +222,7 @@ def run_rsi_lifecycle(
             "synthetic_only": evaluation.get("synthetic_only"),
             "independent_evaluator": evaluation.get("independent_evaluator"),
             "metrics": evaluation.get("metrics"),
+            "evidence_receipt": evaluation.get("evidence_receipt"),
         }
         result = evaluate_rsi_cycle(
             cycle,

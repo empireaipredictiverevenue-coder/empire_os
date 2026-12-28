@@ -56,6 +56,7 @@ jobs:
           tests/test_department_collaboration.py
           tests/test_human_principal_identity.py
           tests/test_authentik_oidc.py
+          tests/test_rsi_evidence_receipts.py
 
   frontend-build:
     name: ATHENA OpenUI production build
