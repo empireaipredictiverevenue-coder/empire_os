@@ -551,3 +551,84 @@ def test_metacognitive_review_rejects_untyped_claims_and_bad_criteria():
             result_id="answer-5", claims=[], available_evidence_refs=[],
             addressed_criteria=["not-required"],
         )
+
+
+def test_cognitive_feedback_loop_composes_attention_review_and_world_state():
+    from empire_os.agi_control_plane import compose_cognitive_feedback_loop
+
+    attention = {
+        "schema_version": "athena.cognitive_attention.v1",
+        "evaluated_at": "2026-12-28T00:00:00+00:00",
+        "ranked_candidates": [{
+            "candidate_id": "task-1", "objective": "Investigate model accuracy",
+            "attention_score": 0.8, "evidence_refs": ["ev-1"],
+        }],
+        "execution_authority": "none",
+    }
+    review = {
+        "schema_version": "athena.metacognitive_review.v1",
+        "result_id": "result-1", "review_state": "REVIEW_REQUIRED",
+        "issue_codes": ["low_confidence_claims"], "claims_verified": False,
+        "execution_authority": "none",
+    }
+    world = {
+        "schema_version": "athena.cognitive_world_state.v1",
+        "generated_at": "2026-12-28T00:00:01+00:00",
+        "source_evaluated_at": "2026-12-28T00:00:00+00:00",
+        "state": "EVIDENCE_PRESENT", "entities": [{"claims": [{"evidence_refs": ["ev-1"]}]}],
+        "conflicts": [], "unknowns": [], "requested_observations": [],
+        "execution_authority": "none", "persistence_performed": False,
+    }
+    result = compose_cognitive_feedback_loop(attention, review, world)
+    item = result["investigation_queue"][0]
+    assert item["candidate_id"] == "task-1"
+    assert item["linked_world_evidence_refs"] == ["ev-1"]
+    assert "low_confidence_claims" in item["reason_codes"]
+    assert item["measurement_plan_required"] is True
+    assert item["rsi_execution_authorized"] is False
+    assert result["execution_authority"] == "none"
+    assert result["persistence_performed"] is False
+
+
+def test_cognitive_feedback_loop_preserves_world_unknowns_and_conflicts():
+    from empire_os.agi_control_plane import compose_cognitive_feedback_loop
+
+    attention = {
+        "schema_version": "athena.cognitive_attention.v1", "evaluated_at": "2026-12-28T00:00:00+00:00",
+        "ranked_candidates": [{"candidate_id": "task-2", "evidence_refs": []}],
+        "execution_authority": "none",
+    }
+    review = {
+        "schema_version": "athena.metacognitive_review.v1", "result_id": "result-2",
+        "review_state": "HOLD", "issue_codes": ["unresolved_contradictions"],
+        "claims_verified": False, "execution_authority": "none",
+    }
+    world = {
+        "schema_version": "athena.cognitive_world_state.v1", "generated_at": "t2",
+        "source_evaluated_at": "t1", "state": "UNKNOWN", "entities": [],
+        "conflicts": [{"status": "UNRESOLVED_CONFLICT"}],
+        "unknowns": [{"kind": "no_supported_world_observations"}],
+        "requested_observations": [{"reason": "more evidence"}],
+        "execution_authority": "none", "persistence_performed": False,
+    }
+    result = compose_cognitive_feedback_loop(attention, review, world)
+    reasons = result["investigation_queue"][0]["reason_codes"]
+    assert "world_state_unresolved_conflicts" in reasons
+    assert "world_state_contains_unknowns" in reasons
+    assert "world_state_requests_additional_observations" in reasons
+    assert "candidate_world_evidence_link_not_established" in reasons
+
+
+def test_cognitive_feedback_loop_rejects_authority_or_schema_mismatch():
+    import pytest
+    from empire_os.agi_control_plane import compose_cognitive_feedback_loop
+
+    attention = {"schema_version": "wrong", "execution_authority": "none", "ranked_candidates": []}
+    review = {"schema_version": "athena.metacognitive_review.v1", "review_state": "HOLD", "claims_verified": False, "execution_authority": "none"}
+    world = {"schema_version": "athena.cognitive_world_state.v1", "execution_authority": "none", "persistence_performed": False}
+    with pytest.raises(ValueError, match="attention_plan_schema_mismatch"):
+        compose_cognitive_feedback_loop(attention, review, world)
+    attention["schema_version"] = "athena.cognitive_attention.v1"
+    attention["execution_authority"] = "GUARDED_EXECUTE"
+    with pytest.raises(ValueError, match="attention_plan_authority_invalid"):
+        compose_cognitive_feedback_loop(attention, review, world)
