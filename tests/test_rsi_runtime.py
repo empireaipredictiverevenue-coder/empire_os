@@ -10,7 +10,7 @@ def adapters(*, isolation=True, receipts=True, independent=True, durable=True):
     counter = {"candidate": 0}
 
     def observe(baseline):
-        return {"baseline_ref": baseline, "quality_signal": 0.6}
+        return {"baseline_ref": baseline, "observation_ref": f"observation:{baseline}", "quality_signal": 0.6}
 
     def diagnose(objective, observation):
         return {"weakness": "low_quality", "objective": objective}
@@ -20,11 +20,16 @@ def adapters(*, isolation=True, receipts=True, independent=True, durable=True):
         return {
             "artifact_ref": f"artifact:candidate-{counter['candidate']}",
             "candidate_scope": "adapter_candidate",
+            "baseline_ref": observation["baseline_ref"],
+            "observation_ref": observation["observation_ref"],
         }
 
     def experiment(candidate, observation):
         return {
             "isolation_verified": isolation,
+            "baseline_ref": observation["baseline_ref"],
+            "candidate_ref": candidate["artifact_ref"],
+            "experiment_ref": f"experiment:{candidate['artifact_ref']}",
             "shadow_passed": True,
             "shadow_ref": f"shadow:{candidate['artifact_ref']}",
         }
@@ -33,6 +38,9 @@ def adapters(*, isolation=True, receipts=True, independent=True, durable=True):
         n = counter["candidate"]
         return {
             "cycle_id": f"cycle-{n}",
+            "baseline_ref": experiment_result["baseline_ref"],
+            "candidate_ref": candidate["artifact_ref"],
+            "experiment_ref": experiment_result["experiment_ref"],
             "outcome_ref": f"outcome:{n}",
             "evaluation_ref": f"evaluation:{n}",
             "policy_review_ref": f"policy:{n}",
@@ -57,6 +65,9 @@ def adapters(*, isolation=True, receipts=True, independent=True, durable=True):
     def retain(result):
         return {
             "learning_ref": f"learning:{result['cycle_id']}",
+            "candidate_ref": result["candidate_ref"],
+            "baseline_ref": result["baseline_ref"],
+            "evaluation_ref": result["evidence"]["evaluation_ref"],
             "durable": durable,
             "verified": durable,
         }
