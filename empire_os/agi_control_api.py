@@ -123,7 +123,9 @@ class IntelligenceRouteRequest(BaseModel):
 
 
 def create_agi_control_router(
-    *, generation_service: AgiGenerationService | None = None,
+    *,
+    generation_service: AgiGenerationService | None = None,
+    rsi_adapters: RSIAdapters | None = None,
 ) -> APIRouter:
     router = APIRouter(
         prefix="/v1/agi-control",
