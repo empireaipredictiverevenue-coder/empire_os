@@ -607,6 +607,7 @@ def test_monitor_carries_existing_coder_verification_result_summary():
         "check_count": 2,
         "passed_check_count": 2,
         "failed_check_names": [],
+        "warning_count": 0,
         "verification_commands_present": True,
         "substantive_validation_present": True,
         "tests": ["tests/test_sample.py"],
