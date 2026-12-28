@@ -88,6 +88,111 @@ def _verify_verdict(job: Mapping[str, Any]) -> str | None:
     return value or None
 
 
+def _verification_result_summary(
+    job: Mapping[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Expose bounded, non-sensitive facts from the existing VERIFY job result."""
+    if not isinstance(job, Mapping):
+        return None
+    job_id = job.get("job_id")
+    if (
+        not isinstance(job_id, str)
+        or len(job_id) != 42
+        or not job_id.startswith("coder_job_")
+        or any(ch not in "0123456789abcdef" for ch in job_id[10:])
+    ):
+        return None
+    bucket = job.get("bucket")
+    status = str(job.get("status") or "").upper()
+    if (
+        bucket not in {"completed", "failed"}
+        or (bucket == "completed" and status != "COMPLETED")
+        or (bucket == "failed" and status != "FAILED")
+    ):
+        return None
+    updated_at = job.get("updated_at")
+    try:
+        updated = datetime.fromisoformat(
+            str(updated_at).replace("Z", "+00:00")
+        )
+    except ValueError:
+        return None
+    if updated.tzinfo is None or updated.utcoffset() is None:
+        return None
+    result = job.get("result")
+    report = result.get("verification") if isinstance(result, Mapping) else None
+    if not isinstance(report, Mapping):
+        return None
+    verdict = str(report.get("verdict") or "").strip().upper()
+    if verdict not in {"PASS", "PASS_WITH_WARNINGS", "FAIL", "TESTS_ONLY"}:
+        return None
+    checks = report.get("checks")
+    if not isinstance(checks, list) or len(checks) > 200:
+        return None
+    names: list[str] = []
+    failed: list[str] = []
+    passed_count = 0
+    commands_present = False
+    substantive_present = False
+    for check in checks:
+        if (
+            not isinstance(check, Mapping)
+            or not isinstance(check.get("name"), str)
+            or not check["name"].strip()
+            or type(check.get("passed")) is not bool
+        ):
+            return None
+        name = check["name"].strip()
+        names.append(name)
+        if check["passed"]:
+            passed_count += 1
+        else:
+            failed.append(name)
+        if name == "verification_commands_present" and check["passed"]:
+            commands_present = True
+        if name == "substantive_validation_present" and check["passed"]:
+            substantive_present = True
+    tests = job.get("tests") or []
+    if (
+        not isinstance(tests, list)
+        or len(tests) > 200
+        or any(
+            not isinstance(test, str)
+            or not test.startswith("tests/")
+            or ".." in test.replace("\\\\", "/").split("/")
+            or len(test) > 300
+            for test in tests
+        )
+    ):
+        return None
+    try:
+        report_bytes = json.dumps(
+            report, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False,
+        ).encode("utf-8")
+    except (TypeError, ValueError):
+        return None
+    report_hash = sha256(report_bytes).hexdigest()
+    return {
+        "schema_version": "empire.coder-verification-summary.v1",
+        "job_id": job_id,
+        "job_status": status,
+        "job_updated_at": updated.astimezone(timezone.utc).isoformat(),
+        "verdict": verdict,
+        "check_count": len(checks),
+        "passed_check_count": passed_count,
+        "failed_check_names": failed,
+        "verification_commands_present": commands_present,
+        "substantive_validation_present": substantive_present,
+        "tests": list(tests),
+        "report_sha256": report_hash,
+        "evidence_ref": f"coder_job:{job_id}:verification:{report_hash}",
+        "record_authenticity_verified": False,
+        "production_outcome_verified": False,
+        "execution_authority": "none",
+    }
+
+
 def _state_for(
     *,
     execution_class: str,
@@ -284,6 +389,9 @@ def refresh_completion_reconciliation(
                 ),
                 "verification_tests": (
                     job.get("tests") if job else []
+                ),
+                "verification_result_summary": (
+                    _verification_result_summary(job)
                 ),
                 "checklist_mutation_performed": False,
             })
