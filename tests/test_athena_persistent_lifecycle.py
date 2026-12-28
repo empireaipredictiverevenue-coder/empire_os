@@ -11,6 +11,7 @@ import pytest
 from empire_os.agi_control_plane import build_frontier_task_packet
 from empire_os.agi_memory import build_memory_query
 from empire_os.cognitive_engine import run_cognitive_engine
+from empire_os.cognitive_stage_leases import STAGE_PLAN
 from empire_os.cognitive_run_store import (
     CognitiveRunConflict,
     CognitiveRunNotFound,
@@ -350,6 +351,10 @@ def outcome_query(
     return query
 
 
+RUN_VERSION = len(STAGE_PLAN) + 2
+TWO_RUN_VERSIONS = 2 * RUN_VERSION
+
+
 def test_01_persistent_cognitive_run_recovers_after_service_restart(tmp_path):
     store = FileCognitiveRunStore(repo_root=tmp_path)
     first = run_cognitive_engine(
@@ -366,7 +371,7 @@ def test_01_persistent_cognitive_run_recovers_after_service_restart(tmp_path):
     reference = first["durable_checkpoint"]
     run_id = reference["cognitive_run_id"]
     assert run_id.startswith("athena-crun:")
-    assert reference["checkpoint_version"] == 1
+    assert reference["checkpoint_version"] == RUN_VERSION
     assert reference["lifecycle_state"] == "ACTIVE"
 
     second = run_cognitive_engine(
@@ -388,14 +393,14 @@ def test_01_persistent_cognitive_run_recovers_after_service_restart(tmp_path):
     assert second["run_revision"] == 2
     assert second["status"] == "PENDING_APPROVAL_REVIEW"
     assert second["persistence_performed"] is True
-    assert second["durable_checkpoint"]["checkpoint_version"] == 2
+    assert second["durable_checkpoint"]["checkpoint_version"] == TWO_RUN_VERSIONS
     assert second["durable_checkpoint"]["lifecycle_state"] == "PENDING_APPROVAL"
     assert second["execution_authority"] == "none"
     assert second["approval_granted"] is False
 
     reopened = FileCognitiveRunStore(repo_root=tmp_path)
     recovered = reopened.resume_state(run_id, "tenant-a")
-    assert recovered["checkpoint_version"] == 2
+    assert recovered["checkpoint_version"] == TWO_RUN_VERSIONS
     assert recovered["recovery_required"] is False
     assert recovered["can_resume"] is True
     assert recovered["lifecycle_state"] == "PENDING_APPROVAL"
@@ -424,7 +429,7 @@ def test_01_persistent_cognitive_run_recovers_after_service_restart(tmp_path):
     )
     external_state = json.loads(cross_process.stdout.strip())
     assert external_state == {
-        "version": 2,
+        "version": TWO_RUN_VERSIONS,
         "digest": recovered["checkpoint_digest"],
         "lifecycle": "PENDING_APPROVAL",
     }
@@ -432,7 +437,7 @@ def test_01_persistent_cognitive_run_recovers_after_service_restart(tmp_path):
     assert recovered_record["run_revision"] == 2
     assert recovered_record["run_lineage"] == [first["run_id"], second["run_id"]]
     assert recovered_record["task_id"] == "athena-persistent-1"
-    assert recovered_record["durable_checkpoint"]["checkpoint_version"] == 2
+    assert recovered_record["durable_checkpoint"]["checkpoint_version"] == TWO_RUN_VERSIONS
     assert recovered_record["durable_checkpoint"]["checkpoint_digest"] == (
         second["durable_checkpoint"]["checkpoint_digest"]
     )
@@ -440,8 +445,22 @@ def test_01_persistent_cognitive_run_recovers_after_service_restart(tmp_path):
     v1 = reopened.load_checkpoint(run_id, "tenant-a", 1)
     v2 = reopened.load_checkpoint(run_id, "tenant-a", 2)
     assert v1["checkpoint_version"] == 1
+    assert v1["engine_record"]["status"] == "IN_PROGRESS"
     assert v2["previous_checkpoint_digest"] == v1["checkpoint_digest"]
-    stage_history = v2["stage_history"]
+    assert v1["lifecycle_history"][0]["event"] == "RUN_INITIALIZED"
+    assert v1["stage_history"] == []
+    assert v2["lifecycle_history"][-1]["event"] == "STAGE_CHECKPOINT_RECORDED"
+    assert v2["lifecycle_history"][-1]["stage"] == "intake"
+    assert v2["stage_history"] == []
+    first_final = reopened.load_checkpoint(run_id, "tenant-a", RUN_VERSION)
+    assert first_final["lifecycle_history"][-1]["event"] == "ENGINE_RECORD_CHECKPOINTED"
+    assert [
+        row["event"] for row in first_final["lifecycle_history"][1:-1]
+    ] == ["STAGE_CHECKPOINT_RECORDED"] * len(STAGE_PLAN)
+    assert len(first_final["stage_history"]) == len(STAGE_PLAN)
+    second_final = reopened.load_checkpoint(run_id, "tenant-a", TWO_RUN_VERSIONS)
+    stage_history = second_final["stage_history"]
+    assert len(stage_history) == 2 * len(STAGE_PLAN)
     assert any(
         row["stage"] == "option_deliberation" and row["status"] == "AWAITING_INPUT"
         for row in stage_history
@@ -451,14 +470,16 @@ def test_01_persistent_cognitive_run_recovers_after_service_restart(tmp_path):
         and row["status"] == "INDEPENDENT_EVIDENCE_RECORDED_PENDING_APPROVAL"
         for row in stage_history
     )
-    assert v2["lifecycle_history"][0]["event"] == "ENGINE_RECORD_CHECKPOINTED"
+    assert second_final["lifecycle_history"][-1]["event"] == "ENGINE_RECORD_CHECKPOINTED"
     listing = reopened.list_runs("tenant-a")
     assert listing["invalid_count"] == 0
     assert len(listing["runs"]) == 1
     assert listing["runs"][0]["cognitive_run_id"] == run_id
-    assert listing["runs"][0]["checkpoint_version"] == 2
+    assert listing["runs"][0]["checkpoint_version"] == TWO_RUN_VERSIONS
 
-    retired = reopened.retire_run(run_id, "tenant-a", 2, reason="test_retention")
+    retired = reopened.retire_run(
+        run_id, "tenant-a", TWO_RUN_VERSIONS, reason="test_retention"
+    )
     assert retired["checkpoint"]["lifecycle_state"] == "RETIRED"
     after_retire = reopened.resume_state(run_id, "tenant-a")
     assert after_retire["can_resume"] is False
@@ -483,7 +504,7 @@ def test_02_idempotent_continuation_does_not_duplicate_stages(tmp_path):
         tenant_id="tenant-a",
         request_idempotency_key="idem-one",
     )
-    assert replay_first["durable_checkpoint"]["checkpoint_version"] == 1
+    assert replay_first["durable_checkpoint"]["checkpoint_version"] == RUN_VERSION
     assert replay_first["durable_checkpoint"]["created"] is False
     assert replay_first["durable_checkpoint"]["idempotent_replay"] is True
 
@@ -504,7 +525,7 @@ def test_02_idempotent_continuation_does_not_duplicate_stages(tmp_path):
         tenant_id="tenant-a",
     )
     second = run_cognitive_engine(**continuation)
-    assert second["durable_checkpoint"]["checkpoint_version"] == 2
+    assert second["durable_checkpoint"]["checkpoint_version"] == TWO_RUN_VERSIONS
     assert second["durable_checkpoint"]["created"] is True
     assert second["durable_checkpoint"]["idempotent_replay"] is False
     run_id = first["durable_checkpoint"]["cognitive_run_id"]
@@ -514,13 +535,13 @@ def test_02_idempotent_continuation_does_not_duplicate_stages(tmp_path):
 
     repeated = run_cognitive_engine(**continuation)
     after = store.load_latest(run_id, "tenant-a")
-    assert repeated["durable_checkpoint"]["checkpoint_version"] == 2
+    assert repeated["durable_checkpoint"]["checkpoint_version"] == TWO_RUN_VERSIONS
     assert repeated["durable_checkpoint"]["created"] is False
     assert repeated["durable_checkpoint"]["idempotent_replay"] is True
     assert repeated["durable_checkpoint"]["checkpoint_digest"] == (
         second["durable_checkpoint"]["checkpoint_digest"]
     )
-    assert after["checkpoint_version"] == 2
+    assert after["checkpoint_version"] == TWO_RUN_VERSIONS
     assert len(after["stage_history"]) == before_stage_count
     assert len(after["lifecycle_history"]) == before_lifecycle_count
     assert after["engine_run_revision"] == 2
@@ -532,7 +553,9 @@ def test_02_idempotent_continuation_does_not_duplicate_stages(tmp_path):
     version_files = sorted(
         path.name for path in run_dir.iterdir() if path.name.startswith("v")
     )
-    assert version_files == ["v000001.json", "v000002.json"]
+    assert version_files == [
+        f"v{index:06d}.json" for index in range(1, TWO_RUN_VERSIONS + 1)
+    ]
     completed_decision_rows = [
         row
         for row in after["stage_history"]
@@ -554,7 +577,7 @@ def test_02_idempotent_continuation_does_not_duplicate_stages(tmp_path):
     )
     assert wall_replay["durable_checkpoint"]["created"] is False
     assert wall_replay["durable_checkpoint"]["idempotent_replay"] is True
-    assert wall_replay["durable_checkpoint"]["checkpoint_version"] == 1
+    assert wall_replay["durable_checkpoint"]["checkpoint_version"] == RUN_VERSION
     assert wall_replay["durable_checkpoint"]["cognitive_run_id"] == (
         wall_first["durable_checkpoint"]["cognitive_run_id"]
     )
@@ -588,10 +611,11 @@ def test_03_concurrent_competing_updates_reject_stale_writer(tmp_path):
     assert conflicts[0] in {
         "checkpoint_version_conflict",
         "stale_checkpoint_version",
+        "provisional_run_requires_recovery",
     }
     latest = store.load_latest(run_id, "tenant-a")
     winner = results[0]
-    assert latest["checkpoint_version"] == 2
+    assert latest["checkpoint_version"] == TWO_RUN_VERSIONS
     assert latest["engine_run_revision"] == 2
     assert latest["checkpoint_digest"] == (
         winner["durable_checkpoint"]["checkpoint_digest"]
@@ -615,10 +639,10 @@ def test_03_concurrent_competing_updates_reject_stale_writer(tmp_path):
     )
     with pytest.raises(
         CognitiveRunConflict,
-        match="stale_checkpoint_version|checkpoint_version_conflict",
+        match="stale_checkpoint_version|checkpoint_version_conflict|provisional_run_requires_recovery",
     ):
         run_cognitive_engine(**stale)
-    assert store.load_latest(run_id, "tenant-a")["checkpoint_version"] == 2
+    assert store.load_latest(run_id, "tenant-a")["checkpoint_version"] == TWO_RUN_VERSIONS
 
 
 def test_04_interrupted_stage_requires_explicit_reconciliation(tmp_path):
@@ -627,12 +651,12 @@ def test_04_interrupted_stage_requires_explicit_reconciliation(tmp_path):
     interrupted = store.mark_interrupted(
         run_id,
         "tenant-a",
-        1,
+        RUN_VERSION,
         stage="option_deliberation",
         reason="process_interrupted",
         recorded_at=EVAL,
     )
-    assert interrupted["checkpoint"]["checkpoint_version"] == 2
+    assert interrupted["checkpoint"]["checkpoint_version"] == RUN_VERSION + 1
     assert interrupted["checkpoint"]["lifecycle_state"] == "RECOVERY_REQUIRED"
     recovery = interrupted["checkpoint"]["recovery_state"]
     assert recovery["state"] == "RECONCILIATION_REQUIRED"
@@ -642,8 +666,8 @@ def test_04_interrupted_stage_requires_explicit_reconciliation(tmp_path):
     assert pending["recovery_required"] is True
     assert pending["can_resume"] is False
     assert pending["required_action"] == "reconcile_interrupted_stage"
-    v1 = store.load_checkpoint(run_id, "tenant-a", 1)
-    v2 = store.load_checkpoint(run_id, "tenant-a", 2)
+    v1 = store.load_checkpoint(run_id, "tenant-a", RUN_VERSION)
+    v2 = store.load_checkpoint(run_id, "tenant-a", RUN_VERSION + 1)
     assert v2["stage_history"] == v1["stage_history"]
     assert pending["engine_record"]["stages"] == v1["engine_record"]["stages"]
     assert any(
@@ -667,13 +691,13 @@ def test_04_interrupted_stage_requires_explicit_reconciliation(tmp_path):
     reconciled = store.reconcile_interrupted(
         run_id,
         "tenant-a",
-        2,
+        RUN_VERSION + 1,
         resolution="CONFIRMED_NOT_COMPLETED",
         evidence_ref="recovery:check:1",
         stage="option_deliberation",
         recorded_at=EVAL,
     )
-    assert reconciled["checkpoint"]["checkpoint_version"] == 3
+    assert reconciled["checkpoint"]["checkpoint_version"] == RUN_VERSION + 2
     assert reconciled["checkpoint"]["lifecycle_state"] == "ACTIVE"
     reconciled_state = reconciled["checkpoint"]["recovery_state"]
     assert reconciled_state["state"] == "RECONCILED"
@@ -683,15 +707,20 @@ def test_04_interrupted_stage_requires_explicit_reconciliation(tmp_path):
     ready = store.resume_state(run_id, "tenant-a")
     assert ready["recovery_required"] is False
     assert ready["can_resume"] is True
-    assert ready["lifecycle_history_count"] == 3
     events = [
         row["event"] for row in store.load_latest(run_id, "tenant-a")["lifecycle_history"]
     ]
-    assert events == [
+    assert len(events) == RUN_VERSION + 2
+    assert ready["lifecycle_history_count"] == RUN_VERSION + 2
+    assert events[-3:] == [
         "ENGINE_RECORD_CHECKPOINTED",
         "STAGE_INTERRUPTED",
         "INTERRUPTION_RECONCILED",
     ]
+    assert events[0] == "RUN_INITIALIZED"
+    assert events[1:RUN_VERSION - 1] == [
+        "STAGE_CHECKPOINT_RECORDED"
+    ] * len(STAGE_PLAN)
 
     continued = run_cognitive_engine(
         options=make_options(),
@@ -702,7 +731,10 @@ def test_04_interrupted_stage_requires_explicit_reconciliation(tmp_path):
         tenant_id="tenant-a",
     )
     assert continued["run_revision"] == 2
-    assert continued["durable_checkpoint"]["checkpoint_version"] == 4
+    assert (
+        continued["durable_checkpoint"]["checkpoint_version"]
+        == RUN_VERSION + 2 + RUN_VERSION
+    )
     assert continued["durable_checkpoint"]["lifecycle_state"] == "ACTIVE"
     assert continued["status"] == "AWAITING_INDEPENDENT_VERIFICATION"
     latest = store.load_latest(run_id, "tenant-a")

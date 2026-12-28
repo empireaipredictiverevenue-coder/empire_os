@@ -35,7 +35,7 @@ CREATE TABLE public.athena_cognitive_runs (
     CHECK (cognitive_run_id ~ '^athena-crun:[0-9a-f]{32}$'),
   task_id text NOT NULL CHECK (btrim(task_id) <> '' AND length(task_id) <= 256),
   latest_checkpoint_version integer NOT NULL
-    CHECK (latest_checkpoint_version BETWEEN 1 AND 128),
+    CHECK (latest_checkpoint_version BETWEEN 1 AND 512),
   lifecycle_state text NOT NULL
     CHECK (lifecycle_state IN ('ACTIVE', 'PENDING_APPROVAL', 'COMPLETED', 'RECOVERY_REQUIRED', 'RETIRED')),
   checkpoint_digest text NOT NULL CHECK (checkpoint_digest ~ '^[0-9a-f]{64}$'),
@@ -47,7 +47,7 @@ CREATE TABLE public.athena_cognitive_runs (
 CREATE TABLE public.athena_cognitive_run_checkpoints (
   tenant_id text NOT NULL,
   cognitive_run_id text NOT NULL,
-  checkpoint_version integer NOT NULL CHECK (checkpoint_version BETWEEN 1 AND 128),
+  checkpoint_version integer NOT NULL CHECK (checkpoint_version BETWEEN 1 AND 512),
   checkpoint_digest text NOT NULL CHECK (checkpoint_digest ~ '^[0-9a-f]{64}$'),
   previous_checkpoint_digest text
     CHECK (previous_checkpoint_digest IS NULL OR previous_checkpoint_digest ~ '^[0-9a-f]{64}$'),
@@ -146,7 +146,7 @@ DECLARE
   v_sub text := p_checkpoint->>'submission_digest';
   v_life text := p_checkpoint->>'lifecycle_state';
 BEGIN
-  IF p_expected_version IS NULL OR p_expected_version < 0 OR v_version > 128 THEN
+  IF p_expected_version IS NULL OR p_expected_version < 0 OR v_version > 512 THEN
     RAISE EXCEPTION 'checkpoint_version_invalid';
   END IF;
   IF p_checkpoint IS NULL OR jsonb_typeof(p_checkpoint) <> 'object' THEN
@@ -282,6 +282,7 @@ DECLARE
   v_digest text := p_event->>'event_digest';
   v_prev text := p_event->>'previous_event_digest';
   v_status text := p_event->>'status';
+  v_lease_epoch integer := 1;
 BEGIN
   IF p_expected_version IS NULL OR p_expected_version < 0 OR v_version > 200 THEN
     RAISE EXCEPTION 'stage_lease_version_invalid';
@@ -298,10 +299,21 @@ BEGIN
     RAISE EXCEPTION 'stage_lease_event_invalid';
   END IF;
   PERFORM 1 FROM public.athena_cognitive_runs
-    WHERE tenant_id = p_tenant_id AND cognitive_run_id = p_cognitive_run_id;
+    WHERE tenant_id = p_tenant_id AND cognitive_run_id = p_cognitive_run_id
+    FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'cognitive_run_not_found';
   END IF;
+  SELECT COALESCE(max((h->>'checkpoint_version')::integer), 1)
+    INTO v_lease_epoch
+    FROM public.athena_cognitive_run_checkpoints c,
+         LATERAL jsonb_array_elements(
+           COALESCE(c.checkpoint->'lifecycle_history', '[]'::jsonb)
+         ) h
+   WHERE c.tenant_id = p_tenant_id
+     AND c.cognitive_run_id = p_cognitive_run_id
+     AND h->>'event' IN ('RUN_INITIALIZED', 'RUN_RESTARTED')
+     AND h->>'checkpoint_version' ~ '^[0-9]+$';
   SELECT * INTO v_existing FROM public.athena_cognitive_stage_lease_events
     WHERE tenant_id = p_tenant_id AND cognitive_run_id = p_cognitive_run_id
       AND lease_id = p_lease_id AND lease_version = v_version;
@@ -311,6 +323,28 @@ BEGIN
   IF p_expected_version = 0 THEN
     IF v_prev IS NOT NULL THEN
       RAISE EXCEPTION 'stage_lease_chain_start_invalid';
+    END IF;
+    IF v_status = 'ACTIVE' THEN
+      IF EXISTS (
+        SELECT 1
+          FROM public.athena_cognitive_stage_lease_events e
+         WHERE e.tenant_id = p_tenant_id
+           AND e.cognitive_run_id = p_cognitive_run_id
+           AND e.event->>'stage' = p_event->>'stage'
+           AND e.event->>'status' = 'ACTIVE'
+           AND e.event->>'engine_run_revision' = p_event->>'engine_run_revision'
+           AND e.event->>'checkpoint_version' ~ '^[0-9]+$'
+           AND (e.event->>'checkpoint_version')::integer >= v_lease_epoch
+           AND e.lease_version = (
+             SELECT max(e2.lease_version)
+               FROM public.athena_cognitive_stage_lease_events e2
+              WHERE e2.tenant_id = e.tenant_id
+                AND e2.cognitive_run_id = e.cognitive_run_id
+                AND e2.lease_id = e.lease_id
+           )
+      ) THEN
+        RAISE EXCEPTION 'stage_lease_conflict';
+      END IF;
     END IF;
   ELSE
     SELECT * INTO v_latest FROM public.athena_cognitive_stage_lease_events

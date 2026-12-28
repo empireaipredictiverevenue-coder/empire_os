@@ -86,6 +86,7 @@ class EmpireDbCognitiveRunStore(FileCognitiveRunStore):
             if reason in {
                 "stale_stage_lease_version",
                 "stage_lease_version_conflict",
+                "stage_lease_conflict",
             }:
                 raise StageLeaseConflict(reason) from None
             if reason in {
@@ -108,6 +109,16 @@ class EmpireDbCognitiveRunStore(FileCognitiveRunStore):
             raise CognitiveRunStorageError("cognitive_run_persistence_failed") from None
         except Exception:
             raise CognitiveRunStorageError("cognitive_run_persistence_failed") from None
+
+    def _acquire_stage_claim(self, **_kwargs: Any) -> None:
+        """Canonical RPC serializes active stage claims under the run row lock."""
+        return None
+
+    def release_orphan_stage_claims(
+        self, tenant_id: str, cognitive_run_id: str
+    ) -> dict[str, Any]:
+        """Database adapter has no local stage-claim files to release."""
+        return {"released_count": 0, "execution_authority": "none"}
 
     def _reference(self, tenant_id: str, cognitive_run_id: str, version: int) -> str:
         tenant = _tenant(tenant_id)
@@ -158,7 +169,12 @@ class EmpireDbCognitiveRunStore(FileCognitiveRunStore):
                     == previous["engine_run_revision"]
                 ):
                     if checkpoint["engine_record"] != previous["engine_record"]:
-                        raise CognitiveRunStoreError("checkpoint_same_revision_changed")
+                        if not self._is_provisional_finalization(
+                            previous, checkpoint
+                        ):
+                            raise CognitiveRunStoreError(
+                                "checkpoint_same_revision_changed"
+                            )
                 else:
                     if (
                         checkpoint["engine_run_revision"]

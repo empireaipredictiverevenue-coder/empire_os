@@ -28,6 +28,19 @@ from empire_os.cognitive_deliberation import (
     generate_strategies,
 )
 from empire_os.cognitive_planner import build_deliberative_plan
+from empire_os.cognitive_run_store import (
+    CognitiveRunConflict,
+    CognitiveRunNotFound,
+    CognitiveRunRecoveryRequired,
+    CognitiveRunRetired,
+    CognitiveRunStoreError,
+    FINAL_ENGINE_STATUSES,
+    PROVISIONAL_ENGINE_STATUS,
+)
+from empire_os.cognitive_stage_leases import (
+    CognitiveStageLeaseSession,
+    STAGE_PLAN,
+)
 from empire_os.cognitive_world_state import build_cognitive_world_state
 from empire_os.intelligence_context import build_intelligence_context
 from empire_os.reasoning_quality import evaluate_reasoning_quality
@@ -365,6 +378,9 @@ def run_cognitive_engine(
     checkpoint_expected_version: int | None = None,
     cognitive_run_id: str | None = None,
     request_idempotency_key: str | None = None,
+    stage_lease_seconds: int = 300,
+    stage_heartbeat_interval_seconds: int | None = None,
+    stage_worker_id: str | None = None,
 ) -> dict[str, Any]:
     """Run or continue one explicit-state ATHENA cognitive lifecycle.
 
@@ -413,6 +429,37 @@ def run_cognitive_engine(
             or len(request_idempotency_key) > 256
         ):
             raise ValueError("request_idempotency_key_invalid")
+        if (
+            isinstance(stage_lease_seconds, bool)
+            or not isinstance(stage_lease_seconds, int)
+            or stage_lease_seconds < 30
+            or stage_lease_seconds > 3600
+        ):
+            raise ValueError("stage_lease_seconds_invalid")
+        if stage_heartbeat_interval_seconds is None:
+            heartbeat_interval_seconds = max(1, stage_lease_seconds // 3)
+        elif (
+            isinstance(stage_heartbeat_interval_seconds, bool)
+            or not isinstance(stage_heartbeat_interval_seconds, int)
+            or stage_heartbeat_interval_seconds < 1
+            or stage_heartbeat_interval_seconds >= stage_lease_seconds
+        ):
+            raise ValueError("stage_heartbeat_interval_seconds_invalid")
+        else:
+            heartbeat_interval_seconds = stage_heartbeat_interval_seconds
+        if stage_worker_id is None:
+            resolved_worker_id = f"athena-engine:{agent_id}"[:256]
+        elif (
+            not isinstance(stage_worker_id, str)
+            or not stage_worker_id.strip()
+            or len(stage_worker_id.strip()) > 256
+        ):
+            raise ValueError("stage_worker_id_invalid")
+        else:
+            resolved_worker_id = stage_worker_id.strip()
+    else:
+        heartbeat_interval_seconds = 100
+        resolved_worker_id = f"athena-engine:{agent_id}"[:256]
     if inference_service is not None and not callable(
         getattr(inference_service, "structured_complete", None)
     ):
@@ -493,53 +540,78 @@ def run_cognitive_engine(
     if previous is not None and _run_digest(packet) != _run_digest(previous["task_packet"]):
         raise ValueError("previous_run_state_task_mismatch")
 
+    previous_ref = None
+    if isinstance(previous_run_state, Mapping):
+        candidate_ref = previous_run_state.get("durable_checkpoint")
+        if isinstance(candidate_ref, Mapping):
+            previous_ref = candidate_ref
+    request_input_digest = _run_digest({
+        "task_packet": packet,
+        "options": list(options or []),
+        "observations": list(observations or []),
+        "fusion_result": fusion_result,
+        "world_state": world_state,
+        "available_specialists": list(available_specialists or []),
+        "granted_capabilities": list(granted_capabilities or []),
+        "authority_mode": authority_mode,
+        "approval_present": approval_present,
+        "agent_id": agent_id,
+        "evaluated_at": evaluated_at,
+        "source_reliability": source_reliability,
+        "specialist_source": specialist_source,
+        "memory_source": memory_source,
+        "memory_tenant_id": memory_tenant_id,
+        "verification_evidence": list(verification_evidence or []),
+        "verification_evidence_source": verification_evidence_source,
+        "completion_snapshot": completion_snapshot,
+        "previous_run": (
+            None
+            if previous is None
+            else {
+                "run_id": previous["run_id"],
+                "revision": previous["revision"],
+                "durable_checkpoint": (
+                    None
+                    if previous_ref is None
+                    else {
+                        "cognitive_run_id": previous_ref.get("cognitive_run_id"),
+                        "checkpoint_version": previous_ref.get("checkpoint_version"),
+                        "checkpoint_digest": previous_ref.get("checkpoint_digest"),
+                    }
+                ),
+            }
+        ),
+        "inference_source": inference_source,
+        "inference_service_type": (
+            None
+            if inference_service is None
+            else type(inference_service).__name__
+        ),
+    })
+
     obs_rows = list(observations or [])
     if world_state is not None and (obs_rows or fusion_result is not None):
         raise ValueError("ambiguous_world_state_inputs")
     if obs_rows and fusion_result is not None:
         raise ValueError("ambiguous_fusion_inputs")
+    if len(obs_rows) > 500:
+        raise ValueError("observations_limit_exceeded")
+    option_rows = list(options or [])
+    if len(option_rows) > 50:
+        raise ValueError("options_limit_exceeded")
+    specialits = list(available_specialists or [])
+    if len(specialits) > 100:
+        raise ValueError("available_specialists_limit_exceeded")
+    grants = list(granted_capabilities or [])
+    if len(grants) > 50:
+        raise ValueError("granted_capabilities_limit_exceeded")
 
     capabilities_used = ["agi_control_plane.build_frontier_task_packet"] if objective_input is not None else []
 
     fusion_trace: dict[str, Any] | None = None
     world: dict[str, Any] | None = None
     perception_status = "NOT_SUPPLIED"
-    if obs_rows:
-        if len(obs_rows) > 500:
-            raise ValueError("observations_limit_exceeded")
-        fusion = fuse_multimodal_perception_evidence(
-            obs_rows,
-            evaluated_at=timestamp,
-            source_reliability=source_reliability,
-        )
-        world = build_cognitive_world_state(fusion, generated_at=timestamp)
-        fusion_trace = {
-            "schema_version": fusion.get("schema_version"),
-            "fusion_digest": _run_digest(fusion),
-            "observation_count": len(obs_rows),
-            "execution_authority": "none",
-        }
-        perception_status = "COMPLETED"
-        capabilities_used.extend([
-            "agi_control_plane.fuse_multimodal_perception_evidence",
-            "cognitive_world_state.build_cognitive_world_state",
-        ])
-    elif fusion_result is not None:
-        world = build_cognitive_world_state(fusion_result, generated_at=timestamp)
-        fusion_trace = {
-            "schema_version": fusion_result.get("schema_version"),
-            "fusion_digest": _run_digest(fusion_result),
-            "observation_count": None,
-            "execution_authority": "none",
-        }
-        perception_status = "COMPLETED"
-        capabilities_used.append("cognitive_world_state.build_cognitive_world_state")
-    elif world_state is not None:
-        world = _validate_world_state(world_state)
-        perception_status = "SUPPLIED_WORLD_STATE"
-    elif previous is not None and previous["world_state"] is not None:
-        world = dict(previous["world_state"])
-        perception_status = "REUSED_FROM_PREVIOUS_REVISION"
+    fusion_payload: Mapping[str, Any] | None = None
 
     prior_history: list[dict[str, Any]] = []
     parent_run_id: str | None = None
@@ -558,6 +630,222 @@ def run_cognitive_engine(
                     "status": str(row.get("status", ""))[:64],
                 })
         prior_history = prior_history[-MAX_HISTORY:]
+
+    stage_session: CognitiveStageLeaseSession | None = None
+    persistent_engine_run_id: str | None = None
+    reused_provisional_checkpoint: dict[str, Any] | None = None
+    if store_enabled:
+        resolved_run_id = cognitive_run_id
+        if resolved_run_id is None and previous_ref is not None:
+            ref_run_id = previous_ref.get("cognitive_run_id")
+            if isinstance(ref_run_id, str) and ref_run_id.startswith("athena-crun:"):
+                resolved_run_id = ref_run_id
+        if resolved_run_id is None:
+            make_run_id = getattr(run_store, "make_run_id", None)
+            discriminator = request_idempotency_key or request_input_digest
+            if callable(make_run_id):
+                resolved_run_id = make_run_id(
+                    tenant_value or "", packet["task_id"], discriminator
+                )
+            else:
+                resolved_run_id = "athena-crun:" + _run_digest({
+                    "tenant_id": tenant_value,
+                    "task_id": packet["task_id"],
+                    "discriminator": discriminator,
+                })[:32]
+        persistent_engine_run_id = "athena-run:" + _run_digest({
+            "tenant_id": tenant_value,
+            "task_id": packet["task_id"],
+            "revision": revision,
+            "parent_run_id": parent_run_id,
+            "discriminator": request_idempotency_key or request_input_digest,
+        })[:32]
+        if checkpoint_expected_version is not None:
+            base_expected_version = checkpoint_expected_version
+        elif previous_ref is not None:
+            ref_version = previous_ref.get("checkpoint_version")
+            if isinstance(ref_version, bool) or not isinstance(ref_version, int):
+                raise ValueError("previous_checkpoint_ref_invalid")
+            base_expected_version = ref_version
+        else:
+            base_expected_version = 0
+        try:
+            latest_existing = run_store.load_latest(resolved_run_id, tenant_value)
+        except CognitiveRunNotFound:
+            latest_existing = None
+        if latest_existing is not None:
+            lifecycle = latest_existing["lifecycle_state"]
+            if lifecycle == "RETIRED":
+                raise CognitiveRunRetired("cognitive_run_retired")
+            if lifecycle == "RECOVERY_REQUIRED":
+                raise CognitiveRunRecoveryRequired("cognitive_run_recovery_required")
+            existing_record = latest_existing["engine_record"]
+            if existing_record.get("status") == PROVISIONAL_ENGINE_STATUS:
+                recovery_state = latest_existing.get("recovery_state") or {}
+                if (
+                    lifecycle == "ACTIVE"
+                    and recovery_state.get("state") == "RECONCILED"
+                    and recovery_state.get("resolution") == "CONFIRMED_NOT_COMPLETED"
+                    and existing_record.get("request_input_digest")
+                    == request_input_digest
+                    and existing_record.get("run_revision") == revision
+                ):
+                    restart = run_store.restart_reconciled_provisional_run(
+                        resolved_run_id,
+                        tenant_value,
+                        latest_existing["checkpoint_version"],
+                        existing_record,
+                        recorded_at=timestamp,
+                    )
+                    reused_provisional_checkpoint = restart["checkpoint"]
+                else:
+                    raise CognitiveRunConflict("provisional_run_requires_recovery")
+            elif existing_record.get("status") in FINAL_ENGINE_STATUSES:
+                exact_replay = (
+                    existing_record.get("request_input_digest")
+                    == request_input_digest
+                    and latest_existing.get("request_idempotency_key")
+                    == request_idempotency_key
+                    and existing_record.get("run_revision") == revision
+                )
+                if exact_replay:
+                    persisted = json.loads(
+                        json.dumps(dict(existing_record), sort_keys=True)
+                    )
+                    persisted["persistence_performed"] = True
+                    boundaries = dict(persisted.get("capability_boundaries") or {})
+                    boundaries["durable_run_store_connected"] = True
+                    boundaries["durable_run_store_schema"] = (
+                        "athena.cognitive_run_store.v1"
+                    )
+                    boundaries["execution_authority"] = "none"
+                    persisted["capability_boundaries"] = boundaries
+                    used = list(persisted.get("capabilities_used") or [])
+                    if "cognitive_run_store.FileCognitiveRunStore" not in used:
+                        used.append("cognitive_run_store.FileCognitiveRunStore")
+                    persisted["capabilities_used"] = used
+                    persisted["durable_checkpoint"] = {
+                        "schema_version": "athena.cognitive_run_checkpoint_ref.v1",
+                        "cognitive_run_id": resolved_run_id,
+                        "checkpoint_version": latest_existing["checkpoint_version"],
+                        "checkpoint_ref": latest_existing.get("checkpoint_ref")
+                        or run_store._reference(
+                            tenant_value,
+                            resolved_run_id,
+                            latest_existing["checkpoint_version"],
+                        ),
+                        "checkpoint_digest": latest_existing["checkpoint_digest"],
+                        "lifecycle_state": lifecycle,
+                        "created": False,
+                        "idempotent_replay": True,
+                        "stage_lease_count": (
+                            persisted.get("stage_lease_summary") or {}
+                        ).get("lease_count"),
+                        "execution_authority": "none",
+                    }
+                    return persisted
+                if previous is not None and revision == latest_existing["engine_run_revision"] + 1:
+                    if (
+                        checkpoint_expected_version is not None
+                        and checkpoint_expected_version != latest_existing["checkpoint_version"]
+                    ):
+                        raise CognitiveRunConflict("stale_checkpoint_version")
+                    expected_version = latest_existing["checkpoint_version"]
+                else:
+                    raise CognitiveRunConflict("stale_checkpoint_version")
+        else:
+            if base_expected_version != 0:
+                raise CognitiveRunConflict("checkpoint_version_gap")
+            expected_version = 0
+        provisional_record = {
+            "schema_version": SCHEMA_VERSION,
+            "generated_at": timestamp,
+            "task_id": packet["task_id"],
+            "objective": packet["objective"],
+            "run_revision": revision,
+            "parent_run_id": parent_run_id,
+            "run_id": persistent_engine_run_id,
+            "run_lineage": [*lineage, persistent_engine_run_id][-MAX_LINEAGE:],
+            "status": PROVISIONAL_ENGINE_STATUS,
+            "stages": [
+                _stage(stage_name, "PLANNED") for stage_name in STAGE_PLAN
+            ],
+            "task_packet": packet,
+            "continuation_state": {
+                "task_packet": packet,
+                "world_state": None,
+            },
+            "request_input_digest": request_input_digest,
+            "execution_ready": False,
+            "execution_authority": "none",
+            "execution_performed": False,
+            "tasks_dispatched": False,
+            "tasks_scheduled": False,
+            "memory_write_performed": False,
+            "persistence_performed": False,
+            "external_actions_performed": False,
+            "raw_media_persisted": False,
+            "private_chain_of_thought_persisted": False,
+            "approval_granted": False,
+            "policy_mutation": False,
+            "permission_expansion": False,
+            "production_promotion_allowed": False,
+        }
+        if reused_provisional_checkpoint is not None:
+            provisional_checkpoint = reused_provisional_checkpoint
+            persisted_provisional = provisional_checkpoint["engine_record"]
+        else:
+            initialized = run_store.append_checkpoint(
+                resolved_run_id,
+                tenant_value,
+                expected_version,
+                provisional_record,
+                lifecycle_state="ACTIVE",
+                idempotency_key=request_idempotency_key,
+                recorded_at=timestamp,
+            )
+            provisional_checkpoint = initialized["checkpoint"]
+            persisted_provisional = provisional_checkpoint["engine_record"]
+
+        def _lease_time() -> str:
+            if getattr(run_store, "_clock", None) is not None:
+                return run_store.current_time(None)
+            if evaluated_at is not None:
+                return timestamp
+            current_time = getattr(run_store, "current_time", None)
+            if callable(current_time):
+                return current_time(None)
+            return timestamp
+
+        stage_session = CognitiveStageLeaseSession(
+            run_store,
+            tenant_id=tenant_value,
+            cognitive_run_id=resolved_run_id,
+            provisional_record=persisted_provisional,
+            checkpoint_version=provisional_checkpoint["checkpoint_version"],
+            worker_id=resolved_worker_id,
+            lease_seconds=stage_lease_seconds,
+            heartbeat_interval_seconds=heartbeat_interval_seconds,
+            clock=_lease_time,
+        )
+
+    def _begin_stage(name: str) -> dict[str, Any] | None:
+        if stage_session is None:
+            return None
+        return stage_session.begin(name)
+
+    def _accept_stage(
+        token: Mapping[str, Any] | None, stage_row: Mapping[str, Any]
+    ) -> None:
+        if stage_session is not None:
+            stage_session.accept(token or {}, stage_row)
+
+    def _run_leased_stage(
+        tokens: Any, func: Any, *args: Any, **kwargs: Any
+    ) -> Any:
+        if stage_session is None:
+            return func(*args, **kwargs)
+        return stage_session.run_with_heartbeat(tokens, func, *args, **kwargs)
 
     def finish(
         *,
@@ -608,6 +896,7 @@ def run_cognitive_engine(
                 "model_output_is_unverified": True,
                 "execution_authority": "none",
             }
+        reasoning_quality_token = _begin_stage("reasoning_quality_evaluation")
         reasoning_quality = evaluate_reasoning_quality(
             task_packet=packet,
             plan=plan,
@@ -618,13 +907,15 @@ def run_cognitive_engine(
             evaluated_at=timestamp,
         )
         capabilities_used.append("reasoning_quality.evaluate_reasoning_quality")
-        stages.append(_stage(
+        reasoning_quality_row = _stage(
             "reasoning_quality_evaluation",
             reasoning_quality["quality_state"],
             overall_score=reasoning_quality["overall_score"],
             advisory_only=True,
             affects_decision_or_gates=False,
-        ))
+        )
+        stages.append(reasoning_quality_row)
+        _accept_stage(reasoning_quality_token, reasoning_quality_row)
         attention_rows = list(attention or [])
         if reasoning_quality["quality_state"] in {"WEAK", "INSUFFICIENT"}:
             attention_rows.append({
@@ -727,6 +1018,13 @@ def run_cognitive_engine(
             "permission_expansion": False,
             "production_promotion_allowed": False,
         }
+        if store_enabled:
+            assert stage_session is not None
+            lease_summary = stage_session.summary()
+            if not lease_summary["all_planned_stages_completed"]:
+                raise CognitiveRunStoreError("stage_leases_incomplete")
+            record["stage_lease_summary"] = lease_summary
+            record["request_input_digest"] = request_input_digest
         digest_payload = {
             "task_id": packet["task_id"],
             "generated_at": timestamp,
@@ -741,44 +1039,15 @@ def run_cognitive_engine(
                 None if allocation is None else allocation.get("status")
             ),
         }
-        run_id = f"athena-run:{_run_digest(digest_payload)[:32]}"
+        if store_enabled:
+            run_id = str(persistent_engine_run_id)
+        else:
+            run_id = f"athena-run:{_run_digest(digest_payload)[:32]}"
         record["run_id"] = run_id
         record["run_lineage"] = [*lineage, run_id][-MAX_LINEAGE:]
         if not store_enabled:
             return record
-        previous_ref = None
-        if isinstance(previous_run_state, Mapping):
-            candidate_ref = previous_run_state.get("durable_checkpoint")
-            if isinstance(candidate_ref, Mapping):
-                previous_ref = candidate_ref
-        resolved_run_id = cognitive_run_id
-        if resolved_run_id is None and previous_ref is not None:
-            ref_run_id = previous_ref.get("cognitive_run_id")
-            if isinstance(ref_run_id, str) and ref_run_id.startswith("athena-crun:"):
-                resolved_run_id = ref_run_id
-        if resolved_run_id is None:
-            make_run_id = getattr(run_store, "make_run_id", None)
-            if callable(make_run_id):
-                resolved_run_id = make_run_id(
-                    tenant_value or "",
-                    record["task_id"],
-                    request_idempotency_key or record["run_id"],
-                )
-            else:
-                resolved_run_id = "athena-crun:" + _run_digest({
-                    "tenant_id": tenant_value,
-                    "task_id": record["task_id"],
-                    "discriminator": request_idempotency_key or record["run_id"],
-                })[:32]
-        if checkpoint_expected_version is not None:
-            expected_version = checkpoint_expected_version
-        elif previous_ref is not None:
-            ref_version = previous_ref.get("checkpoint_version")
-            if isinstance(ref_version, bool) or not isinstance(ref_version, int):
-                raise ValueError("previous_checkpoint_ref_invalid")
-            expected_version = ref_version
-        else:
-            expected_version = 0
+        assert stage_session is not None
         if record["status"] == "COMPLETED":
             lifecycle_state = "COMPLETED"
         elif record["status"] == "PENDING_APPROVAL_REVIEW":
@@ -788,7 +1057,7 @@ def run_cognitive_engine(
         result = run_store.append_checkpoint(
             resolved_run_id,
             tenant_value,
-            expected_version,
+            stage_session.checkpoint_version,
             record,
             lifecycle_state=lifecycle_state,
             idempotency_key=request_idempotency_key,
@@ -815,45 +1084,86 @@ def run_cognitive_engine(
             "lifecycle_state": checkpoint["lifecycle_state"],
             "created": bool(result.get("created")),
             "idempotent_replay": bool(result.get("idempotent_replay")),
+            "stage_lease_count": lease_summary["lease_count"],
             "execution_authority": "none",
         }
         return persisted
 
-    option_rows = list(options or [])
-    if len(option_rows) > 50:
-        raise ValueError("options_limit_exceeded")
-    specialits = list(available_specialists or [])
-    if len(specialits) > 100:
-        raise ValueError("available_specialists_limit_exceeded")
-    grants = list(granted_capabilities or [])
-    if len(grants) > 50:
-        raise ValueError("granted_capabilities_limit_exceeded")
+    stages: list[dict[str, Any]] = []
 
-    stages: list[dict[str, Any]] = [
-        _stage("intake", "COMPLETED", task_id=packet["task_id"]),
-        _stage(
-            "perception_fusion",
-            perception_status,
-            observation_count=len(obs_rows),
-            fusion_trace_present=fusion_trace is not None,
+    intake_token = _begin_stage("intake")
+    intake_row = _stage("intake", "COMPLETED", task_id=packet["task_id"])
+    stages.append(intake_row)
+    _accept_stage(intake_token, intake_row)
+
+    perception_token = _begin_stage("perception_fusion")
+    if obs_rows:
+        fusion_payload = fuse_multimodal_perception_evidence(
+            obs_rows,
+            evaluated_at=timestamp,
+            source_reliability=source_reliability,
+        )
+        fusion_trace = {
+            "schema_version": fusion_payload.get("schema_version"),
+            "fusion_digest": _run_digest(fusion_payload),
+            "observation_count": len(obs_rows),
+            "execution_authority": "none",
+        }
+        perception_status = "COMPLETED"
+        capabilities_used.append(
+            "agi_control_plane.fuse_multimodal_perception_evidence"
+        )
+    elif fusion_result is not None:
+        fusion_payload = fusion_result
+        fusion_trace = {
+            "schema_version": fusion_result.get("schema_version"),
+            "fusion_digest": _run_digest(fusion_result),
+            "observation_count": None,
+            "execution_authority": "none",
+        }
+        perception_status = "COMPLETED"
+    elif world_state is not None:
+        perception_status = "SUPPLIED_WORLD_STATE"
+    elif previous is not None and previous["world_state"] is not None:
+        perception_status = "REUSED_FROM_PREVIOUS_REVISION"
+    perception_row = _stage(
+        "perception_fusion",
+        perception_status,
+        observation_count=len(obs_rows),
+        fusion_trace_present=fusion_trace is not None,
+    )
+    stages.append(perception_row)
+    _accept_stage(perception_token, perception_row)
+
+    world_token = _begin_stage("world_state_projection")
+    if world_state is not None:
+        world = _validate_world_state(world_state)
+    elif fusion_payload is not None:
+        world = build_cognitive_world_state(fusion_payload, generated_at=timestamp)
+        capabilities_used.append(
+            "cognitive_world_state.build_cognitive_world_state"
+        )
+    elif previous is not None and previous["world_state"] is not None:
+        world = dict(previous["world_state"])
+    world_row = _stage(
+        "world_state_projection",
+        "SUPPLIED" if world is not None else "NOT_SUPPLIED",
+        world_state_state=None if world is None else world.get("state"),
+        conflict_count=(
+            0 if world is None else len(_as_list(world.get("conflicts")))
         ),
-        _stage(
-            "world_state_projection",
-            "SUPPLIED" if world is not None else "NOT_SUPPLIED",
-            world_state_state=None if world is None else world.get("state"),
-            conflict_count=(
-                0 if world is None else len(_as_list(world.get("conflicts")))
-            ),
-        ),
-    ]
+    )
+    stages.append(world_row)
+    _accept_stage(world_token, world_row)
 
     if inference_enabled:
+        intelligence_token = _begin_stage("intelligence_context_assembly")
         intelligence_context = build_intelligence_context(
             packet, world_state=world
         )
         capabilities_used.append("intelligence_context.build_intelligence_context")
         capabilities_used.append("model_inference.ModelInferenceService")
-        stages.append(_stage(
+        intelligence_row = _stage(
             "intelligence_context_assembly",
             "COMPLETED",
             section_count=len(intelligence_context["sections"]),
@@ -863,13 +1173,16 @@ def run_cognitive_engine(
             omitted_item_count=intelligence_context["omitted_item_count"],
             world_state_hypotheses_are_verified_truth=False,
             context_digest=intelligence_context["context_digest"],
-        ))
+        )
+        stages.append(intelligence_row)
+        _accept_stage(intelligence_token, intelligence_row)
         reserved_option_ids = {
             str(row.get("option_id"))
             for row in option_rows
             if isinstance(row, Mapping) and row.get("option_id") is not None
         }
         max_generated = max(0, min(4, 50 - len(option_rows)))
+        hypothesis_token = _begin_stage("hypothesis_generation")
         if max_generated > 0:
             strategy_generation = generate_strategies(
                 inference_service,
@@ -905,15 +1218,18 @@ def run_cognitive_engine(
         stage_inference_status = (
             "COMPLETED" if strategy_status == "COMPLETED" else strategy_status
         )
-        stages.append(_stage(
+        hypothesis_row = _stage(
             "hypothesis_generation",
             stage_inference_status,
             hypothesis_count=len(strategy_generation.get("hypotheses") or []),
             failure_class=strategy_generation.get("failure_class"),
             model_generated=True,
             unverified=True,
-        ))
-        stages.append(_stage(
+        )
+        stages.append(hypothesis_row)
+        _accept_stage(hypothesis_token, hypothesis_row)
+        strategy_token = _begin_stage("strategy_generation")
+        strategy_row = _stage(
             "strategy_generation",
             stage_inference_status,
             option_count=len(generated_options),
@@ -923,7 +1239,9 @@ def run_cognitive_engine(
             failure_class=strategy_generation.get("failure_class"),
             model_generated=True,
             unverified=True,
-        ))
+        )
+        stages.append(strategy_row)
+        _accept_stage(strategy_token, strategy_row)
         option_rows = option_rows + generated_options
     else:
         for name in (
@@ -931,9 +1249,12 @@ def run_cognitive_engine(
             "hypothesis_generation",
             "strategy_generation",
         ):
-            stages.append(_stage(
+            token = _begin_stage(name)
+            row = _stage(
                 name, "NOT_PERFORMED", reason="inference_service_not_supplied"
-            ))
+            )
+            stages.append(row)
+            _accept_stage(token, row)
 
     if not option_rows:
         for name in (
@@ -943,10 +1264,13 @@ def run_cognitive_engine(
             "metacognitive_review", "independent_verification", "decision",
             "approval_gate", "experience_record",
         ):
+            token = _begin_stage(name)
             status = (
                 "AWAITING_INPUT" if name == "option_deliberation" else "NOT_PERFORMED"
             )
-            stages.append(_stage(name, status))
+            row = _stage(name, status)
+            stages.append(row)
+            _accept_stage(token, row)
         attention: list[dict[str, Any]] = [{
             "priority": 100,
             "code": "missing_candidate_options",
@@ -1011,7 +1335,12 @@ def run_cognitive_engine(
             attention=attention,
         )
 
-    plan = build_deliberative_plan(
+    memory_token = _begin_stage("memory_retrieval")
+    option_token = _begin_stage("option_deliberation")
+    planning_token = _begin_stage("planning")
+    plan = _run_leased_stage(
+        (memory_token, option_token, planning_token),
+        build_deliberative_plan,
         packet,
         option_rows,
         world_state=world,
@@ -1038,7 +1367,7 @@ def run_cognitive_engine(
         if isinstance(memory_retrieval, Mapping)
         else []
     )
-    stages.append(_stage(
+    memory_row = _stage(
         "memory_retrieval",
         "COMPLETED" if isinstance(memory_retrieval, Mapping) else "NOT_SUPPLIED",
         item_count=len(memory_items),
@@ -1048,13 +1377,15 @@ def run_cognitive_engine(
             else 0
         ),
         tenant_id=memory_tenant_id,
-    ))
-    stages.append(_stage(
+    )
+    stages.append(memory_row)
+    option_row = _stage(
         "option_deliberation",
         "COMPLETED",
         option_count=len(plan.get("options", [])),
         plan_state=plan.get("plan_state"),
-    ))
+    )
+    stages.append(option_row)
     planning_stage = _stage(
         "planning",
         plan.get("plan_state", "UNKNOWN"),
@@ -1072,11 +1403,20 @@ def run_cognitive_engine(
                 "adversarial_critique",
                 "planning_revision",
             ):
-                stages.append(_stage(
-                    name, "NOT_PERFORMED", reason="no_selected_plan"
-                ))
+                token = _begin_stage(name)
+                row = _stage(name, "NOT_PERFORMED", reason="no_selected_plan")
+                stages.append(row)
+                _accept_stage(token, row)
         else:
-            comparative_evaluation = evaluate_options(
+            comparative_token = _begin_stage("comparative_evaluation")
+            comparative_evaluation = _run_leased_stage(
+                (
+                    memory_token,
+                    option_token,
+                    planning_token,
+                    comparative_token,
+                ),
+                evaluate_options,
                 inference_service,
                 task_packet=packet,
                 plan=plan,
@@ -1090,7 +1430,7 @@ def run_cognitive_engine(
             comparative_status = str(
                 comparative_evaluation.get("status") or "UNKNOWN"
             )
-            stages.append(_stage(
+            comparative_row = _stage(
                 "comparative_evaluation",
                 (
                     "COMPLETED"
@@ -1105,7 +1445,9 @@ def run_cognitive_engine(
                 ),
                 advisory_only=True,
                 failure_class=comparative_evaluation.get("failure_class"),
-            ))
+            )
+            stages.append(comparative_row)
+            _accept_stage(comparative_token, comparative_row)
 
             reserved_ids = {
                 str(option.get("option_id"))
@@ -1113,7 +1455,15 @@ def run_cognitive_engine(
                 if isinstance(option, Mapping)
                 and option.get("option_id") is not None
             }
-            adversarial_critique = critique_and_revise(
+            adversarial_token = _begin_stage("adversarial_critique")
+            adversarial_critique = _run_leased_stage(
+                (
+                    memory_token,
+                    option_token,
+                    planning_token,
+                    adversarial_token,
+                ),
+                critique_and_revise,
                 inference_service,
                 task_packet=packet,
                 plan=plan,
@@ -1126,7 +1476,7 @@ def run_cognitive_engine(
             if note_inference("adversarial_critique", adversarial_critique):
                 inference_attempted = True
             critique_status = str(adversarial_critique.get("status") or "UNKNOWN")
-            stages.append(_stage(
+            adversarial_row = _stage(
                 "adversarial_critique",
                 (
                     "COMPLETED"
@@ -1137,8 +1487,11 @@ def run_cognitive_engine(
                 revision_status=adversarial_critique.get("revision_status"),
                 failure_class=adversarial_critique.get("failure_class"),
                 advisory_only=True,
-            ))
+            )
+            stages.append(adversarial_row)
+            _accept_stage(adversarial_token, adversarial_row)
 
+            planning_revision_token = _begin_stage("planning_revision")
             revision_status = "NO_REVISION_PROPOSED"
             revision_reason = None
             revised_option = adversarial_critique.get("revised_option")
@@ -1153,7 +1506,14 @@ def run_cognitive_engine(
                 base_plan_digest = plan.get("plan_digest")
                 base_selected = plan.get("selected_option_id")
                 try:
-                    candidate_plan = build_deliberative_plan(
+                    candidate_plan = _run_leased_stage(
+                        (
+                            memory_token,
+                            option_token,
+                            planning_token,
+                            planning_revision_token,
+                        ),
+                        build_deliberative_plan,
                         packet,
                         [*option_rows, revised_option],
                         world_state=world,
@@ -1255,7 +1615,7 @@ def run_cognitive_engine(
                 and revision_status == "NO_REVISION_PROPOSED"
             ):
                 revision_stage_status = "SKIPPED_CRITIQUE_NOT_COMPLETED"
-            stages.append(_stage(
+            planning_revision_row = _stage(
                 "planning_revision",
                 revision_stage_status,
                 applied=bool(plan_revision and plan_revision.get("applied")),
@@ -1270,34 +1630,56 @@ def run_cognitive_engine(
                     else plan_revision.get("revised_plan_digest")
                 ),
                 execution_authority="none",
-            ))
+            )
+            stages.append(planning_revision_row)
+            _accept_stage(planning_revision_token, planning_revision_row)
+        _accept_stage(memory_token, memory_row)
+        _accept_stage(option_token, option_row)
+        _accept_stage(planning_token, planning_stage)
     else:
+        _accept_stage(memory_token, memory_row)
+        _accept_stage(option_token, option_row)
+        _accept_stage(planning_token, planning_stage)
         for name in (
             "comparative_evaluation",
             "adversarial_critique",
             "planning_revision",
         ):
-            stages.append(_stage(
+            token = _begin_stage(name)
+            row = _stage(
                 name, "NOT_PERFORMED", reason="inference_service_not_supplied"
-            ))
+            )
+            stages.append(row)
+            _accept_stage(token, row)
 
+    allocation_token = _begin_stage("specialist_allocation")
     allocation = _specialist_allocation(plan)
-    stages.append(_stage(
+    allocation_row = _stage(
         "specialist_allocation",
         allocation["status"],
         assignment_count=allocation["assignment_count"],
         wave_count=allocation["wave_count"],
         unresolved_specialist_count=allocation["unresolved_specialist_count"],
-    ))
+    )
+    stages.append(allocation_row)
+    _accept_stage(allocation_token, allocation_row)
 
+    meta_token = _begin_stage("metacognitive_review")
+    iv_token = _begin_stage("independent_verification")
+    decision_token = _begin_stage("decision")
+    approval_token = _begin_stage("approval_gate")
     owner_collection: dict[str, Any] | None = None
     if verification_evidence_source == "owners":
-        owner_collection = collect_owner_verification_evidence(
+        owner_collection = _run_leased_stage(
+            (meta_token, iv_token, decision_token, approval_token),
+            collect_owner_verification_evidence,
             plan,
             completion_snapshot=completion_snapshot,
             evaluated_at=timestamp,
         )
-        decision = evaluate_plan_decision(
+        decision = _run_leased_stage(
+            (meta_token, iv_token, decision_token, approval_token),
+            evaluate_plan_decision,
             plan,
             verification_evidence_source="owners",
             owner_verification_evidence=owner_collection,
@@ -1308,7 +1690,9 @@ def run_cognitive_engine(
             "cognitive_decision.evaluate_plan_decision",
         ])
     else:
-        decision = evaluate_plan_decision(
+        decision = _run_leased_stage(
+            (meta_token, iv_token, decision_token, approval_token),
+            evaluate_plan_decision,
             plan,
             verification_evidence=evidence_rows,
             verification_evidence_source="caller_supplied",
@@ -1318,24 +1702,35 @@ def run_cognitive_engine(
 
     meta = decision.get("metacognitive_review")
     meta_state = meta.get("review_state") if isinstance(meta, Mapping) else "UNKNOWN"
-    stages.append(_stage("metacognitive_review", str(meta_state)))
+    meta_row = _stage("metacognitive_review", str(meta_state))
+    stages.append(meta_row)
+    _accept_stage(meta_token, meta_row)
     independent = decision.get("independent_verification")
     iv_status = (
         independent.get("status") if isinstance(independent, Mapping) else "UNKNOWN"
     )
-    stages.append(_stage("independent_verification", str(iv_status)))
+    iv_row = _stage("independent_verification", str(iv_status))
+    stages.append(iv_row)
+    _accept_stage(iv_token, iv_row)
     decision_state = str(decision.get("decision_state", "UNKNOWN"))
-    stages.append(_stage("decision", decision_state))
+    decision_row = _stage("decision", decision_state)
+    stages.append(decision_row)
+    _accept_stage(decision_token, decision_row)
     approval = decision.get("approval_gate")
     approval_state = (
         approval.get("state") if isinstance(approval, Mapping) else "UNKNOWN"
     )
-    stages.append(_stage("approval_gate", str(approval_state)))
-    stages.append(_stage(
+    approval_row = _stage("approval_gate", str(approval_state))
+    stages.append(approval_row)
+    _accept_stage(approval_token, approval_row)
+    experience_token = _begin_stage("experience_record")
+    experience_row = _stage(
         "experience_record",
         "NOT_RECORDED",
         reason="verified_outcome_owner_not_connected",
-    ))
+    )
+    stages.append(experience_row)
+    _accept_stage(experience_token, experience_row)
 
     next_required_inputs: list[dict[str, Any]] = []
     if decision_state == "RETURN_FOR_CORRECTION":

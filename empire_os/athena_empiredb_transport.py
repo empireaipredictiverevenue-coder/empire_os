@@ -70,6 +70,7 @@ _SAFE_REASONS = frozenset({
     "stage_lease_event_invalid",
     "stage_lease_chain_start_invalid",
     "stage_lease_not_found",
+    "stage_lease_conflict",
     "stale_stage_lease_version",
     "stage_lease_previous_digest_mismatch",
 })

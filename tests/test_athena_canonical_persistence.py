@@ -5,6 +5,7 @@ bounded migration-080 RPC contract. They do not claim live database
 connectivity; migration 080 is HELD and the production DSN is not configured.
 """
 from pathlib import Path
+import threading
 from typing import Any
 
 import pytest
@@ -16,6 +17,7 @@ from empire_os.athena_empiredb_transport import (
     AthenaPersistenceUnavailable,
 )
 from empire_os.cognitive_engine import run_cognitive_engine
+from empire_os.cognitive_stage_leases import STAGE_PLAN
 from empire_os.cognitive_run_store import (
     CognitiveRunConflict,
     CognitiveRunNotFound,
@@ -52,8 +54,13 @@ class InMemoryEmpireDbTransport:
     def __init__(self):
         self.checkpoints: dict[tuple[str, str], list[dict[str, Any]]] = {}
         self.leases: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+        self._lock = threading.RLock()
 
     def execute(self, name: str, params: dict[str, Any]) -> Any:
+        with self._lock:
+            return self._execute(name, params)
+
+    def _execute(self, name: str, params: dict[str, Any]) -> Any:
         if name == "append_checkpoint":
             tenant = params["p_tenant_id"]
             run_id = params["p_cognitive_run_id"]
@@ -117,6 +124,20 @@ class InMemoryEmpireDbTransport:
                     raise AthenaPersistenceRequestError("stale_stage_lease_version")
                 if event.get("previous_event_digest") is not None:
                     raise AthenaPersistenceRequestError("stage_lease_chain_start_invalid")
+                if event.get("status") == "ACTIVE":
+                    for (row_tenant, row_run, _), other_chain in self.leases.items():
+                        if (
+                            row_tenant == tenant
+                            and row_run == run_id
+                            and other_chain
+                            and other_chain[-1].get("status") == "ACTIVE"
+                            and other_chain[-1].get("stage") == event.get("stage")
+                            and other_chain[-1].get("engine_run_revision")
+                            == event.get("engine_run_revision")
+                        ):
+                            raise AthenaPersistenceRequestError(
+                                "stage_lease_conflict"
+                            )
             else:
                 if not chain:
                     raise AthenaPersistenceRequestError("stage_lease_not_found")
@@ -153,6 +174,57 @@ def start_db_run(transport, *, key="db-run", task_id="athena-db-1"):
     return store, record
 
 
+def seed_lease_run(
+    store,
+    *,
+    key="lease-seed",
+    stages=("option_deliberation", "planning", "strategy_generation"),
+    task_id="lease-test",
+):
+    engine_run_id = "athena-run:" + "c" * 32
+    record = {
+        "schema_version": "athena.cognitive_run.v1",
+        "generated_at": EVAL,
+        "task_id": task_id,
+        "objective": "lease test run",
+        "run_revision": 1,
+        "parent_run_id": None,
+        "run_id": engine_run_id,
+        "run_lineage": [engine_run_id],
+        "status": "IN_PROGRESS",
+        "stages": [
+            {"stage": name, "status": "PLANNED", "execution_authority": "none"}
+            for name in stages
+        ],
+        "request_input_digest": "a" * 64,
+        "execution_ready": False,
+        "execution_authority": "none",
+        "execution_performed": False,
+        "tasks_dispatched": False,
+        "tasks_scheduled": False,
+        "memory_write_performed": False,
+        "persistence_performed": False,
+        "external_actions_performed": False,
+        "raw_media_persisted": False,
+        "private_chain_of_thought_persisted": False,
+        "approval_granted": False,
+        "policy_mutation": False,
+        "permission_expansion": False,
+        "production_promotion_allowed": False,
+    }
+    run_id = store.make_run_id("tenant-a", task_id, key)
+    store.append_checkpoint(
+        run_id,
+        "tenant-a",
+        0,
+        record,
+        lifecycle_state="ACTIVE",
+        idempotency_key=key,
+        recorded_at=EVAL,
+    )
+    return run_id
+
+
 def test_13_empire_db_persistence_contract_is_canonical_and_fail_closed(tmp_path):
     with pytest.raises(AthenaPersistenceUnavailable, match="dsn_not_configured"):
         AthenaEmpireDbTransport("")
@@ -168,7 +240,12 @@ def test_13_empire_db_persistence_contract_is_canonical_and_fail_closed(tmp_path
     )
     assert store.persistence_backend == "empiredb_canonical_persistence"
     assert store.production_persistence is True
-    assert store.load_latest(run_id, "tenant-a")["checkpoint_version"] == 1
+    final_version = len(STAGE_PLAN) + 2
+    assert (
+        store.load_latest(run_id, "tenant-a")["checkpoint_version"]
+        == final_version
+    )
+    assert record["durable_checkpoint"]["checkpoint_version"] == final_version
     second_process_store = EmpireDbCognitiveRunStore(transport)
     resumed = second_process_store.resume_state(run_id, "tenant-a")
     assert resumed["can_resume"] is True
@@ -178,8 +255,9 @@ def test_13_empire_db_persistence_contract_is_canonical_and_fail_closed(tmp_path
     listed = second_process_store.list_runs("tenant-a")
     assert [row["cognitive_run_id"] for row in listed["runs"]] == [run_id]
 
+    lease_run_id = seed_lease_run(second_process_store)
     db_lease = second_process_store.begin_stage(
-        run_id,
+        lease_run_id,
         "tenant-a",
         stage="planning",
         worker_id="db-worker",
@@ -187,7 +265,7 @@ def test_13_empire_db_persistence_contract_is_canonical_and_fail_closed(tmp_path
         recorded_at=EVAL,
     )["lease"]
     db_lease = second_process_store.heartbeat_stage(
-        run_id,
+        lease_run_id,
         "tenant-a",
         db_lease["lease_id"],
         worker_id="db-worker",
@@ -196,7 +274,7 @@ def test_13_empire_db_persistence_contract_is_canonical_and_fail_closed(tmp_path
         recorded_at="2026-12-28T12:00:10Z",
     )["lease"]
     db_lease = second_process_store.complete_stage(
-        run_id,
+        lease_run_id,
         "tenant-a",
         db_lease["lease_id"],
         worker_id="db-worker",
@@ -205,13 +283,13 @@ def test_13_empire_db_persistence_contract_is_canonical_and_fail_closed(tmp_path
     )["lease"]
     assert db_lease["status"] == "COMPLETED"
     db_leases = second_process_store.list_stage_leases(
-        "tenant-a", run_id, now=EVAL_LATER
+        "tenant-a", lease_run_id, now=EVAL_LATER
     )
     assert [row["status"] for row in db_leases["leases"]] == ["COMPLETED"]
 
     conflict_store = EmpireDbCognitiveRunStore(transport)
     store.mark_interrupted(
-        run_id,
+        lease_run_id,
         "tenant-a",
         1,
         stage="option_deliberation",
@@ -219,13 +297,13 @@ def test_13_empire_db_persistence_contract_is_canonical_and_fail_closed(tmp_path
     )
     with pytest.raises(CognitiveRunConflict, match="stale_checkpoint_version"):
         conflict_store.mark_interrupted(
-            run_id,
+            lease_run_id,
             "tenant-a",
             1,
             stage="option_deliberation",
             recorded_at=EVAL,
         )
-    assert second_process_store.load_latest(run_id, "tenant-a")[
+    assert second_process_store.load_latest(lease_run_id, "tenant-a")[
         "checkpoint_version"
     ] == 2
 
@@ -239,6 +317,8 @@ def test_13_empire_db_persistence_contract_is_canonical_and_fail_closed(tmp_path
     assert "guard_athena_cognitive_checkpoints_append_only" in migration
     assert "GRANT EXECUTE ON FUNCTION public.athena_append_cognitive_checkpoint" in migration
     assert "GRANT EXECUTE ON FUNCTION public.athena_append_cognitive_stage_lease_event" in migration
+    assert "FOR UPDATE" in migration
+    assert "stage_lease_conflict" in migration
     assert "TO empiredb_app" not in migration
     assert "BEFORE UPDATE OR DELETE ON public.athena_cognitive_run_checkpoints" in migration
 
@@ -267,9 +347,8 @@ def test_13_empire_db_persistence_contract_is_canonical_and_fail_closed(tmp_path
 
 
 def test_14_stage_leases_heartbeats_expiry_and_recovery_ownership(tmp_path):
-    store, record = start_run(tmp_path, key="lease-run")
-    run_id = record["durable_checkpoint"]["cognitive_run_id"]
-    checkpoints = store.load_latest(run_id, "tenant-a")
+    store = FileCognitiveRunStore(repo_root=tmp_path)
+    run_id = seed_lease_run(store, key="lease-run")
 
     active = store.begin_stage(
         run_id,

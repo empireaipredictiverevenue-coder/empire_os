@@ -45,6 +45,13 @@ STAGE_LEASE_SCHEMA_VERSION = "athena.cognitive_stage_lease_event.v1"
 STAGE_LEASE_RESULT_SCHEMA_VERSION = "athena.cognitive_stage_lease_result.v1"
 STAGE_LEASE_LIST_SCHEMA_VERSION = "athena.cognitive_stage_lease_list.v1"
 ENGINE_SCHEMA_VERSION = "athena.cognitive_run.v1"
+PROVISIONAL_ENGINE_STATUS = "IN_PROGRESS"
+FINAL_ENGINE_STATUSES = frozenset({
+    "AWAITING_INPUT",
+    "RETURN_FOR_CORRECTION",
+    "AWAITING_INDEPENDENT_VERIFICATION",
+    "PENDING_APPROVAL_REVIEW",
+})
 RUN_ID_PREFIX = "athena-crun:"
 RUN_ID_PATTERN = re.compile(r"^athena-crun:[0-9a-f]{32}$")
 ENGINE_RUN_ID_PATTERN = re.compile(r"^athena-run:[0-9a-f]{32}$")
@@ -76,7 +83,7 @@ RECONCILIATION_RESOLUTIONS = (
 )
 MAX_RECORD_BYTES = 1024 * 1024
 MAX_CHECKPOINT_BYTES = MAX_RECORD_BYTES + 64 * 1024
-MAX_CHECKPOINTS_PER_RUN = 128
+MAX_CHECKPOINTS_PER_RUN = 512
 MAX_RETURNED_RUNS = 200
 MAX_LEASE_EVENTS_PER_LEASE = 200
 MAX_STAGE_LEASES_PER_RUN = 200
@@ -374,6 +381,46 @@ class FileCognitiveRunStore:
             return _aware_timestamp(value, "recorded_at")
         return _now(None)
 
+    def current_time(self, recorded_at: str | None = None) -> str:
+        """Return the store clock or an explicit aware timestamp."""
+        return self._now(recorded_at)
+
+    @staticmethod
+    def _is_provisional_record(record: Mapping[str, Any]) -> bool:
+        return record.get("status") == PROVISIONAL_ENGINE_STATUS
+
+    @classmethod
+    def _is_provisional_finalization(
+        cls,
+        previous_checkpoint: Mapping[str, Any],
+        checkpoint: Mapping[str, Any],
+    ) -> bool:
+        previous = previous_checkpoint.get("engine_record") or {}
+        current = checkpoint.get("engine_record") or {}
+        if not cls._is_provisional_record(previous):
+            return False
+        if current.get("status") not in FINAL_ENGINE_STATUSES:
+            return False
+        if previous_checkpoint.get("lifecycle_state") != "ACTIVE":
+            return False
+        if checkpoint.get("lifecycle_state") not in {
+            "ACTIVE",
+            "PENDING_APPROVAL",
+            "COMPLETED",
+        }:
+            return False
+        for field in (
+            "schema_version",
+            "run_id",
+            "run_revision",
+            "run_lineage",
+            "parent_run_id",
+            "task_id",
+        ):
+            if previous.get(field) != current.get(field):
+                return False
+        return True
+
     def _tenant_dir(self, tenant_id: str) -> Path:
         tenant = _tenant(tenant_id)
         token = sha256(tenant.encode("utf-8")).hexdigest()[:24]
@@ -670,7 +717,12 @@ class FileCognitiveRunStore:
                     raise CognitiveRunStoreError("checkpoint_chain_revision_regressed")
                 if checkpoint["engine_run_revision"] == previous["engine_run_revision"]:
                     if checkpoint["engine_record"] != previous["engine_record"]:
-                        raise CognitiveRunStoreError("checkpoint_same_revision_changed")
+                        if not self._is_provisional_finalization(
+                            previous, checkpoint
+                        ):
+                            raise CognitiveRunStoreError(
+                                "checkpoint_same_revision_changed"
+                            )
                 else:
                     if (
                         checkpoint["engine_run_revision"]
@@ -748,6 +800,17 @@ class FileCognitiveRunStore:
             raise CognitiveRunStoreError("stage_lease_status_invalid")
         _text(payload.get("stage"), "stage", max_length=64)
         _text(payload.get("worker_id"), "worker_id", max_length=256)
+        attempt = payload.get("attempt")
+        if (
+            isinstance(attempt, bool)
+            or not isinstance(attempt, int)
+            or attempt < 1
+            or attempt > 10000
+        ):
+            raise CognitiveRunStoreError("stage_lease_attempt_invalid")
+        _version_number(
+            payload.get("engine_run_revision"), "engine_run_revision"
+        )
         _aware_timestamp(payload.get("recorded_at"), "recorded_at")
         _aware_timestamp(payload.get("acquired_at"), "acquired_at")
         stage_digest = payload.get("stage_digest")
@@ -841,6 +904,8 @@ class FileCognitiveRunStore:
                     for field in (
                         "stage",
                         "worker_id",
+                        "attempt",
+                        "engine_run_revision",
                         "stage_digest",
                         "acquired_at",
                         "checkpoint_version",
@@ -1043,9 +1108,20 @@ class FileCognitiveRunStore:
             raise StageLeaseConflict("stage_confirmed_completed")
         events = self._load_all_lease_events(tenant, run_id)
         latest_leases = self._latest_lease_events(events)
+        engine_revision = latest["engine_run_revision"]
+        lease_epoch = 1
+        for event_row in latest.get("lifecycle_history") or []:
+            if (
+                isinstance(event_row, Mapping)
+                and event_row.get("event") in {"RUN_INITIALIZED", "RUN_RESTARTED"}
+                and isinstance(event_row.get("checkpoint_version"), int)
+            ):
+                lease_epoch = max(lease_epoch, event_row["checkpoint_version"])
         stage_leases = [
             event for event in latest_leases.values()
             if event["stage"] == stage_name
+            and event.get("engine_run_revision") == engine_revision
+            and int(event.get("checkpoint_version") or 0) >= lease_epoch
         ]
         for event in stage_leases:
             if event["status"] == "COMPLETED":
@@ -1059,14 +1135,32 @@ class FileCognitiveRunStore:
                     latest, stage_name, event["recorded_at"]
                 ):
                     raise StageLeaseConflict("stage_recovery_required")
+        prior_attempts = [
+            int(event.get("attempt") or 0)
+            for event in events
+            if event["stage"] == stage_name
+        ]
+        attempt = max(prior_attempts, default=0) + 1
+        if attempt > 10000:
+            raise CognitiveRunStoreError("stage_lease_attempt_limit_exceeded")
         lease_id = f"athena-lease:{uuid4().hex}"
         stage_row = stage_rows[-1]
         stage_digest = _digest({
             "stage": stage_name,
             "status": stage_row.get("status"),
-            "engine_run_revision": latest["engine_run_revision"],
+            "engine_run_revision": engine_revision,
             "checkpoint_version": latest["checkpoint_version"],
+            "attempt": attempt,
         })
+        claim_path = self._acquire_stage_claim(
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            stage=stage_name,
+            engine_run_revision=engine_revision,
+            lease_epoch=lease_epoch,
+            attempt=attempt,
+            lease_id=lease_id,
+        )
         event: dict[str, Any] = {
             "schema_version": STAGE_LEASE_SCHEMA_VERSION,
             "tenant_id": tenant,
@@ -1077,6 +1171,8 @@ class FileCognitiveRunStore:
             "stage": stage_name,
             "stage_digest": stage_digest,
             "worker_id": worker,
+            "attempt": attempt,
+            "engine_run_revision": engine_revision,
             "status": "ACTIVE",
             "checkpoint_version": latest["checkpoint_version"],
             "acquired_at": timestamp,
@@ -1087,14 +1183,104 @@ class FileCognitiveRunStore:
             "execution_authority": "none",
         }
         event["event_digest"] = _digest(event)
-        created, stored = self._persist_lease_event(
-            tenant_id=tenant,
-            cognitive_run_id=run_id,
-            lease_id=lease_id,
-            expected_version=0,
-            event=event,
-        )
+        try:
+            if claim_path is not None:
+                refreshed_events = self._load_all_lease_events(tenant, run_id)
+                for refreshed in self._latest_lease_events(refreshed_events).values():
+                    if (
+                        refreshed["stage"] == stage_name
+                        and refreshed.get("engine_run_revision") == engine_revision
+                        and int(refreshed.get("checkpoint_version") or 0)
+                        >= lease_epoch
+                    ):
+                        if refreshed["status"] == "COMPLETED":
+                            raise StageLeaseConflict("stage_already_completed")
+                        if refreshed["status"] == "ACTIVE":
+                            raise StageLeaseConflict("stage_lease_conflict")
+            created, stored = self._persist_lease_event(
+                tenant_id=tenant,
+                cognitive_run_id=run_id,
+                lease_id=lease_id,
+                expected_version=0,
+                event=event,
+            )
+        finally:
+            if claim_path is not None:
+                try:
+                    claim_path.unlink()
+                except FileNotFoundError:
+                    pass
         return self._lease_result(stored, created=created)
+
+    def _acquire_stage_claim(
+        self,
+        *,
+        tenant_id: str,
+        cognitive_run_id: str,
+        stage: str,
+        engine_run_revision: int,
+        lease_epoch: int = 1,
+        attempt: int,
+        lease_id: str,
+    ) -> Path | None:
+        token = _digest({
+            "stage": stage,
+            "engine_run_revision": engine_run_revision,
+            "lease_epoch": lease_epoch,
+            "attempt": attempt,
+        })[:24]
+        claim_path = (
+            self._run_dir(tenant_id, cognitive_run_id)
+            / "stage_claims"
+            / f"claim_{token}.json"
+        )
+        claim = {
+            "tenant_id": tenant_id,
+            "cognitive_run_id": cognitive_run_id,
+            "stage": stage,
+            "engine_run_revision": engine_run_revision,
+            "lease_epoch": lease_epoch,
+            "attempt": attempt,
+            "lease_id": lease_id,
+            "execution_authority": "none",
+        }
+        if not write_immutable_json(claim_path, claim):
+            raise StageLeaseConflict("stage_lease_conflict")
+        return claim_path
+
+    def release_orphan_stage_claims(
+        self, tenant_id: str, cognitive_run_id: str
+    ) -> dict[str, Any]:
+        """Remove claim markers whose lease event was never persisted."""
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        self.load_latest(run_id, tenant)
+        claims_dir = self._run_dir(tenant, run_id) / "stage_claims"
+        if not claims_dir.exists():
+            return {"released_count": 0, "execution_authority": "none"}
+        events = self._load_all_lease_events(tenant, run_id)
+        known_lease_ids = {event["lease_id"] for event in events}
+        released = 0
+        for path in sorted(claims_dir.glob("claim_*.json")):
+            try:
+                claim = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(claim, Mapping):
+                continue
+            if (
+                claim.get("tenant_id") != tenant
+                or claim.get("cognitive_run_id") != run_id
+            ):
+                continue
+            if claim.get("lease_id") not in known_lease_ids:
+                try:
+                    path.unlink()
+                except FileNotFoundError:
+                    pass
+                else:
+                    released += 1
+        return {"released_count": released, "execution_authority": "none"}
 
     def _owned_active_lease(
         self,
@@ -1122,6 +1308,8 @@ class FileCognitiveRunStore:
             raise StageLeaseConflict("stage_lease_not_active")
         if current["worker_id"] != worker:
             raise StageLeaseConflict("stage_lease_owner_mismatch")
+        if current.get("engine_run_revision") != latest["engine_run_revision"]:
+            raise StageLeaseConflict("stage_lease_engine_revision_mismatch")
         return latest, current, chain
 
     def heartbeat_stage(
@@ -1165,6 +1353,8 @@ class FileCognitiveRunStore:
             "stage": current["stage"],
             "stage_digest": current["stage_digest"],
             "worker_id": worker,
+            "attempt": current["attempt"],
+            "engine_run_revision": current["engine_run_revision"],
             "status": "ACTIVE",
             "checkpoint_version": current["checkpoint_version"],
             "acquired_at": current["acquired_at"],
@@ -1226,6 +1416,8 @@ class FileCognitiveRunStore:
             "stage": current["stage"],
             "stage_digest": current["stage_digest"],
             "worker_id": worker,
+            "attempt": current["attempt"],
+            "engine_run_revision": current["engine_run_revision"],
             "status": "COMPLETED",
             "checkpoint_version": current["checkpoint_version"],
             "acquired_at": current["acquired_at"],
@@ -1288,6 +1480,8 @@ class FileCognitiveRunStore:
             "stage": current["stage"],
             "stage_digest": current["stage_digest"],
             "worker_id": current["worker_id"],
+            "attempt": current["attempt"],
+            "engine_run_revision": current["engine_run_revision"],
             "status": "RECOVERY_REQUIRED",
             "checkpoint_version": current["checkpoint_version"],
             "acquired_at": current["acquired_at"],
@@ -1307,18 +1501,33 @@ class FileCognitiveRunStore:
             expected_version=current["lease_version"],
             event=event,
         )
-        transition = self.mark_interrupted(
-            run_id,
-            tenant,
-            latest["checkpoint_version"],
-            stage=current["stage"],
-            reason="stage_lease_expired",
-            recovery_owner=owner,
-            recorded_at=timestamp,
-        )
+        refreshed = self.load_latest(run_id, tenant)
+        evidence_ref = f"stage_lease:{lease}:v{stored['lease_version']}"
+        transition_checkpoint: dict[str, Any]
+        if refreshed["lifecycle_state"] == "RECOVERY_REQUIRED":
+            transition_checkpoint = refreshed
+        else:
+            try:
+                transition = self.mark_interrupted(
+                    run_id,
+                    tenant,
+                    refreshed["checkpoint_version"],
+                    stage=current["stage"],
+                    reason="stage_lease_expired",
+                    recovery_owner=owner,
+                    evidence_ref=evidence_ref,
+                    recorded_at=timestamp,
+                )
+                transition_checkpoint = transition["checkpoint"]
+            except CognitiveRunConflict as exc:
+                refreshed = self.load_latest(run_id, tenant)
+                if refreshed["lifecycle_state"] != "RECOVERY_REQUIRED":
+                    raise exc
+                transition_checkpoint = refreshed
         result = self._lease_result(stored, created=created)
-        result["run_checkpoint"] = transition["checkpoint"]
+        result["run_checkpoint"] = transition_checkpoint
         result["run_lifecycle_state"] = "RECOVERY_REQUIRED"
+        result["recovery_evidence_ref"] = evidence_ref
         return result
 
     def list_stage_leases(
@@ -1408,24 +1617,44 @@ class FileCognitiveRunStore:
         evidence_ref: str | None,
         idempotency_key: str | None,
         recorded_at: str,
+        extra_lifecycle_fields: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         if previous is None:
-            stage_history = self._stage_entries(engine_record)
+            stage_history = (
+                []
+                if self._is_provisional_record(engine_record)
+                else self._stage_entries(engine_record)
+            )
             lifecycle_history: list[dict[str, Any]] = []
             previous_digest = None
         else:
             prior_stages = list(previous["stage_history"])
-            if engine_record["run_revision"] == previous["engine_run_revision"]:
-                if engine_record != previous["engine_record"]:
-                    raise CognitiveRunConflict("same_revision_engine_record_changed")
+            if self._is_provisional_record(engine_record):
                 stage_history = prior_stages
+            elif engine_record["run_revision"] == previous["engine_run_revision"]:
+                if engine_record == previous["engine_record"]:
+                    stage_history = prior_stages
+                elif self._is_provisional_finalization(
+                    previous,
+                    {
+                        "engine_record": engine_record,
+                        "lifecycle_state": lifecycle_state,
+                        "stage_history": prior_stages,
+                    },
+                ):
+                    stage_history = [
+                        *prior_stages,
+                        *self._stage_entries(engine_record),
+                    ]
+                else:
+                    raise CognitiveRunConflict("same_revision_engine_record_changed")
             else:
                 stage_history = [*prior_stages, *self._stage_entries(engine_record)]
             if len(stage_history) > MAX_STAGE_HISTORY:
                 raise CognitiveRunStoreError("stage_history_limit_exceeded")
             lifecycle_history = list(previous["lifecycle_history"])
             previous_digest = previous["checkpoint_digest"]
-        lifecycle_history.append({
+        lifecycle_row: dict[str, Any] = {
             "checkpoint_version": version,
             "lifecycle_state": lifecycle_state,
             "event": event,
@@ -1434,7 +1663,10 @@ class FileCognitiveRunStore:
             "resolution": resolution,
             "evidence_ref": evidence_ref,
             "recorded_at": recorded_at,
-        })
+        }
+        if extra_lifecycle_fields:
+            lifecycle_row.update(dict(extra_lifecycle_fields))
+        lifecycle_history.append(lifecycle_row)
         if len(lifecycle_history) > MAX_LIFECYCLE_HISTORY:
             raise CognitiveRunStoreError("lifecycle_history_limit_exceeded")
         submission_digest = self._submission_digest(
@@ -1523,12 +1755,26 @@ class FileCognitiveRunStore:
         previous: Mapping[str, Any] | None,
         engine_record: Mapping[str, Any],
         allow_same_revision: bool,
+        lifecycle_state: str | None = None,
     ) -> None:
         if previous is None:
             return
         same_revision = engine_record["run_revision"] == previous["engine_run_revision"]
         if same_revision:
             if engine_record != previous["engine_record"]:
+                if self._is_provisional_finalization(
+                    previous,
+                    {
+                        "engine_record": engine_record,
+                        "lifecycle_state": (
+                            lifecycle_state
+                            if lifecycle_state is not None
+                            else previous.get("lifecycle_state")
+                        ),
+                        "stage_history": [],
+                    },
+                ):
+                    return
                 raise CognitiveRunConflict("same_revision_engine_record_changed")
             if not allow_same_revision:
                 raise CognitiveRunConflict("engine_run_revision_not_advanced")
@@ -1541,6 +1787,168 @@ class FileCognitiveRunStore:
         lineage = engine_record["run_lineage"]
         if len(lineage) != len(prior_lineage) + 1 or lineage[:-1] != prior_lineage:
             raise CognitiveRunConflict("run_lineage_conflict")
+
+    def restart_reconciled_provisional_run(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        expected_version: int,
+        engine_record: Mapping[str, Any],
+        *,
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        """Start a new stage-lease epoch for a reconciled provisional run."""
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        expected = _version_number(expected_version, "expected_version", minimum=1)
+        timestamp = self._now(recorded_at)
+        chain = self._read_chain(tenant, run_id)
+        latest = chain[-1]
+        if latest["checkpoint_version"] != expected:
+            raise CognitiveRunConflict("stale_checkpoint_version")
+        if latest["lifecycle_state"] != "ACTIVE":
+            raise CognitiveRunStoreError("provisional_restart_lifecycle_invalid")
+        record = self._validate_engine_record(engine_record)
+        if not self._is_provisional_record(record):
+            raise CognitiveRunStoreError("provisional_restart_record_required")
+        if record != latest["engine_record"]:
+            raise CognitiveRunConflict("provisional_restart_record_mismatch")
+        recovery = latest.get("recovery_state") or {}
+        if recovery.get("state") != "RECONCILED":
+            raise CognitiveRunConflict("provisional_run_not_reconciled")
+        if recovery.get("resolution") != "CONFIRMED_NOT_COMPLETED":
+            raise CognitiveRunStoreError("confirmed_completed_requires_new_run")
+        version = expected + 1
+        if version > MAX_CHECKPOINTS_PER_RUN:
+            raise CognitiveRunStoreError("checkpoint_retention_limit_exceeded")
+        checkpoint = self._build_checkpoint(
+            version=version,
+            previous=latest,
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            engine_record=record,
+            lifecycle_state="ACTIVE",
+            recovery_state={},
+            event="RUN_RESTARTED",
+            stage=None,
+            reason="reconciled_provisional_run_restart",
+            resolution="CONFIRMED_NOT_COMPLETED",
+            evidence_ref=recovery.get("evidence_ref"),
+            idempotency_key=latest.get("request_idempotency_key"),
+            recorded_at=timestamp,
+            extra_lifecycle_fields={
+                "restart_of_checkpoint_version": expected,
+                "execution_authority": "none",
+            },
+        )
+        return self._publish(
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            version=version,
+            checkpoint=checkpoint,
+        )
+
+    def append_stage_checkpoint(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        expected_version: int,
+        engine_record: Mapping[str, Any],
+        *,
+        stage: str,
+        lease_id: str,
+        lease_version: int,
+        attempt: int,
+        worker_id: str,
+        stage_result_digest: str,
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        """Append a fenced stage-completion checkpoint for a provisional run."""
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        expected = _version_number(expected_version, "expected_version", minimum=1)
+        stage_name = _text(stage, "stage", max_length=64)
+        lease = _lease_id(lease_id)
+        lease_ver = _lease_version(lease_version, "lease_version")
+        worker = _text(worker_id, "worker_id", max_length=256)
+        result_digest = _text(
+            stage_result_digest, "stage_result_digest", max_length=128
+        )
+        timestamp = self._now(recorded_at)
+        chain = self._read_chain(tenant, run_id)
+        latest = chain[-1]
+        if latest["checkpoint_version"] != expected:
+            raise CognitiveRunConflict("stale_checkpoint_version")
+        if latest["lifecycle_state"] == "RETIRED":
+            raise CognitiveRunRetired("cognitive_run_retired")
+        if latest["lifecycle_state"] == "RECOVERY_REQUIRED":
+            raise CognitiveRunRecoveryRequired("cognitive_run_recovery_required")
+        if latest["lifecycle_state"] != "ACTIVE":
+            raise CognitiveRunStoreError("stage_checkpoint_lifecycle_invalid")
+        record = self._validate_engine_record(engine_record)
+        if not self._is_provisional_record(record):
+            raise CognitiveRunStoreError("stage_checkpoint_provisional_record_required")
+        if record != latest["engine_record"]:
+            raise CognitiveRunConflict("stage_checkpoint_engine_record_mismatch")
+        stage_rows = [
+            row for row in record.get("stages") or []
+            if isinstance(row, Mapping) and row.get("stage") == stage_name
+        ]
+        if not stage_rows:
+            raise CognitiveRunStoreError("stage_not_found")
+        events = self._load_all_lease_events(tenant, run_id)
+        lease_chain = [row for row in events if row["lease_id"] == lease]
+        if not lease_chain:
+            raise StageLeaseNotFound("stage_lease_not_found")
+        current = lease_chain[-1]
+        if current["lease_version"] != lease_ver:
+            raise StageLeaseConflict("stale_stage_lease_version")
+        if current["status"] != "ACTIVE":
+            raise StageLeaseConflict("stage_lease_not_active")
+        if current["worker_id"] != worker:
+            raise StageLeaseConflict("stage_lease_owner_mismatch")
+        if current["stage"] != stage_name:
+            raise StageLeaseConflict("stage_lease_stage_mismatch")
+        if current["attempt"] != _version_number(attempt, "attempt"):
+            raise StageLeaseConflict("stage_lease_attempt_mismatch")
+        if current.get("engine_run_revision") != record["run_revision"]:
+            raise StageLeaseConflict("stage_lease_engine_revision_mismatch")
+        if _at_or_before(current["expires_at"], timestamp):
+            raise StageLeaseExpired("stage_lease_expired")
+        version = expected + 1
+        if version > MAX_CHECKPOINTS_PER_RUN:
+            raise CognitiveRunStoreError("checkpoint_retention_limit_exceeded")
+        evidence_ref = f"stage_checkpoint:{lease}:v{lease_ver}"
+        checkpoint = self._build_checkpoint(
+            version=version,
+            previous=latest,
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            engine_record=record,
+            lifecycle_state="ACTIVE",
+            recovery_state={},
+            event="STAGE_CHECKPOINT_RECORDED",
+            stage=stage_name,
+            reason=None,
+            resolution=None,
+            evidence_ref=evidence_ref,
+            idempotency_key=None,
+            recorded_at=timestamp,
+            extra_lifecycle_fields={
+                "lease_id": lease,
+                "lease_version": lease_ver,
+                "attempt": current["attempt"],
+                "worker_id": worker,
+                "stage_result_digest": result_digest,
+                "execution_authority": "none",
+            },
+        )
+        return self._publish(
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            version=version,
+            checkpoint=checkpoint,
+        )
 
     def append_checkpoint(
         self,
@@ -1628,7 +2036,16 @@ class FileCognitiveRunStore:
                 previous=latest,
                 engine_record=record,
                 allow_same_revision=False,
+                lifecycle_state=lifecycle_state,
             )
+            if (
+                latest["engine_run_revision"] == record["run_revision"]
+                and self._is_provisional_record(latest["engine_record"])
+                and not self._is_provisional_record(record)
+            ):
+                self._validate_provisional_finalization_leases(
+                    tenant, run_id, latest, record
+                )
         elif expected != 0:
             raise CognitiveRunConflict("checkpoint_version_gap")
 
@@ -1643,7 +2060,11 @@ class FileCognitiveRunStore:
             engine_record=record,
             lifecycle_state=lifecycle_state,
             recovery_state={},
-            event="ENGINE_RECORD_CHECKPOINTED",
+            event=(
+                "RUN_INITIALIZED"
+                if self._is_provisional_record(record)
+                else "ENGINE_RECORD_CHECKPOINTED"
+            ),
             stage=None,
             reason=None,
             resolution=None,
@@ -1657,6 +2078,75 @@ class FileCognitiveRunStore:
             version=version,
             checkpoint=checkpoint,
         )
+
+    def _validate_provisional_finalization_leases(
+        self,
+        tenant: str,
+        run_id: str,
+        previous: Mapping[str, Any],
+        record: Mapping[str, Any],
+    ) -> None:
+        lease_epoch = 1
+        for row in previous.get("lifecycle_history") or []:
+            if (
+                isinstance(row, Mapping)
+                and row.get("event") in {"RUN_INITIALIZED", "RUN_RESTARTED"}
+                and isinstance(row.get("checkpoint_version"), int)
+            ):
+                lease_epoch = max(lease_epoch, row["checkpoint_version"])
+        engine_revision = record["run_revision"]
+        events = self._load_all_lease_events(tenant, run_id)
+        leases_by_stage: dict[str, dict[str, Any]] = {}
+        for event in self._latest_lease_events(events).values():
+            if (
+                event.get("engine_run_revision") != engine_revision
+                or int(event.get("checkpoint_version") or 0) < lease_epoch
+            ):
+                continue
+            stage_name = event["stage"]
+            current = leases_by_stage.get(stage_name)
+            if (
+                current is None
+                or int(event.get("lease_version") or 0)
+                > int(current.get("lease_version") or 0)
+            ):
+                leases_by_stage[stage_name] = event
+        checkpoints_by_stage: dict[str, dict[str, Any]] = {}
+        for row in previous.get("lifecycle_history") or []:
+            if (
+                isinstance(row, Mapping)
+                and row.get("event") == "STAGE_CHECKPOINT_RECORDED"
+                and isinstance(row.get("checkpoint_version"), int)
+                and row["checkpoint_version"] >= lease_epoch
+            ):
+                checkpoints_by_stage[str(row.get("stage"))] = dict(row)
+        final_rows = {
+            row["stage"]: row
+            for row in record.get("stages") or []
+            if isinstance(row, Mapping) and row.get("stage") is not None
+        }
+        planned_stages = [
+            row["stage"]
+            for row in previous["engine_record"].get("stages") or []
+            if isinstance(row, Mapping) and row.get("stage") is not None
+        ]
+        if not planned_stages:
+            raise CognitiveRunConflict("stage_plan_missing")
+        for stage_name in planned_stages:
+            lease = leases_by_stage.get(stage_name)
+            if lease is None or lease.get("status") != "COMPLETED":
+                raise CognitiveRunConflict("stage_leases_incomplete")
+            stage_row = final_rows.get(stage_name)
+            if stage_row is None:
+                raise CognitiveRunConflict("stage_result_missing")
+            checkpoint_row = checkpoints_by_stage.get(stage_name)
+            if (
+                checkpoint_row is None
+                or checkpoint_row.get("lease_id") != lease["lease_id"]
+                or checkpoint_row.get("stage_result_digest")
+                != _digest(dict(stage_row))
+            ):
+                raise CognitiveRunConflict("stage_checkpoint_digest_mismatch")
 
     def _append_lifecycle_transition(
         self,
@@ -1723,6 +2213,7 @@ class FileCognitiveRunStore:
         stage: str,
         reason: str = "process_interrupted",
         recovery_owner: str | None = None,
+        evidence_ref: str | None = None,
         recorded_at: str | None = None,
     ) -> dict[str, Any]:
         tenant = _tenant(tenant_id)
@@ -1733,6 +2224,11 @@ class FileCognitiveRunStore:
         owner = (
             _text(recovery_owner, "recovery_owner", max_length=256)
             if recovery_owner is not None
+            else None
+        )
+        evidence = (
+            _text(evidence_ref, "evidence_ref", max_length=512)
+            if evidence_ref is not None
             else None
         )
         timestamp = self._now(recorded_at)
@@ -1759,6 +2255,7 @@ class FileCognitiveRunStore:
             "stage_completion_known": False,
             "reason": reason_text,
             "recovery_owner": owner,
+            "recovery_evidence_ref": evidence,
             "recorded_at": timestamp,
             "requires_evidence_for_resolution": True,
             "previous_lifecycle_state": latest["lifecycle_state"],
@@ -1774,7 +2271,7 @@ class FileCognitiveRunStore:
             stage=stage_name,
             reason=reason_text,
             resolution=None,
-            evidence_ref=None,
+            evidence_ref=evidence,
             recorded_at=timestamp,
         )
 
@@ -1909,10 +2406,13 @@ class FileCognitiveRunStore:
         recovery = latest["recovery_state"]
         recovery_required = lifecycle == "RECOVERY_REQUIRED"
         retired = lifecycle == "RETIRED"
+        provisional = self._is_provisional_record(latest["engine_record"])
         if retired:
             required_action = "run_retired"
         elif recovery_required:
             required_action = "reconcile_interrupted_stage"
+        elif provisional:
+            required_action = "recover_interrupted_stage"
         else:
             required_action = None
         record = self._record_copy(latest["engine_record"])
@@ -1936,7 +2436,10 @@ class FileCognitiveRunStore:
             "lifecycle_state": lifecycle,
             "recovery_state": dict(recovery),
             "recovery_required": recovery_required,
-            "can_resume": (not recovery_required and not retired),
+            "provisional_run": provisional,
+            "can_resume": (
+                not recovery_required and not retired and not provisional
+            ),
             "required_action": required_action,
             "stage_history_count": len(latest["stage_history"]),
             "lifecycle_history_count": len(latest["lifecycle_history"]),
