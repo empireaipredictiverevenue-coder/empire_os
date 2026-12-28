@@ -13,6 +13,7 @@ from empire_os.cognitive_world_state import (
 from empire_os.agi_control_plane import (
     assess_agi_layer_readiness,
     build_cognitive_packet,
+    build_cognitive_attention_plan,
     review_learning_candidate,
 )
 from empire_os.agi_memory import build_memory_query, review_memory_item
@@ -60,6 +61,12 @@ class CognitivePacketRequest(BaseModel):
     policy: dict[str, Any] = Field(default_factory=dict)
     authority_mode: str = "OBSERVE"
     side_effect_class: str = "none"
+
+
+class CognitiveAttentionRequest(BaseModel):
+    candidates: list[dict[str, Any]] = Field(default_factory=list, max_length=500)
+    evaluated_at: str = Field(min_length=1, max_length=64)
+    limit: int = Field(default=10, ge=1, le=50)
 
 
 class RecursiveSelfImprovementRequest(BaseModel):
@@ -185,6 +192,15 @@ def create_agi_control_router(
                 side_effect_class=req.side_effect_class,
             )
         except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/attention/preview")
+    def cognitive_attention_preview(req: CognitiveAttentionRequest):
+        try:
+            return build_cognitive_attention_plan(
+                req.candidates, evaluated_at=req.evaluated_at, limit=req.limit
+            )
+        except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.get("/rsi/status")
