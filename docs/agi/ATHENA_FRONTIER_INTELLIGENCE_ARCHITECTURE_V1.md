@@ -1001,3 +1001,22 @@ Planner integration:
 **Local verification:** 8 new focused tests in `tests/test_specialist_resolution.py` passed locally, covering owner worker resolution, SkillForge digest verification with temporary approved and tampered skills, unapproved and missing skills, invalid inputs, owner-mode planner resolution, unresolved holds, ambiguity rejection, metacognitive review behaviour and API routes. Together with the existing planner (14) and capability (3) tests, 25 passed; the existing 15 decision tests passed separately. A local combined run hit a transient `MemoryError` during collection of the existing decision test file; the file then passed alone. Local Windows checkouts convert SkillForge markdown files to CRLF, so the repository's pinned LF digests fail locally; hosted Linux CI verifies the real pinned digests. Hosted CI has not run this commit at the time of writing.
 
 **Remaining gaps:** no authenticated AgentOS worker identity/signing registry is connected; execution-plane workers are declared policy records, not live or authenticated agents; SkillForge records are advisory instructions, not operational agents; capability grants remain caller-supplied pending a WARDEN/Governor authority owner; memory retrieval, verification-owner execution and approval-gate connection remain outstanding.
+
+## 42. Read-only memory retrieval over existing owners — 28 December 2026
+
+**Status:** Bounded read-only owner adapter and planner/API integration implemented and locally tested (`Implemented`, `Locally tested`). Not independently verified, Founder approved, Deployed or Operational.
+
+`empire_os/memory_retrieval.py` retrieves memory items from existing EmpireOS memory owners without creating a new store:
+
+- **Economic Memory** (`runtime/economic_memory/latest.json`, `empire.economic_memory.v1`): `department_episodes` become `episodic` candidates; `outcome_conditioned_memories` become `outcome_conditioned` candidates. The file read is bounded, symlink-rejected, schema-checked and bound by SHA-256 digest in each item's `source_ref`/`source_snapshot_sha256`.
+- **Completion task-attempt memory** (`completion_task_memory.load_attempt_memory`, `empire.completion-task-attempt-memory.v1`): the latest attempt per task becomes an `episodic` candidate with `completion_attempt:<attempt_id>` reference. Corrupt or unbound receipts hold that owner (`INVALID_HOLD`) and return no items from it.
+
+Every candidate is re-checked through the existing `agi_memory.review_memory_item` contract. Items rejected by that contract are excluded and counted with blockers; no caller flag can enable unverified outcome memory (`unverified_outcome_memory_not_allowed`). Retrieved items keep `evidence_authenticity_verified=false` and are not verified facts. Queries are validated against `agi_memory_query.v1`; `entity_refs` and `topic_keys` match the item's owner-derived identifier/topic sets exactly (case-insensitive), with OR inside a field and AND across non-empty fields. When `tenant_id` is supplied, only items explicitly bound to that tenant are eligible; global or other-tenant records are excluded before review. Returned items are capped per memory type with `truncated_count` reported.
+
+Integration and authority boundary:
+
+- `build_deliberative_plan` and `run_cognitive_cycle_preview` accept `memory_source` (`query_only` default, or `owners`). In `owners` mode the existing planning memory query is executed read-only and attached as `memory_retrieval`; the cycle stage `memory_query_contract` reports `PERFORMED_READ_ONLY`. `query_only` mode is unchanged. Memory retrieval never expands plan evidence grounding and never satisfies an acceptance criterion.
+- New preview API route: `POST /v1/agi-control/memory/retrieve/preview` accepts the validated query and optional `tenant_id`/`retrieved_at`; invalid queries fail closed with HTTP 422.
+- Every response keeps `retrieval_only=true`, `memory_write_performed=false`, `persistence_performed=false`, `external_actions_performed=false`, `model_inference_performed=false` and `execution_authority=none`.
+
+**Remaining gaps:** MEMOS, G-Brain, EmpireDB and OLATH DB retrieval interfaces are not located in this branch tree; only existing local memory owners are queried. No semantic/vector retrieval, contradiction detection or cross-session consolidation is implemented yet. Retrieved records remain unauthenticated owner data, not verified evidence.

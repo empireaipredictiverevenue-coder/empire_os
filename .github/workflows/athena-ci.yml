@@ -39,6 +39,7 @@ jobs:
           tests/test_cognitive_planner.py
           tests/test_cognitive_decision.py
           tests/test_specialist_resolution.py
+          tests/test_memory_retrieval.py
           tests/test_founder_execution_ledger_completion.py
           tests/test_completion_reconciliation.py
           tests/test_completion_task_monitor.py

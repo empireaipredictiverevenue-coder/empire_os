@@ -29,6 +29,7 @@ from empire_os.cognitive_planner import (
 from empire_os.cognitive_decision import evaluate_plan_decision
 from empire_os.specialist_resolution import resolve_specialist_disciplines
 from empire_os.agi_memory import build_memory_query, review_memory_item
+from empire_os.memory_retrieval import retrieve_memory
 from empire_os.agi_orchestrator import build_agi_orchestration_packet
 from empire_os.agi_capabilities import (
     capability_registry,
@@ -139,6 +140,7 @@ class DeliberativePlanRequest(BaseModel):
     agent_id: str = "athena"
     evaluated_at: str | None = None
     specialist_source: str = "caller_supplied"
+    memory_source: str = "query_only"
 
 
 class CognitiveCycleRequest(BaseModel):
@@ -159,6 +161,7 @@ class CognitiveCycleRequest(BaseModel):
     evaluated_at: str | None = None
     source_reliability: dict[str, float] | None = None
     specialist_source: str = "caller_supplied"
+    memory_source: str = "query_only"
 
 
 class SpecialistResolutionRequest(BaseModel):
@@ -188,6 +191,12 @@ class MemoryQueryRequest(BaseModel):
 
 class MemoryItemReviewRequest(BaseModel):
     item: dict[str, Any] = Field(default_factory=dict)
+
+
+class MemoryRetrievalRequest(BaseModel):
+    query: dict[str, Any]
+    tenant_id: str | None = Field(default=None, max_length=256)
+    retrieved_at: str | None = Field(default=None, max_length=64)
 
 
 class CapabilityReviewRequest(BaseModel):
@@ -518,6 +527,7 @@ def create_agi_control_router(
                 agent_id=req.agent_id,
                 evaluated_at=req.evaluated_at,
                 specialist_source=req.specialist_source,
+                memory_source=req.memory_source,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -539,6 +549,7 @@ def create_agi_control_router(
                 evaluated_at=req.evaluated_at,
                 source_reliability=req.source_reliability,
                 specialist_source=req.specialist_source,
+                memory_source=req.memory_source,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -601,6 +612,17 @@ def create_agi_control_router(
     @router.post("/memory/item/review")
     def memory_item_review(req: MemoryItemReviewRequest):
         return review_memory_item(req.item)
+
+    @router.post("/memory/retrieve/preview")
+    def memory_retrieve_preview(req: MemoryRetrievalRequest):
+        try:
+            return retrieve_memory(
+                req.query,
+                tenant_id=req.tenant_id,
+                retrieved_at=req.retrieved_at,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.get("/intelligence/architecture")
     def intelligence_architecture_endpoint():

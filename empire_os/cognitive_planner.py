@@ -37,6 +37,7 @@ from empire_os.agi_control_plane import (
     fuse_multimodal_perception_evidence,
 )
 from empire_os.agi_memory import build_memory_query
+from empire_os.memory_retrieval import retrieve_memory
 from empire_os.specialist_resolution import resolve_specialist_disciplines
 from empire_os.cognitive_world_state import (
     SCHEMA_VERSION as WORLD_STATE_SCHEMA_VERSION,
@@ -67,6 +68,7 @@ MAX_OBSERVATIONS = 500
 SELECTION_POLICY = "transparent_lexicographic_reversibility_first_not_optimal"
 MISSING_VALUE_POLICY = "unknown_risk_value_and_cost_rank_after_known_values"
 SPECIALIST_SOURCES = ("caller_supplied", "owners")
+MEMORY_SOURCES = ("query_only", "owners")
 TASK_KEY_PATTERN = re.compile(r"task_[0-9a-f]{24}")
 
 
@@ -995,6 +997,7 @@ def build_deliberative_plan(
     agent_id: str = "athena",
     evaluated_at: str | None = None,
     specialist_source: str = "caller_supplied",
+    memory_source: str = "query_only",
 ) -> dict[str, Any]:
     """Evaluate candidate plan options and return an auditable plan preview.
 
@@ -1025,6 +1028,13 @@ def build_deliberative_plan(
         declared_unavailable = set()
         unresolved_reasons = {}
         owner_resolution = None
+
+    memory_source = (
+        _text(memory_source, "memory_source", required=False, max_length=32).lower()
+        or "query_only"
+    )
+    if memory_source not in MEMORY_SOURCES:
+        raise ValueError("unsupported_memory_source")
 
     authority_mode = _text(
         authority_mode, "authority_mode", required=False, max_length=32
@@ -1327,6 +1337,9 @@ def build_deliberative_plan(
         topic_keys=topic_keys,
         max_items_per_type=20,
     )
+    memory_retrieval = (
+        retrieve_memory(memory_query) if memory_source == "owners" else None
+    )
 
     plan_payload = {
         "task_id": task["task_id"],
@@ -1429,6 +1442,8 @@ def build_deliberative_plan(
             }
         ),
         "memory_query": memory_query,
+        "memory_source": memory_source,
+        "memory_retrieval": memory_retrieval,
         "verification_requirements": {
             "independent_verifier": True,
             "evidence_check": True,
@@ -1483,6 +1498,7 @@ def run_cognitive_cycle_preview(
     evaluated_at: str | None = None,
     source_reliability: Mapping[str, float] | None = None,
     specialist_source: str = "caller_supplied",
+    memory_source: str = "query_only",
 ) -> dict[str, Any]:
     """Run the bounded headless ATHENA preview cycle without side effects.
 
@@ -1535,6 +1551,7 @@ def run_cognitive_cycle_preview(
         agent_id=agent_id,
         evaluated_at=evaluated_at,
         specialist_source=specialist_source,
+        memory_source=memory_source,
     )
     from empire_os.cognitive_decision import evaluate_plan_decision
 
@@ -1565,7 +1582,14 @@ def run_cognitive_cycle_preview(
                 "stage": "independent_verification",
                 "status": verification_status,
             },
-            {"stage": "memory_query_contract", "status": "PROPOSED_READ_ONLY"},
+            {
+                "stage": "memory_query_contract",
+                "status": (
+                    "PERFORMED_READ_ONLY"
+                    if plan["memory_source"] == "owners"
+                    else "PROPOSED_READ_ONLY"
+                ),
+            },
             {"stage": "governed_execution", "status": "NOT_PERFORMED"},
         ],
         "fusion_trace": fusion_trace,
@@ -1573,6 +1597,8 @@ def run_cognitive_cycle_preview(
         "plan": plan,
         "decision": decision,
         "memory_query": plan["memory_query"],
+        "memory_source": plan["memory_source"],
+        "memory_retrieval": plan["memory_retrieval"],
         "specialist_resolution_source": plan[
             "specialist_resolution_source"
         ],
