@@ -426,8 +426,8 @@ def test_cognitive_attention_prioritises_explicit_deadline_and_founder_pin():
         evaluated_at="2026-12-28T01:00:00Z",
     )
     ids = [row["candidate_id"] for row in result["ranked_candidates"]]
-    assert ids[0] == "pinned"
-    assert ids.index("urgent") < ids.index("later")
+    assert ids[0] == "urgent"
+    assert ids.index("pinned") < ids.index("later")
     assert result["execution_authority"] == "none"
     assert result["tasks_scheduled"] is False
 
