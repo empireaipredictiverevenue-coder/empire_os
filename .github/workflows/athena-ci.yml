@@ -37,6 +37,8 @@ jobs:
           tests/test_agi_control_plane.py
           tests/test_agi_control_api.py
           tests/test_founder_execution_ledger_completion.py
+          tests/test_completion_reconciliation.py
+          tests/test_completion_task_monitor.py
           tests/test_agi_generation.py
           tests/test_audio_provider_adapters.py
           tests/test_cognitive_fusion.py
