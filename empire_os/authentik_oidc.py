@@ -71,7 +71,7 @@ class AuthentikOIDCTaskEvidenceAuthorizer:
             or parsed.fragment
         ):
             raise ValueError("authentik_" + field + "_must_be_https_url")
-        return parsed.geturl().rstrip("/")
+        return parsed.geturl()
 
     def authorize(self, request: Request) -> bool:
         """Return True only for a valid Founder principal; never trust proxies."""
