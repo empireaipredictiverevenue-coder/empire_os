@@ -45,10 +45,22 @@ RUN_ID_PREFIX = "athena-crun:"
 RUN_ID_PATTERN = re.compile(r"^athena-crun:[0-9a-f]{32}$")
 ENGINE_RUN_ID_PATTERN = re.compile(r"^athena-run:[0-9a-f]{32}$")
 VERSION_FILE_PATTERN = re.compile(r"^v(\d{6})\.json$")
-TENANT_DIR_PATTERN = re.compile(r"^tenant_[0-9a-f]{24}$")
 RUN_DIR_PATTERN = re.compile(r"^run_[0-9a-f]{24}$")
+VOLATILE_FINGERPRINT_KEYS = {
+    "generated_at",
+    "retrieved_at",
+    "evaluated_at",
+    "recorded_at",
+    "created_at",
+    "updated_at",
+    "timestamp",
+    "run_id",
+    "run_lineage",
+    "parent_run_id",
+}
 LIFECYCLE_STATES = (
     "ACTIVE",
+    "PENDING_APPROVAL",
     "COMPLETED",
     "RECOVERY_REQUIRED",
     "RETIRED",
@@ -147,6 +159,22 @@ def _version_number(value: Any, field: str, *, minimum: int = 1) -> int:
     return value
 
 
+def _strip_volatile(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {
+            key: _strip_volatile(item)
+            for key, item in value.items()
+            if key not in VOLATILE_FINGERPRINT_KEYS
+        }
+    if isinstance(value, list):
+        return [_strip_volatile(item) for item in value]
+    return value
+
+
+def _record_fingerprint(record: Mapping[str, Any]) -> str:
+    return _digest(_strip_volatile(dict(record)))
+
+
 def write_immutable_json(path: Path, payload: Mapping[str, Any]) -> bool:
     """Publish a JSON file once without overwriting an existing file.
 
@@ -180,17 +208,11 @@ def write_immutable_json(path: Path, payload: Mapping[str, Any]) -> bool:
         except OSError as exc:
             if getattr(exc, "errno", None) == errno.EEXIST:
                 return False
-            # Hard links are unavailable on some filesystems. Fall back to an
-            # exclusive create; the version file is still never overwritten.
-            flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
-            try:
-                out_fd = os.open(str(target), flags, 0o600)
-            except FileExistsError:
-                return False
-            with os.fdopen(out_fd, "wb") as handle:
-                handle.write(raw)
-                handle.flush()
-                os.fsync(handle.fileno())
+            # Never fall back to a non-atomic direct write: an interrupted
+            # write would leave a partial immutable version file in the chain.
+            raise CognitiveRunStoreError(
+                "atomic_publication_not_supported"
+            ) from exc
         for directory in (target.parent, target.parent.parent):
             try:
                 dir_fd = os.open(str(directory), os.O_RDONLY)
@@ -715,6 +737,21 @@ class FileCognitiveRunStore:
                 created=False,
                 idempotent_replay=True,
             )
+        if (
+            checkpoint.get("request_idempotency_key") is not None
+            and existing.get("request_idempotency_key")
+            == checkpoint.get("request_idempotency_key")
+            and existing["lifecycle_state"] == checkpoint["lifecycle_state"]
+            and _record_fingerprint(existing["engine_record"])
+            == _record_fingerprint(checkpoint["engine_record"])
+        ):
+            return self._result(
+                existing,
+                tenant_id=tenant_id,
+                cognitive_run_id=cognitive_run_id,
+                created=False,
+                idempotent_replay=True,
+            )
         raise CognitiveRunConflict("checkpoint_version_conflict")
 
     def _check_continuation(
@@ -763,7 +800,7 @@ class FileCognitiveRunStore:
                 if record["status"] in {"COMPLETED", "PENDING_APPROVAL_REVIEW"}
                 else "ACTIVE"
             )
-        if lifecycle_state not in {"ACTIVE", "COMPLETED"}:
+        if lifecycle_state not in {"ACTIVE", "PENDING_APPROVAL", "COMPLETED"}:
             raise CognitiveRunStoreError("checkpoint_lifecycle_transition_invalid")
         key = None
         if idempotency_key is not None:
@@ -800,6 +837,20 @@ class FileCognitiveRunStore:
                         engine_record=record,
                     )
                     if existing["submission_digest"] == submitted:
+                        return self._result(
+                            existing,
+                            tenant_id=tenant,
+                            cognitive_run_id=run_id,
+                            created=False,
+                            idempotent_replay=True,
+                        )
+                    if (
+                        key is not None
+                        and existing.get("request_idempotency_key") == key
+                        and existing["lifecycle_state"] == lifecycle_state
+                        and _record_fingerprint(existing["engine_record"])
+                        == _record_fingerprint(record)
+                    ):
                         return self._result(
                             existing,
                             tenant_id=tenant,
@@ -924,6 +975,15 @@ class FileCognitiveRunStore:
             raise CognitiveRunRetired("cognitive_run_retired")
         if latest["lifecycle_state"] == "RECOVERY_REQUIRED":
             raise CognitiveRunConflict("run_already_requires_reconciliation")
+        stages = latest["engine_record"].get("stages") or []
+        stage_rows = [
+            row for row in stages
+            if isinstance(row, Mapping) and row.get("stage") == stage_name
+        ]
+        if not stage_rows:
+            raise CognitiveRunStoreError("interrupted_stage_not_found")
+        if all(row.get("status") == "COMPLETED" for row in stage_rows):
+            raise CognitiveRunStoreError("interrupted_stage_already_completed")
         recovery_state = {
             "state": "RECONCILIATION_REQUIRED",
             "interrupted_stage": stage_name,

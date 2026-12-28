@@ -779,11 +779,12 @@ def run_cognitive_engine(
             expected_version = ref_version
         else:
             expected_version = 0
-        lifecycle_state = (
-            "COMPLETED"
-            if record["status"] in {"COMPLETED", "PENDING_APPROVAL_REVIEW"}
-            else "ACTIVE"
-        )
+        if record["status"] == "COMPLETED":
+            lifecycle_state = "COMPLETED"
+        elif record["status"] == "PENDING_APPROVAL_REVIEW":
+            lifecycle_state = "PENDING_APPROVAL"
+        else:
+            lifecycle_state = "ACTIVE"
         result = run_store.append_checkpoint(
             resolved_run_id,
             tenant_value,
