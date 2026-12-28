@@ -493,3 +493,74 @@ def test_attention_from_completion_monitor_preview_rejects_stale_snapshot():
         },
     )
     assert response.status_code == 422
+
+
+def test_live_completion_monitor_provider_drives_read_only_attention_plan():
+    from datetime import datetime, timezone
+
+    task_key = "task_" + "a" * 24
+    snapshot = {
+        "schema_version": "empire.completion-task-monitor.v1",
+        "status": "AVAILABLE",
+        "mode": "OBSERVE",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "source_age_seconds": 0,
+        "execution_authority": "none",
+        "monitoring_not_dispatch": True,
+        "automatic_checklist_mutation_allowed": False,
+        "external_execution_performed": False,
+        "checklist": {
+            "checked_done_is_not_independent_production_proof": True,
+        },
+        "items": [{
+            "task_key": task_key,
+            "attention_required": True,
+            "priority_order": 1,
+            "state_age_seconds": 60,
+            "state": "NEEDS_WIRING_OR_TEST_FIX",
+            "section": "ATHENA",
+            "task": "Connect canonical completion monitor",
+        }],
+    }
+    app = FastAPI()
+    app.include_router(
+        create_agi_control_router(
+            completion_monitor_provider=lambda: snapshot,
+        )
+    )
+
+    response = TestClient(app).get(
+        "/v1/agi-control/attention/from-completion-monitor/preview"
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["source_adapter"] == "empire.completion-task-monitor.v1"
+    assert body["candidate_count"] == 1
+    assert body["task_state_is_not_outcome_proof"] is True
+    assert body["checklist_done_is_not_production_proof"] is True
+    assert body["execution_authority"] == "none"
+
+
+def test_live_completion_monitor_attention_fails_closed_without_provider():
+    response = client().get(
+        "/v1/agi-control/attention/from-completion-monitor/preview"
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "athena_completion_monitor_provider_not_configured"
+    )
+
+
+def test_live_completion_monitor_attention_fails_closed_when_snapshot_missing():
+    app = FastAPI()
+    app.include_router(
+        create_agi_control_router(completion_monitor_provider=lambda: None)
+    )
+    response = TestClient(app).get(
+        "/v1/agi-control/attention/from-completion-monitor/preview"
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "athena_completion_monitor_snapshot_unavailable"
+    )
