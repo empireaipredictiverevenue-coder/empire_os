@@ -14,19 +14,27 @@ def _endpoint(router, path):
 
 def _adapters():
     return RSIAdapters(
-        observe=lambda baseline: {"baseline_ref": baseline, "score": 0.5},
+        observe=lambda baseline: {"baseline_ref": baseline, "observation_ref": "observation:1", "score": 0.5},
         diagnose=lambda objective, observation: {"weakness": "score_gap"},
         generate_candidate=lambda *args: {
             "artifact_ref": "artifact:candidate",
             "candidate_scope": "prompt_candidate",
+            "baseline_ref": "artifact:baseline",
+            "observation_ref": "observation:1",
         },
         run_isolated_experiment=lambda *args: {
             "isolation_verified": True,
+            "baseline_ref": "artifact:baseline",
+            "candidate_ref": "artifact:candidate",
+            "experiment_ref": "experiment:1",
             "shadow_passed": True,
             "shadow_ref": "shadow:candidate",
         },
         evaluate_independently=lambda *args: {
             "cycle_id": "cycle-1",
+            "baseline_ref": "artifact:baseline",
+            "candidate_ref": "artifact:candidate",
+            "experiment_ref": "experiment:1",
             "outcome_ref": "outcome:1",
             "evaluation_ref": "evaluation:1",
             "policy_review_ref": "policy:1",
@@ -43,6 +51,9 @@ def _adapters():
         verify_receipts=lambda cycle: True,
         retain_learning=lambda result: {
             "learning_ref": "learning:1",
+            "candidate_ref": "artifact:candidate",
+            "baseline_ref": "artifact:baseline",
+            "evaluation_ref": "evaluation:1",
             "durable": True,
             "verified": True,
         },
