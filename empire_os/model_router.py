@@ -205,8 +205,15 @@ class ModelRouter:
         untrusted_input: bool = False,
         excluded_model_ids: set[str] | frozenset[str] | None = None,
         excluded_providers: set[str] | frozenset[str] | None = None,
+        min_context_tokens: int | None = None,
     ) -> RouteDecision:
         task = (task or "reasoning").strip().lower()
+        if min_context_tokens is not None and (
+            isinstance(min_context_tokens, bool)
+            or not isinstance(min_context_tokens, int)
+            or min_context_tokens < 0
+        ):
+            raise ValueError("min_context_tokens_invalid")
         stakes = (stakes or "normal").strip().lower()
 
         excluded_model_ids = {
@@ -245,11 +252,16 @@ class ModelRouter:
 
         required = self._required_capabilities(task, signals)
 
+        candidate_filter: dict[str, Any] = {}
+        if min_context_tokens is not None:
+            candidate_filter["min_context_tokens"] = min_context_tokens
+
         candidates = self.registry.candidates(
             task=task,
             required_capabilities=required,
             require_reasoning=require_reasoning,
             require_vision=require_vision,
+            **candidate_filter,
         )
 
         # If strict capability filtering yields nothing, relax only the
@@ -259,6 +271,7 @@ class ModelRouter:
                 task=task,
                 require_reasoning=require_reasoning,
                 require_vision=require_vision,
+                **candidate_filter,
             )
 
         if not candidates and require_reasoning:
@@ -267,6 +280,7 @@ class ModelRouter:
             candidates = self.registry.candidates(
                 task=task,
                 require_vision=require_vision,
+                **candidate_filter,
             )
 
         stakes_rank = {
@@ -470,6 +484,9 @@ class ModelRouter:
 
         if per_query_budget is not None:
             rationale += f"; per_query_budget={per_query_budget:.6f}"
+
+        if min_context_tokens is not None:
+            rationale += f"; min_context_tokens={min_context_tokens}"
 
         if math.isinf(cost):
             estimated_cost = 0.0 if best_model.free else math.inf

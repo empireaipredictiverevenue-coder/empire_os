@@ -22,8 +22,14 @@ from empire_os.cognitive_decision import (
     collect_owner_verification_evidence,
     evaluate_plan_decision,
 )
+from empire_os.cognitive_deliberation import (
+    critique_and_revise,
+    evaluate_options,
+    generate_strategies,
+)
 from empire_os.cognitive_planner import build_deliberative_plan
 from empire_os.cognitive_world_state import build_cognitive_world_state
+from empire_os.intelligence_context import build_intelligence_context
 
 SCHEMA_VERSION = "athena.cognitive_run.v1"
 ALLOCATION_SCHEMA_VERSION = "athena.specialist_allocation.v1"
@@ -352,6 +358,7 @@ def run_cognitive_engine(
     verification_evidence_source: str = "caller_supplied",
     completion_snapshot: Mapping[str, Any] | None = None,
     previous_run_state: Mapping[str, Any] | None = None,
+    inference_service: Any | None = None,
 ) -> dict[str, Any]:
     """Run or continue one explicit-state ATHENA cognitive lifecycle.
 
@@ -364,6 +371,51 @@ def run_cognitive_engine(
         if previous_run_state is None
         else _validate_previous_state(previous_run_state)
     )
+    if inference_service is not None and not callable(
+        getattr(inference_service, "structured_complete", None)
+    ):
+        raise ValueError("inference_service_invalid")
+    inference_enabled = inference_service is not None
+    inference_source = (
+        None
+        if inference_service is None
+        else str(getattr(inference_service, "source", "unknown"))[:64]
+    )
+    intelligence_context: dict[str, Any] | None = None
+    strategy_generation: dict[str, Any] | None = None
+    comparative_evaluation: dict[str, Any] | None = None
+    adversarial_critique: dict[str, Any] | None = None
+    plan_revision: dict[str, Any] | None = None
+    inference_calls: list[dict[str, Any]] = []
+    inference_attempted = False
+
+    def note_inference(stage: str, record: Mapping[str, Any] | None) -> bool:
+        if not isinstance(record, Mapping):
+            return False
+        inference = record.get("inference")
+        if not isinstance(inference, Mapping):
+            return False
+        provenance = inference.get("provenance")
+        provenance = provenance if isinstance(provenance, Mapping) else {}
+        inference_calls.append({
+            "stage": stage,
+            "trace_id": inference.get("trace_id"),
+            "status": record.get("status") or inference.get("status"),
+            "inference_status": inference.get("status"),
+            "failure_class": (
+                record.get("failure_class") or inference.get("failure_class")
+            ),
+            "schema_name": inference.get("schema_name"),
+            "provider": provenance.get("provider"),
+            "model_id": provenance.get("model_id"),
+            "model": provenance.get("model"),
+            "model_version": provenance.get("model_version"),
+            "backend_source": provenance.get("source"),
+            "attempt_count": inference.get("attempt_count"),
+            "repair_attempts": inference.get("repair_attempts"),
+            "latency_ms": inference.get("latency_ms"),
+        })
+        return int(inference.get("attempt_count") or 0) > 0
 
     if verification_evidence_source not in {"caller_supplied", "owners"}:
         raise ValueError("unsupported_verification_evidence_source")
@@ -478,6 +530,42 @@ def run_cognitive_engine(
     ) -> dict[str, Any]:
         if run_status not in RUN_STATUSES:
             raise ValueError("run_status_invalid")
+        model_inference_record = None
+        if inference_service is not None:
+            model_inference_record = {
+                "status": "PERFORMED" if inference_attempted else "NOT_PERFORMED",
+                "backend_source": inference_source,
+                "test_fixture_used": inference_source == "test_fixture",
+                "live_inference_performed": bool(
+                    inference_attempted and inference_source == "live_gateway"
+                ),
+                "call_count": len(inference_calls),
+                "calls": list(inference_calls),
+                "service_health": (
+                    inference_service.health()
+                    if callable(getattr(inference_service, "health", None))
+                    else None
+                ),
+                "service_metrics": (
+                    inference_service.metrics()
+                    if callable(getattr(inference_service, "metrics", None))
+                    else None
+                ),
+                "advisory_only": True,
+                "execution_authority": "none",
+            }
+        deliberation_record = None
+        if inference_service is not None:
+            deliberation_record = {
+                "schema_version": "athena.cognitive_deliberation.v1",
+                "strategy_generation": strategy_generation,
+                "comparative_evaluation": comparative_evaluation,
+                "adversarial_critique": adversarial_critique,
+                "plan_revision": plan_revision,
+                "advisory_only": True,
+                "model_output_is_unverified": True,
+                "execution_authority": "none",
+            }
         record = {
             "schema_version": SCHEMA_VERSION,
             "generated_at": timestamp,
@@ -510,9 +598,12 @@ def run_cognitive_engine(
             "memory_retrieval": (
                 None if plan is None else plan.get("memory_retrieval")
             ),
+            "intelligence_context": intelligence_context,
+            "model_inference": model_inference_record,
             "specialist_allocation": allocation,
             "decision": decision,
             "owner_verification_evidence": owner_collection,
+            "deliberation": deliberation_record,
             "experience_record": {
                 "status": "NOT_RECORDED",
                 "reason": "verified_outcome_owner_not_connected",
@@ -530,7 +621,9 @@ def run_cognitive_engine(
                 ),
                 "cryptographic_receipt_authority_connected": False,
                 "reliability_history_connected": False,
-                "model_inference_performed": False,
+                "model_inference_performed": inference_attempted,
+                "model_inference_connected": inference_enabled,
+                "model_inference_source": inference_source,
                 "execution_dispatch_connected": False,
                 "approval_gate_status": (
                     "NOT_REACHED"
@@ -552,7 +645,7 @@ def run_cognitive_engine(
             "memory_write_performed": False,
             "persistence_performed": False,
             "external_actions_performed": False,
-            "model_inference_performed": False,
+            "model_inference_performed": inference_attempted,
             "raw_media_persisted": False,
             "private_chain_of_thought_persisted": False,
             "specialist_availability_authenticated": False,
@@ -582,6 +675,15 @@ def run_cognitive_engine(
         return record
 
     option_rows = list(options or [])
+    if len(option_rows) > 50:
+        raise ValueError("options_limit_exceeded")
+    specialits = list(available_specialists or [])
+    if len(specialits) > 100:
+        raise ValueError("available_specialists_limit_exceeded")
+    grants = list(granted_capabilities or [])
+    if len(grants) > 50:
+        raise ValueError("granted_capabilities_limit_exceeded")
+
     stages: list[dict[str, Any]] = [
         _stage("intake", "COMPLETED", task_id=packet["task_id"]),
         _stage(
@@ -600,12 +702,101 @@ def run_cognitive_engine(
         ),
     ]
 
+    if inference_enabled:
+        intelligence_context = build_intelligence_context(
+            packet, world_state=world
+        )
+        capabilities_used.append("intelligence_context.build_intelligence_context")
+        capabilities_used.append("model_inference.ModelInferenceService")
+        stages.append(_stage(
+            "intelligence_context_assembly",
+            "COMPLETED",
+            section_count=len(intelligence_context["sections"]),
+            item_count=intelligence_context["item_count"],
+            estimated_tokens=intelligence_context["estimated_tokens"],
+            truncated=intelligence_context["truncated"],
+            omitted_item_count=intelligence_context["omitted_item_count"],
+            world_state_hypotheses_are_verified_truth=False,
+            context_digest=intelligence_context["context_digest"],
+        ))
+        reserved_option_ids = {
+            str(row.get("option_id"))
+            for row in option_rows
+            if isinstance(row, Mapping) and row.get("option_id") is not None
+        }
+        max_generated = max(0, min(4, 50 - len(option_rows)))
+        if max_generated > 0:
+            strategy_generation = generate_strategies(
+                inference_service,
+                task_packet=packet,
+                context=intelligence_context,
+                world_state=world,
+                granted_capabilities=grants,
+                reserved_option_ids=reserved_option_ids,
+                max_options=max_generated,
+            )
+            capabilities_used.append("cognitive_deliberation.generate_strategies")
+            if note_inference("strategy_generation", strategy_generation):
+                inference_attempted = True
+            generated_options = list(strategy_generation.get("options") or [])
+            strategy_status = str(strategy_generation.get("status") or "UNKNOWN")
+        else:
+            strategy_generation = {
+                "schema_version": "athena.strategy_generation.v1",
+                "status": "SKIPPED_OPTION_LIMIT",
+                "failure_class": None,
+                "options": [],
+                "rejected_options": [],
+                "rejected_option_count": 0,
+                "hypotheses": [],
+                "assumptions": [],
+                "missing_information": [],
+                "confidence": None,
+                "inference": None,
+                "execution_authority": "none",
+            }
+            generated_options = []
+            strategy_status = "SKIPPED_OPTION_LIMIT"
+        stage_inference_status = (
+            "COMPLETED" if strategy_status == "COMPLETED" else strategy_status
+        )
+        stages.append(_stage(
+            "hypothesis_generation",
+            stage_inference_status,
+            hypothesis_count=len(strategy_generation.get("hypotheses") or []),
+            failure_class=strategy_generation.get("failure_class"),
+            model_generated=True,
+            unverified=True,
+        ))
+        stages.append(_stage(
+            "strategy_generation",
+            stage_inference_status,
+            option_count=len(generated_options),
+            rejected_option_count=len(
+                strategy_generation.get("rejected_options") or []
+            ),
+            failure_class=strategy_generation.get("failure_class"),
+            model_generated=True,
+            unverified=True,
+        ))
+        option_rows = option_rows + generated_options
+    else:
+        for name in (
+            "intelligence_context_assembly",
+            "hypothesis_generation",
+            "strategy_generation",
+        ):
+            stages.append(_stage(
+                name, "NOT_PERFORMED", reason="inference_service_not_supplied"
+            ))
+
     if not option_rows:
         for name in (
             "memory_retrieval", "option_deliberation", "planning",
-            "specialist_allocation", "metacognitive_review",
-            "independent_verification", "decision", "approval_gate",
-            "experience_record",
+            "comparative_evaluation", "adversarial_critique",
+            "planning_revision", "specialist_allocation",
+            "metacognitive_review", "independent_verification", "decision",
+            "approval_gate", "experience_record",
         ):
             status = (
                 "AWAITING_INPUT" if name == "option_deliberation" else "NOT_PERFORMED"
@@ -618,6 +809,27 @@ def run_cognitive_engine(
             "detail": "candidate_plan_options_required",
             "requires": "options",
         }]
+        inference_failed_without_options = bool(
+            inference_enabled
+            and strategy_generation is not None
+            and strategy_generation.get("status")
+            not in {"COMPLETED", "SKIPPED_OPTION_LIMIT"}
+        )
+        if inference_failed_without_options:
+            failure_status = str(strategy_generation.get("status") or "UNKNOWN")
+            attention.append({
+                "priority": 95,
+                "code": (
+                    "model_inference_unavailable"
+                    if failure_status == "UNAVAILABLE"
+                    else "model_inference_invalid_output"
+                ),
+                "stage": "strategy_generation",
+                "detail": str(
+                    strategy_generation.get("failure_class") or failure_status
+                )[:120],
+                "requires": "caller_options_or_repaired_inference",
+            })
         if world is not None and len(_as_list(world.get("conflicts"))) > 0:
             attention.append({
                 "priority": 85,
@@ -625,26 +837,34 @@ def run_cognitive_engine(
                 "stage": "world_state_projection",
                 "detail": len(_as_list(world.get("conflicts"))),
             })
+        if (
+            strategy_generation is not None
+            and strategy_generation.get("status") == "COMPLETED"
+            and int(strategy_generation.get("rejected_option_count") or 0) > 0
+        ):
+            attention.append({
+                "priority": 75,
+                "code": "model_generated_options_rejected",
+                "stage": "strategy_generation",
+                "detail": int(
+                    strategy_generation.get("rejected_option_count") or 0
+                ),
+            })
         attention.sort(key=lambda row: (-row["priority"], row["code"]))
         return finish(
             run_status="AWAITING_INPUT",
             stages=stages,
             next_required_inputs=[{
                 "input": "options",
-                "reason": "candidate_plan_options_required",
+                "reason": (
+                    "model_inference_failed_and_no_options"
+                    if inference_failed_without_options
+                    else "candidate_plan_options_required"
+                ),
                 "previous_run_id": parent_run_id,
             }],
             attention=attention,
         )
-
-    if len(option_rows) > 50:
-        raise ValueError("options_limit_exceeded")
-    specialits = list(available_specialists or [])
-    if len(specialits) > 100:
-        raise ValueError("available_specialists_limit_exceeded")
-    grants = list(granted_capabilities or [])
-    if len(grants) > 50:
-        raise ValueError("granted_capabilities_limit_exceeded")
 
     plan = build_deliberative_plan(
         packet,
@@ -689,13 +909,230 @@ def run_cognitive_engine(
         option_count=len(plan.get("options", [])),
         plan_state=plan.get("plan_state"),
     ))
-    stages.append(_stage(
+    planning_stage = _stage(
         "planning",
         plan.get("plan_state", "UNKNOWN"),
         plan_ref=plan.get("plan_ref"),
         plan_digest=plan.get("plan_digest"),
         selected_option_id=plan.get("selected_option_id"),
-    ))
+        revision_round=0,
+    )
+    stages.append(planning_stage)
+
+    if inference_enabled:
+        if plan.get("selected_plan") is None:
+            for name in (
+                "comparative_evaluation",
+                "adversarial_critique",
+                "planning_revision",
+            ):
+                stages.append(_stage(
+                    name, "NOT_PERFORMED", reason="no_selected_plan"
+                ))
+        else:
+            comparative_evaluation = evaluate_options(
+                inference_service,
+                task_packet=packet,
+                plan=plan,
+                context=intelligence_context,
+                world_state=world,
+                memory_retrieval=memory_retrieval,
+            )
+            capabilities_used.append("cognitive_deliberation.evaluate_options")
+            if note_inference("comparative_evaluation", comparative_evaluation):
+                inference_attempted = True
+            comparative_status = str(
+                comparative_evaluation.get("status") or "UNKNOWN"
+            )
+            stages.append(_stage(
+                "comparative_evaluation",
+                (
+                    "COMPLETED"
+                    if comparative_status == "COMPLETED"
+                    else f"DEGRADED:{comparative_status}"
+                ),
+                evaluation_count=len(
+                    comparative_evaluation.get("evaluations") or []
+                ),
+                preferred_option_id=comparative_evaluation.get(
+                    "preferred_option_id"
+                ),
+                advisory_only=True,
+                failure_class=comparative_evaluation.get("failure_class"),
+            ))
+
+            reserved_ids = {
+                str(option.get("option_id"))
+                for option in plan.get("options") or []
+                if isinstance(option, Mapping)
+                and option.get("option_id") is not None
+            }
+            adversarial_critique = critique_and_revise(
+                inference_service,
+                task_packet=packet,
+                plan=plan,
+                comparative=comparative_evaluation,
+                context=intelligence_context,
+                reserved_option_ids=reserved_ids,
+                world_state=world,
+            )
+            capabilities_used.append("cognitive_deliberation.critique_and_revise")
+            if note_inference("adversarial_critique", adversarial_critique):
+                inference_attempted = True
+            critique_status = str(adversarial_critique.get("status") or "UNKNOWN")
+            stages.append(_stage(
+                "adversarial_critique",
+                (
+                    "COMPLETED"
+                    if critique_status == "COMPLETED"
+                    else f"DEGRADED:{critique_status}"
+                ),
+                verdict=adversarial_critique.get("verdict"),
+                revision_status=adversarial_critique.get("revision_status"),
+                failure_class=adversarial_critique.get("failure_class"),
+                advisory_only=True,
+            ))
+
+            revision_status = "NO_REVISION_PROPOSED"
+            revision_reason = None
+            revised_option = adversarial_critique.get("revised_option")
+            if adversarial_critique.get("revision_status") == "REJECTED":
+                revision_status = "REVISION_REJECTED"
+                revision_reason = adversarial_critique.get("revision_reason")
+            elif (
+                critique_status == "COMPLETED"
+                and adversarial_critique.get("verdict") == "REVISE"
+                and isinstance(revised_option, Mapping)
+            ):
+                base_plan_digest = plan.get("plan_digest")
+                base_selected = plan.get("selected_option_id")
+                try:
+                    candidate_plan = build_deliberative_plan(
+                        packet,
+                        [*option_rows, revised_option],
+                        world_state=world,
+                        available_specialists=specialits,
+                        granted_capabilities=grants,
+                        authority_mode=authority_mode,
+                        approval_present=approval_present,
+                        agent_id=agent_id,
+                        evaluated_at=timestamp,
+                        specialist_source=specialist_source,
+                        memory_source=memory_source,
+                        memory_tenant_id=memory_tenant_id,
+                    )
+                except ValueError as exc:
+                    candidate_plan = None
+                    revision_status = "REVISION_REJECTED"
+                    revision_reason = f"planner_validation_failed:{exc}"
+                else:
+                    if (
+                        candidate_plan.get("selected_option_id")
+                        == revised_option.get("option_id")
+                    ):
+                        revision_status = "REVISION_APPLIED"
+                        plan = candidate_plan
+                        revised_digest = plan.get("plan_digest")
+                        planning_stage.update({
+                            "status": plan.get("plan_state", "UNKNOWN"),
+                            "plan_ref": plan.get("plan_ref"),
+                            "plan_digest": plan.get("plan_digest"),
+                            "selected_option_id": plan.get("selected_option_id"),
+                            "revision_round": 1,
+                        })
+                        memory_retrieval = plan.get("memory_retrieval")
+                        for row in stages:
+                            if (
+                                row.get("stage") == "memory_retrieval"
+                                and isinstance(memory_retrieval, Mapping)
+                            ):
+                                row["item_count"] = len(
+                                    _as_list(memory_retrieval.get("items"))
+                                )
+                                row["rejected_count"] = int(
+                                    memory_retrieval.get("rejected_count", 0) or 0
+                                )
+                    else:
+                        revision_status = "REVISION_NOT_SELECTED"
+                        revised_digest = candidate_plan.get("plan_digest")
+                plan_revision = {
+                    "schema_version": "athena.plan_revision.v1",
+                    "round": 1,
+                    "base_plan_digest": base_plan_digest,
+                    "base_selected_option_id": base_selected,
+                    "revised_option_id": (
+                        revised_option.get("option_id")
+                        if isinstance(revised_option, Mapping)
+                        else None
+                    ),
+                    "revised_plan_digest": (
+                        revised_digest
+                        if revision_status in {
+                            "REVISION_APPLIED", "REVISION_NOT_SELECTED"
+                        }
+                        else None
+                    ),
+                    "revised_selected_option_id": (
+                        plan.get("selected_option_id")
+                        if revision_status == "REVISION_APPLIED"
+                        else None
+                    ),
+                    "applied": revision_status == "REVISION_APPLIED",
+                    "status": revision_status,
+                    "revision_reason": revision_reason,
+                    "planner_validated": revision_status in {
+                        "REVISION_APPLIED", "REVISION_NOT_SELECTED"
+                    },
+                    "execution_authority": "none",
+                }
+            if plan_revision is None and revision_status == "REVISION_REJECTED":
+                plan_revision = {
+                    "schema_version": "athena.plan_revision.v1",
+                    "round": 1,
+                    "base_plan_digest": plan.get("plan_digest"),
+                    "base_selected_option_id": plan.get("selected_option_id"),
+                    "revised_option_id": adversarial_critique.get(
+                        "rejected_revised_option_id"
+                    ),
+                    "revised_plan_digest": None,
+                    "revised_selected_option_id": None,
+                    "applied": False,
+                    "status": "REVISION_REJECTED",
+                    "revision_reason": revision_reason,
+                    "planner_validated": False,
+                    "execution_authority": "none",
+                }
+            revision_stage_status = revision_status
+            if (
+                critique_status != "COMPLETED"
+                and revision_status == "NO_REVISION_PROPOSED"
+            ):
+                revision_stage_status = "SKIPPED_CRITIQUE_NOT_COMPLETED"
+            stages.append(_stage(
+                "planning_revision",
+                revision_stage_status,
+                applied=bool(plan_revision and plan_revision.get("applied")),
+                base_plan_digest=(
+                    None
+                    if plan_revision is None
+                    else plan_revision.get("base_plan_digest")
+                ),
+                revised_plan_digest=(
+                    None
+                    if plan_revision is None
+                    else plan_revision.get("revised_plan_digest")
+                ),
+                execution_authority="none",
+            ))
+    else:
+        for name in (
+            "comparative_evaluation",
+            "adversarial_critique",
+            "planning_revision",
+        ):
+            stages.append(_stage(
+                name, "NOT_PERFORMED", reason="inference_service_not_supplied"
+            ))
 
     allocation = _specialist_allocation(plan)
     stages.append(_stage(
@@ -940,6 +1377,113 @@ def run_cognitive_engine(
             "detail": "warden_governor_and_founder_approval_not_connected",
             "requires": "warden_governor_or_founder_approval",
         })
+    if inference_enabled:
+        if (
+            strategy_generation is not None
+            and strategy_generation.get("status")
+            not in {"COMPLETED", "SKIPPED_OPTION_LIMIT"}
+        ):
+            strategy_failure = str(strategy_generation.get("status") or "UNKNOWN")
+            attention.append({
+                "priority": 88,
+                "code": (
+                    "model_inference_unavailable"
+                    if strategy_failure == "UNAVAILABLE"
+                    else "model_inference_invalid_output"
+                ),
+                "stage": "strategy_generation",
+                "detail": str(
+                    strategy_generation.get("failure_class") or strategy_failure
+                )[:120],
+                "requires": "caller_options_or_repaired_inference",
+            })
+        if (
+            strategy_generation is not None
+            and strategy_generation.get("status") == "COMPLETED"
+            and int(strategy_generation.get("rejected_option_count") or 0) > 0
+        ):
+            attention.append({
+                "priority": 60,
+                "code": "model_generated_options_rejected",
+                "stage": "strategy_generation",
+                "detail": int(
+                    strategy_generation.get("rejected_option_count") or 0
+                ),
+            })
+        if (
+            strategy_generation is not None
+            and strategy_generation.get("missing_information")
+        ):
+            attention.append({
+                "priority": 65,
+                "code": "model_reported_missing_information",
+                "stage": "hypothesis_generation",
+                "detail": len(strategy_generation.get("missing_information") or []),
+            })
+        if (
+            comparative_evaluation is not None
+            and comparative_evaluation.get("status") not in {None, "COMPLETED"}
+        ):
+            attention.append({
+                "priority": 48,
+                "code": "comparative_evaluation_degraded",
+                "stage": "comparative_evaluation",
+                "detail": str(
+                    comparative_evaluation.get("failure_class")
+                    or comparative_evaluation.get("status")
+                )[:120],
+            })
+        if (
+            comparative_evaluation is not None
+            and comparative_evaluation.get("status") == "COMPLETED"
+            and plan.get("selected_option_id") is not None
+            and comparative_evaluation.get("preferred_option_id")
+            not in {None, plan.get("selected_option_id")}
+        ):
+            attention.append({
+                "priority": 40,
+                "code": "model_evaluation_differs_from_planner_selection",
+                "stage": "comparative_evaluation",
+                "detail": str(
+                    comparative_evaluation.get("preferred_option_id")
+                )[:120],
+                "note": "advisory_only_planner_selection_unchanged",
+            })
+        if (
+            adversarial_critique is not None
+            and adversarial_critique.get("status") not in {None, "COMPLETED"}
+        ):
+            attention.append({
+                "priority": 48,
+                "code": "adversarial_critique_degraded",
+                "stage": "adversarial_critique",
+                "detail": str(
+                    adversarial_critique.get("failure_class")
+                    or adversarial_critique.get("status")
+                )[:120],
+            })
+        if (
+            plan_revision is not None
+            and plan_revision.get("status") == "REVISION_REJECTED"
+        ):
+            attention.append({
+                "priority": 50,
+                "code": "proposed_revision_rejected_by_planner",
+                "stage": "planning_revision",
+                "detail": str(plan_revision.get("revision_reason") or "")[:200],
+            })
+        if (
+            plan_revision is not None
+            and plan_revision.get("status") == "REVISION_NOT_SELECTED"
+        ):
+            attention.append({
+                "priority": 42,
+                "code": "proposed_revision_not_selected_by_planner",
+                "stage": "planning_revision",
+                "detail": str(
+                    plan_revision.get("revised_option_id") or ""
+                )[:120],
+            })
     attention.sort(key=lambda row: (
         -row["priority"], row["code"], str(row.get("detail", ""))
     ))

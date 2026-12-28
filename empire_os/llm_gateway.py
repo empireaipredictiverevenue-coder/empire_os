@@ -191,6 +191,7 @@ class LLMGateway:
         excluded_model_ids: set[str] | frozenset[str] | None = None,
         excluded_providers: set[str] | frozenset[str] | None = None,
         untrusted_input: bool = False,
+        min_context_tokens: int | None = None,
     ) -> RouteDecision:
         return self.router.route(
             task=task,
@@ -204,6 +205,7 @@ class LLMGateway:
             excluded_model_ids=excluded_model_ids,
             excluded_providers=excluded_providers,
             untrusted_input=untrusted_input,
+            min_context_tokens=min_context_tokens,
         )
 
     def describe(self) -> dict:
@@ -302,6 +304,8 @@ class LLMGateway:
         require_vision: bool = False,
         budget_remaining: float | None = None,
         remaining_queries: int | None = None,
+        min_context_tokens: int | None = None,
+        trace_out: dict[str, Any] | None = None,
     ) -> str:
         """Execute with bounded health-aware model fallback."""
 
@@ -344,6 +348,10 @@ class LLMGateway:
             self._runtime_blocked_providers
         )
 
+        trace_id = uuid.uuid4().hex
+        total_attempts = 0
+        total_latency_ms = 0.0
+
         hard_failure_markers = (
             "http 401",
             "http 403",
@@ -374,6 +382,11 @@ class LLMGateway:
                     remaining_queries=remaining_queries,
                     excluded_model_ids=excluded_model_ids,
                     excluded_providers=excluded_providers,
+                    **(
+                        {"min_context_tokens": min_context_tokens}
+                        if min_context_tokens is not None
+                        else {}
+                    ),
                 )
             except Exception as exc:
                 route_error = (
@@ -411,6 +424,7 @@ class LLMGateway:
                 attempts + 1
             ):
                 self.calls += 1
+                total_attempts += 1
                 latency_ms = None
 
                 try:
@@ -514,6 +528,39 @@ class LLMGateway:
                         latency_ms=latency_ms,
                     )
 
+                    if latency_ms is not None:
+                        total_latency_ms += float(latency_ms)
+
+                    if trace_out is not None:
+                        trace_out.update({
+                            "content": str(result),
+                            "provider": provider,
+                            "model": str(
+                                getattr(client, "model", model)
+                            ),
+                            "model_id": model_id,
+                            "route": decision.route,
+                            "score": decision.score,
+                            "reasoning_gain": (
+                                decision.reasoning_gain
+                            ),
+                            "estimated_cost": (
+                                decision.estimated_cost
+                            ),
+                            "attempts": total_attempts,
+                            "fallback_count": fallback_index,
+                            "latency_ms": round(
+                                total_latency_ms, 1
+                            ),
+                            "trace_id": trace_id,
+                            "degraded": (
+                                total_attempts > 1
+                                or fallback_index > 0
+                            ),
+                            "attempted": True,
+                            "failure_class": None,
+                        })
+
                     return str(result)
 
                 except Exception as exc:
@@ -599,10 +646,79 @@ class LLMGateway:
                     max_fallbacks,
                 )
 
+        error_message = last_error or "llm_failed_after_fallback"
+        if trace_out is not None:
+            trace_out.update({
+                "content": None,
+                "attempts": total_attempts,
+                "trace_id": trace_id,
+                "latency_ms": round(total_latency_ms, 1),
+                "degraded": True,
+                "attempted": total_attempts > 0,
+                "failure_class": error_message[:160],
+                "error": error_message,
+            })
         raise GatewayError(
-            last_error
-            or "llm_failed_after_fallback"
+            error_message
         )
+
+    def generate_traced(
+        self,
+        messages: list[dict],
+        *,
+        task: str = "reasoning",
+        system: Optional[str] = None,
+        temperature: float = 0.2,
+        max_tokens: int = 2048,
+        stakes: str = "normal",
+        require_reasoning: bool = False,
+        require_vision: bool = False,
+        budget_remaining: float | None = None,
+        remaining_queries: int | None = None,
+        min_context_tokens: int | None = None,
+    ) -> dict[str, Any]:
+        """Execute one route and return content with model/route provenance.
+
+        Delegates to ``chat`` so retries, fallback, receipts and provider
+        circuit behaviour have one owner. Failures return an explicit
+        ``FAILED`` result instead of raising, so callers can record degraded
+        inference without corrupting a larger operation.
+        """
+        trace: dict[str, Any] = {}
+        try:
+            content = self.chat(
+                messages,
+                task=task,
+                system=system,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                stakes=stakes,
+                require_reasoning=require_reasoning,
+                require_vision=require_vision,
+                budget_remaining=budget_remaining,
+                remaining_queries=remaining_queries,
+                min_context_tokens=min_context_tokens,
+                trace_out=trace,
+            )
+        except GatewayError as exc:
+            details = dict(trace)
+            details.setdefault("content", None)
+            details.setdefault("attempts", 0)
+            details.setdefault("attempted", False)
+            details.setdefault("degraded", True)
+            details.setdefault("latency_ms", 0.0)
+            details.setdefault("failure_class", "inference_route_failed")
+            details["status"] = "FAILED"
+            details["error"] = str(exc)[:300]
+            details["trace_id"] = (
+                details.get("trace_id") or uuid.uuid4().hex
+            )
+            return details
+        return {
+            "status": "COMPLETED",
+            **trace,
+            "content": content,
+        }
 
 
     def _bounded_client(self, provider: str, model: str, timeout: int = 60):

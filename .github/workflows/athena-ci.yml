@@ -42,6 +42,12 @@ jobs:
           tests/test_memory_retrieval.py
           tests/test_owner_verification_evidence.py
           tests/test_cognitive_engine.py
+          tests/test_model_inference.py
+          tests/test_cognitive_deliberation.py
+          tests/test_cognitive_engine_inference.py
+          tests/test_intelligence_router.py
+          tests/test_model_router_health_fallback.py
+          tests/test_llm_gateway_fallback.py
           tests/test_founder_execution_ledger_completion.py
           tests/test_completion_reconciliation.py
           tests/test_completion_task_monitor.py

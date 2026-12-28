@@ -985,6 +985,19 @@ def _digest(payload: Mapping[str, Any]) -> str:
     return sha256(encoded).hexdigest()
 
 
+def normalise_plan_option(
+    task_packet: Mapping[str, Any], option: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Validate one candidate option against the planner contract.
+
+    Raises ``ValueError`` for structural errors. Semantic blockers such as
+    ungrounded evidence or missing criteria mappings are evaluated by
+    ``build_deliberative_plan``.
+    """
+    task = _validate_task_packet(task_packet)
+    return _normalise_options([option], task=task)[0]
+
+
 def build_deliberative_plan(
     task_packet: Mapping[str, Any],
     options: Sequence[Mapping[str, Any]],
