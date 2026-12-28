@@ -49,6 +49,12 @@ jobs:
           tests/test_rsi_api.py
           tests/test_rsi_evaluators.py
           tests/test_sensevoice_provider_adapters.py
+          tests/test_a2a_identity.py
+          tests/test_agent_peer_identity.py
+          tests/test_agent_root_signing_custody_20261022.py
+          tests/test_agent_runtime_identity_evidence.py
+          tests/test_department_collaboration.py
+          tests/test_human_principal_identity.py
 
   frontend-build:
     name: ATHENA OpenUI production build
