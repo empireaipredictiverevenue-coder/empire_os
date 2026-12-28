@@ -29,6 +29,12 @@ from empire_os.rsi_engine import (
     RSIInputHeld,
     run_recursive_improvement,
 )
+from empire_os.rsi_runtime import (
+    RSIAdapters,
+    RSIAdapterUnavailable,
+    run_rsi_lifecycle,
+    validate_rsi_adapters,
+)
 from empire_os.agi_generation import (
     AgiGenerationRequest,
     AgiGenerationService,
@@ -58,6 +64,12 @@ class CognitivePacketRequest(BaseModel):
 class RecursiveSelfImprovementRequest(BaseModel):
     cycles: list[dict[str, Any]]
     max_cycles: int = Field(default=10, ge=1, le=10)
+
+
+class RSILifecycleRequest(BaseModel):
+    objective: str = Field(min_length=1, max_length=2048)
+    baseline_ref: str = Field(min_length=1, max_length=2048)
+    max_cycles: int = Field(default=1, ge=1, le=10)
 
 
 class CognitiveWorldStateRequest(BaseModel):
@@ -165,6 +177,34 @@ def create_agi_control_router(
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.get("/rsi/status")
+    def recursive_self_improvement_status():
+        return {
+            "schema_version": "athena.rsi_status.v1",
+            **validate_rsi_adapters(rsi_adapters),
+            "production_mutation_enabled": False,
+            "human_promotion_required": True,
+        }
+
+    @router.post("/rsi/run")
+    def recursive_self_improvement_run(req: RSILifecycleRequest):
+        if rsi_adapters is None:
+            raise HTTPException(
+                status_code=503,
+                detail="athena_rsi_runtime_not_configured",
+            )
+        try:
+            return run_rsi_lifecycle(
+                objective=req.objective,
+                baseline_ref=req.baseline_ref,
+                adapters=rsi_adapters,
+                max_cycles=req.max_cycles,
+            )
+        except RSIInputHeld as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except RSIAdapterUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     @router.post("/rsi/cycle/preview")
     def recursive_self_improvement_preview(req: RecursiveSelfImprovementRequest):
