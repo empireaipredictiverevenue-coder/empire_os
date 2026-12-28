@@ -584,6 +584,7 @@ def _task_verification_snapshot(*, job_age_seconds=0, include_summary=True):
         "check_count": 3,
         "passed_check_count": 3,
         "failed_check_names": [],
+        "warning_count": 0,
         "verification_commands_present": True,
         "substantive_validation_present": True,
         "tests": ["tests/test_sample.py"],
