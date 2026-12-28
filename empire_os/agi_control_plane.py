@@ -865,3 +865,121 @@ def review_cognitive_result(
         "actions_performed": False,
         "persistence_performed": False,
     }
+
+
+def compose_cognitive_feedback_loop(
+    attention_plan: Mapping[str, Any],
+    metacognitive_review: Mapping[str, Any],
+    world_state: Mapping[str, Any],
+    *,
+    limit: int = 20,
+) -> dict[str, Any]:
+    """Compose attention, epistemic review and world context into a bounded
+    investigation queue. This is a proposal interface, not an RSI executor.
+
+    Inputs must be outputs from the existing control-plane/world-state owners.
+    The function preserves uncertainty and provenance and grants no authority.
+    """
+    if not isinstance(attention_plan, Mapping) or attention_plan.get("schema_version") != "athena.cognitive_attention.v1":
+        raise ValueError("attention_plan_schema_mismatch")
+    if attention_plan.get("execution_authority") != "none":
+        raise ValueError("attention_plan_authority_invalid")
+    if not isinstance(metacognitive_review, Mapping) or metacognitive_review.get("schema_version") != "athena.metacognitive_review.v1":
+        raise ValueError("metacognitive_review_schema_mismatch")
+    if metacognitive_review.get("claims_verified") is not False or metacognitive_review.get("execution_authority") != "none":
+        raise ValueError("metacognitive_review_authority_invalid")
+    if not isinstance(world_state, Mapping) or world_state.get("schema_version") != "athena.cognitive_world_state.v1":
+        raise ValueError("world_state_schema_mismatch")
+    if world_state.get("execution_authority") != "none" or world_state.get("persistence_performed") is not False:
+        raise ValueError("world_state_authority_invalid")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
+        raise ValueError("limit_out_of_range")
+
+    ranked = attention_plan.get("ranked_candidates")
+    if not isinstance(ranked, Sequence) or isinstance(ranked, (str, bytes)) or len(ranked) > 50:
+        raise ValueError("attention_candidates_invalid")
+    review_state = metacognitive_review.get("review_state")
+    if review_state not in {"HOLD", "REVIEW_REQUIRED", "READY_FOR_INDEPENDENT_REVIEW"}:
+        raise ValueError("metacognitive_review_state_invalid")
+
+    issue_codes = metacognitive_review.get("issue_codes", [])
+    if not isinstance(issue_codes, Sequence) or isinstance(issue_codes, (str, bytes)) or any(not isinstance(item, str) for item in issue_codes):
+        raise ValueError("metacognitive_issue_codes_invalid")
+    conflicts = world_state.get("conflicts", [])
+    unknowns = world_state.get("unknowns", [])
+    requests = world_state.get("requested_observations", [])
+    for rows, field in ((conflicts, "world_conflicts"), (unknowns, "world_unknowns"), (requests, "requested_observations")):
+        if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes)) or len(rows) > 500:
+            raise ValueError(f"{field}_invalid")
+        if any(not isinstance(row, Mapping) for row in rows):
+            raise ValueError(f"{field}_row_invalid")
+
+    world_evidence_refs: set[str] = set()
+    for entity in world_state.get("entities", []):
+        if not isinstance(entity, Mapping):
+            raise ValueError("world_entity_invalid")
+        for claim in entity.get("claims", []):
+            if not isinstance(claim, Mapping):
+                raise ValueError("world_claim_invalid")
+            refs = claim.get("evidence_refs", [])
+            if not isinstance(refs, Sequence) or isinstance(refs, (str, bytes)) or any(not isinstance(ref, str) for ref in refs):
+                raise ValueError("world_claim_evidence_refs_invalid")
+            world_evidence_refs.update(ref for ref in refs if ref)
+
+    queue = []
+    for candidate in ranked:
+        if not isinstance(candidate, Mapping):
+            raise ValueError("attention_candidate_invalid")
+        candidate_id = candidate.get("candidate_id")
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise ValueError("attention_candidate_id_required")
+        refs = candidate.get("evidence_refs", [])
+        if not isinstance(refs, Sequence) or isinstance(refs, (str, bytes)) or any(not isinstance(ref, str) or not ref.strip() for ref in refs):
+            raise ValueError("attention_candidate_evidence_refs_invalid")
+        linked_world_refs = sorted(set(refs) & world_evidence_refs)
+        reasons = list(issue_codes)
+        if conflicts:
+            reasons.append("world_state_unresolved_conflicts")
+        if unknowns:
+            reasons.append("world_state_contains_unknowns")
+        if requests:
+            reasons.append("world_state_requests_additional_observations")
+        if review_state != "READY_FOR_INDEPENDENT_REVIEW":
+            reasons.append("metacognitive_review_not_ready")
+        if not linked_world_refs:
+            reasons.append("candidate_world_evidence_link_not_established")
+        if not reasons:
+            continue
+        queue.append({
+            "candidate_id": candidate_id.strip(),
+            "objective": str(candidate.get("objective") or "").strip(),
+            "attention_score": candidate.get("attention_score"),
+            "reviewed_result_id": metacognitive_review.get("result_id"),
+            "review_state": review_state,
+            "reason_codes": list(dict.fromkeys(reasons)),
+            "candidate_evidence_refs": list(dict.fromkeys(refs)),
+            "linked_world_evidence_refs": linked_world_refs,
+            "investigation_state": "PROPOSED_NOT_RUN",
+            "measurement_plan_required": True,
+            "rsi_candidate_generation_authorized": False,
+            "rsi_execution_authorized": False,
+        })
+
+    return {
+        "schema_version": "athena.cognitive_feedback_loop.v1",
+        "evaluated_at": attention_plan.get("evaluated_at"),
+        "reviewed_result_id": metacognitive_review.get("result_id"),
+        "world_state_generated_at": world_state.get("generated_at"),
+        "world_state_source_evaluated_at": world_state.get("source_evaluated_at"),
+        "world_state_state": world_state.get("state"),
+        "investigation_queue": queue[:limit],
+        "investigation_count": min(len(queue), limit),
+        "queue_truncated": len(queue) > limit,
+        "independent_verification_required": True,
+        "evidence_authenticity_verified": False,
+        "rsi_execution_authorized": False,
+        "tasks_scheduled": False,
+        "external_actions_performed": False,
+        "persistence_performed": False,
+        "execution_authority": "none",
+    }
