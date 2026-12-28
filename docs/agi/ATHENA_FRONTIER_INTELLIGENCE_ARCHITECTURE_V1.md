@@ -879,3 +879,12 @@ The existing AGI control plane now exposes `review_cognitive_result` and `POST /
 The review is deliberately epistemic rather than introspective: it does not expose or persist private chain-of-thought, claim to know hidden model states, authenticate evidence, independently verify claims or promote outputs to truth. Even a clean result is only `READY_FOR_INDEPENDENT_REVIEW`; independent verification remains required. Missing evidence, contradictions or unaddressed acceptance criteria produce `HOLD`. Low-confidence claims or declared unknowns produce `REVIEW_REQUIRED`.
 
 No memory writes, task scheduling, provider calls, agent delegation, external actions or production mutations occur. Connecting this reviewer to actual task outputs, world-state and the independent verifier remains outstanding.
+
+
+## 33. Cognitive feedback loop
+
+**Status:** Bounded composition kernel, read-only API preview and regression tests implemented. Live owner adapters and autonomous operation are not implemented.
+
+The control plane now composes the existing attention ranking, metacognitive quality review and cognitive world-state projection through `compose_cognitive_feedback_loop`, exposed at `POST /v1/agi-control/cognitive-feedback/preview`. The contract produces a bounded investigation queue, carries candidate and world-evidence references, surfaces metacognitive issue codes and world-state conflicts/unknowns/requested observations, and marks the measurement plan required before any RSI candidate can be considered.
+
+The composition rejects schema or authority mismatches. It does not infer missing evidence, certify evidence authenticity, schedule tasks, create RSI candidates, execute experiments, persist state or promote changes. RSI generation and execution remain explicitly unauthorised. The output is an investigation proposal only; actual task-output, AgentOS lifecycle, independent verifier and trusted evidence-receipt adapters remain separate integration work.
