@@ -18,6 +18,7 @@ from empire_os.agi_control_plane import (
     build_attention_from_completion_monitor,
     compose_cognitive_feedback_loop,
     review_cognitive_result,
+    review_task_verification_evidence,
     review_learning_candidate,
 )
 from empire_os.agi_memory import build_memory_query, review_memory_item
@@ -260,6 +261,49 @@ def create_agi_control_router(
             raise HTTPException(
                 status_code=503,
                 detail="athena_completion_monitor_snapshot_invalid",
+            ) from exc
+
+    @router.get("/metacognition/task-verification/preview")
+    def task_verification_metacognitive_preview(task_key: str):
+        if completion_monitor_provider is None:
+            raise HTTPException(
+                status_code=503,
+                detail="athena_completion_monitor_provider_not_configured",
+            )
+        try:
+            snapshot = completion_monitor_provider()
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="athena_completion_monitor_provider_unavailable",
+            ) from exc
+        if snapshot is None:
+            raise HTTPException(
+                status_code=503,
+                detail="athena_completion_monitor_snapshot_unavailable",
+            )
+        try:
+            return review_task_verification_evidence(
+                snapshot,
+                task_key=task_key,
+                evaluated_at=datetime.now(timezone.utc).isoformat(),
+            )
+        except ValueError as exc:
+            reason = str(exc)
+            status_code = (
+                422 if reason == "task_key_invalid"
+                else 404 if reason in {
+                    "completion_monitor_task_not_found_or_ambiguous",
+                    "task_verification_result_unavailable",
+                }
+                else 503
+            )
+            detail = (
+                reason if status_code in {422, 404}
+                else "athena_task_verification_evidence_unavailable"
+            )
+            raise HTTPException(
+                status_code=status_code, detail=detail,
             ) from exc
 
     @router.post("/attention/preview")
