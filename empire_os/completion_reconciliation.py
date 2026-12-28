@@ -157,7 +157,7 @@ def _verification_result_summary(
         or any(
             not isinstance(test, str)
             or not test.startswith("tests/")
-            or ".." in test.replace("\\\\", "/").split("/")
+            or ".." in test.replace(chr(92), "/").split("/")
             or len(test) > 300
             for test in tests
         )
