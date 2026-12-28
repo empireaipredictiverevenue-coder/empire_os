@@ -1,73 +1,61 @@
 ---
 name: brand-guidelines
-description: Applies Anthropic's official brand colors and typography to any sort of artifact that may benefit from having Anthropic's look-and-feel. Use it when brand colors or style guidelines, visual formatting, or company design standards apply.
+description: Applies the correct brand identity to Empire AI work and helps evaluate other brands without importing unrelated third-party styling. Use when brand assets, colours, typography, logo treatment or visual identity matter.
 license: Complete terms in LICENSE.txt
 ---
 
-# Anthropic Brand Styling
+# Brand Guidelines — Source-of-Truth Discipline
 
-## Overview
+## Purpose
 
-To access Anthropic's official brand identity and style resources, use this skill.
+This skill protects brand consistency. It does not authorise an agent to invent or redefine a brand.
+The current approved logo files, design tokens, brand documentation and founder-approved references
+are the sources of truth.
 
-**Keywords**: branding, corporate identity, visual identity, post-processing, styling, brand colors, typography, Anthropic brand, visual formatting, visual design
+## Empire AI identity
 
-## Brand Guidelines
+Empire AI's approved visual identity includes its distinctive angular A/peak mark and orbital
+circular motif, with the EMPIRE / AI wordmark and the Predictive Revenue Intelligence descriptor
+where the full lockup is appropriate. The saved reference artwork is the visual reference for the
+mark and lockup; surrounding screenshot interface elements are not part of the artwork.
 
-### Colors
+Use the actual approved logo asset wherever available. Do not redraw, approximate, distort, crop,
+recolour or replace it with a generic AI symbol. Preserve clear space, legibility and aspect ratio.
+Do not introduce crowns, grid lines or unrelated marks.
 
-**Main Colors:**
+## Brand tokens and unknowns
 
-- Dark: `#141413` - Primary text and dark backgrounds
-- Light: `#faf9f5` - Light backgrounds and text on dark
-- Mid Gray: `#b0aea5` - Secondary elements
-- Light Gray: `#e8e6dc` - Subtle backgrounds
+- Retrieve the current canonical design tokens and logo assets from the existing brand system before
+  specifying exact colours, fonts, gradients, shadows or component treatments.
+- Do not treat a colour remembered from an old mock-up as a current official token.
+- If canonical values cannot be retrieved, state that they are unverified and label any suggested
+  values as proposals requiring brand approval.
+- Do not invent official font families, colour hex values, logo variants or usage rules.
+- Keep brand decisions distinct from project-specific campaign or product styling.
 
-**Accent Colors:**
+## Applying the identity
 
-- Orange: `#d97757` - Primary accent
-- Blue: `#6a9bcc` - Secondary accent
-- Green: `#788c5d` - Tertiary accent
+1. Identify which brand or sub-brand the work belongs to. Empire AI, LeadSmart, National Storm Hub
+   and other ventures are separate identities; never merge their marks or palettes.
+2. Retrieve the relevant approved logo, tokens and reference artwork.
+3. Apply identity consistently across navigation, headings, buttons, data visualisation, imagery and
+   supporting components.
+4. Preserve contrast, readability, responsive legibility and accessibility.
+5. Use visual restraint. The identity should be recognisable without repeating the logo everywhere.
+6. Inspect the actual render against the approved reference and record discrepancies.
 
-### Typography
+## Other brands
 
-- **Headings**: Poppins (with Arial fallback)
-- **Body Text**: Lora (with Georgia fallback)
-- **Note**: Fonts should be pre-installed in your environment for best results
+When this skill is used for a client or third-party brand, use that brand's supplied and verified
+guidelines. Never apply Empire AI styling to another brand unless explicitly requested.
 
-## Features
+## Acceptance criteria
 
-### Smart Font Application
-
-- Applies Poppins font to headings (24pt and larger)
-- Applies Lora font to body text
-- Automatically falls back to Arial/Georgia if custom fonts unavailable
-- Preserves readability across all systems
-
-### Text Styling
-
-- Headings (24pt+): Poppins font
-- Body text: Lora font
-- Smart color selection based on background
-- Preserves text hierarchy and formatting
-
-### Shape and Accent Colors
-
-- Non-text shapes use accent colors
-- Cycles through orange, blue, and green accents
-- Maintains visual interest while staying on-brand
-
-## Technical Details
-
-### Font Management
-
-- Uses system-installed Poppins and Lora fonts when available
-- Provides automatic fallback to Arial (headings) and Georgia (body)
-- No font installation required - works with existing system fonts
-- For best results, pre-install Poppins and Lora fonts in your environment
-
-### Color Application
-
-- Uses RGB color values for precise brand matching
-- Applied via python-pptx's RGBColor class
-- Maintains color fidelity across different systems
+A brand application passes only when:
+- The correct brand and sub-brand are identified.
+- The canonical logo asset is used correctly.
+- Colours and typography are sourced from verified tokens or clearly marked proposals.
+- No unrelated brand styling has leaked into the work.
+- Responsive and accessible contrast are maintained.
+- The final render has been compared with the supplied reference where available.
+- Any missing source assets or unresolved brand decisions are clearly reported.

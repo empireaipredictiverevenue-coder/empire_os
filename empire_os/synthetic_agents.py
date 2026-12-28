@@ -309,7 +309,7 @@ class SyntheticAgent(Agent):
         override for custom logic."""
         if not isinstance(result, dict):
             return False
-        if result.get("error"):
+        if result.get("error") or result.get("skipped_duplicate"):
             return False
         # Check for explicit failure indicators in summary or ok field
         if result.get("ok") is False:
@@ -358,9 +358,8 @@ class SyntheticAgent(Agent):
         try:
             state = self.observe()
             decision = self.reason(state)
-            result = self.act(decision)
 
-            # v2: extract action name from decision (best-effort)
+            # v2: extract action name before execution (best-effort).
             action_name = "unknown"
             try:
                 d = json.loads(decision) if decision else {}
@@ -369,20 +368,27 @@ class SyntheticAgent(Agent):
             except Exception:
                 pass
 
-            # v2: anti-repetition — if this action has failed in the
-            # last K cycles, mark the result as "skipped_duplicate"
-            # so memory records the attempt.
+            # Check the recent failure window BEFORE act(): checking after
+            # execution cannot prevent duplicate side effects.
             skip, skip_reason = self.should_skip_action(action_name, decision)
             if skip:
                 self._log(f"anti-rep: {skip_reason}")
                 result = {
-                    **result,
+                    "summary": f"skipped: {skip_reason}",
                     "skipped_duplicate": True,
                     "skip_reason": skip_reason,
-                    "summary": f"skipped: {skip_reason}",
+                    "ok": False,
                 }
+                # A blocked repeat is neither a new attempt nor a learned skill.
+                learn_result = {
+                    "examples": [],
+                    "skipped": True,
+                    "reason": skip_reason,
+                }
+            else:
+                result = self.act(decision)
+                learn_result = self.learn(state, decision, result)
 
-            learn_result = self.learn(state, decision, result)
             elapsed = time.time() - t0
 
             summary = result.get("summary", "") if isinstance(result, dict) else str(result)[:80]
