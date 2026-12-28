@@ -897,3 +897,18 @@ The composition rejects schema or authority mismatches. It does not infer missin
 Added `build_attention_from_completion_monitor` and `POST /v1/agi-control/attention/from-completion-monitor/preview`. The adapter accepts only the existing `empire.completion-task-monitor.v1` OBSERVE contract, enforces its authority flags and a bounded freshness window, and maps its attention-required task rows into the existing ATHENA attention kernel. Priority order is translated monotonically into the kernel's normalized priority signal; blocked states are mapped only from the monitor's explicit state enum. It carries a namespaced monitor reference and source timestamp.
 
 The monitor remains the task-state source of truth. This adapter does not read or write the monitor's files, schedule tasks, dispatch agents, mark tasks complete, or treat checklist state, plan handoffs, or code verification as proof of live or commercial outcomes. Monitor authenticity is not independently verified by this preview endpoint. The next integration step is a read-only, owner-authorized snapshot provider in the existing application composition root; no new scheduler, database, timer or runtime is introduced.
+
+
+## 35. Live canonical completion-task monitor connection
+
+The ATHENA control plane now reads the existing completion-task monitor through its canonical owner rather than requiring a caller to submit a copied snapshot.
+
+- empire_os.department_cycle.run_department_cycle remains the only owner that refreshes/materialises runtime/execution_plane/completion_task_monitor_latest.json, after the existing completion reconciliation.
+- empire_os.founder_execution_ledger_api.read_completion_task_monitor_snapshot is the shared read-only source adapter. It validates the existing schema, freshness, execution-authority flags and item-count consistency. It does not refresh the monitor, mutate task state or write files.
+- The existing Founder Execution Ledger API and ATHENA use this same reader and the same canonical snapshot path.
+- empire_os.hub injects the reader into create_agi_control_router at the existing application composition root.
+- GET /v1/agi-control/attention/from-completion-monitor/preview reads the latest snapshot at request time and feeds the existing deterministic attention kernel. The existing caller-supplied POST preview remains available for isolated evaluation.
+- Missing, stale, malformed or unavailable snapshots fail closed with HTTP 503. No caller-supplied snapshot is substituted by the live route.
+- The returned attention plan remains advisory: no scheduling, dispatch, checklist mutation, task-state ownership, persistence or external action is added. Checklist state is not production or commercial outcome proof.
+
+**Verification:** The hosted ATHENA CI regression suite passes with 157 tests, including shared-reader freshness/authority checks and live-provider integration tests. The OpenUI targeted lint and production build remain separate checks. This verifies code-level integration against test fixtures; it does not prove the production Founder API service is currently running or that the production monitor artifact is fresh.
