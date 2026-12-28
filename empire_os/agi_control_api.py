@@ -26,6 +26,7 @@ from empire_os.cognitive_planner import (
     build_deliberative_plan,
     run_cognitive_cycle_preview,
 )
+from empire_os.cognitive_decision import evaluate_plan_decision
 from empire_os.agi_memory import build_memory_query, review_memory_item
 from empire_os.agi_orchestrator import build_agi_orchestration_packet
 from empire_os.agi_capabilities import (
@@ -155,6 +156,15 @@ class CognitiveCycleRequest(BaseModel):
     agent_id: str = "athena"
     evaluated_at: str | None = None
     source_reliability: dict[str, float] | None = None
+
+
+class PlanDecisionRequest(BaseModel):
+    plan: dict[str, Any]
+    verification_evidence: list[dict[str, Any]] = Field(
+        default_factory=list, max_length=20
+    )
+    minimum_confidence: float = 0.65
+    evaluated_at: str | None = None
 
 
 class LearningCandidateRequest(BaseModel):
@@ -520,6 +530,18 @@ def create_agi_control_router(
                 agent_id=req.agent_id,
                 evaluated_at=req.evaluated_at,
                 source_reliability=req.source_reliability,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/decision/preview")
+    def plan_decision_preview(req: PlanDecisionRequest):
+        try:
+            return evaluate_plan_decision(
+                req.plan,
+                verification_evidence=req.verification_evidence,
+                minimum_confidence=req.minimum_confidence,
+                evaluated_at=req.evaluated_at,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

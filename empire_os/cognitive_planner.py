@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from math import isfinite
+import re
 from typing import Any, Mapping, Sequence
 
 from empire_os.agi_capabilities import review_capability_request
@@ -64,6 +65,7 @@ MAX_OBSERVATIONS = 500
 
 SELECTION_POLICY = "transparent_lexicographic_reversibility_first_not_optimal"
 MISSING_VALUE_POLICY = "unknown_risk_value_and_cost_rank_after_known_values"
+TASK_KEY_PATTERN = re.compile(r"task_[0-9a-f]{24}")
 
 
 def _text(value: Any, field: str, *, required: bool = True, max_length: int = 2048) -> str:
@@ -411,6 +413,79 @@ def _normalise_specialists(
     return resolved, declared_unavailable
 
 
+def _normalise_verification_target(raw: Any) -> dict[str, Any] | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, Mapping):
+        raise ValueError("verification_target_must_be_an_object")
+    kind = _text(
+        raw.get("kind"), "verification_target_kind", max_length=64
+    ).lower()
+    if kind == "repository_candidate":
+        proposal_branch = _text(
+            raw.get("proposal_branch"),
+            "verification_proposal_branch",
+            max_length=200,
+        )
+        if (
+            proposal_branch.startswith("-")
+            or ".." in proposal_branch
+            or any(ch.isspace() for ch in proposal_branch)
+        ):
+            raise ValueError("verification_proposal_branch_invalid")
+        allowed_paths = _string_list(
+            raw.get("allowed_paths", []),
+            "verification_allowed_paths",
+            max_items=50,
+        )
+        required_tests = _string_list(
+            raw.get("required_tests", []),
+            "verification_required_tests",
+            max_items=50,
+        )
+        if not allowed_paths:
+            raise ValueError("verification_allowed_paths_required")
+        if not required_tests:
+            raise ValueError("verification_required_tests_required")
+        for path in allowed_paths:
+            normalised = path.replace("\\", "/")
+            parts = normalised.split("/")
+            if (
+                normalised.startswith("/")
+                or len(normalised) > 300
+                or any(part in {"", ".", ".."} for part in parts)
+                or ":" in parts[0]
+            ):
+                raise ValueError("verification_allowed_path_invalid")
+        for test in required_tests:
+            normalised = test.replace("\\", "/")
+            parts = normalised.split("/")
+            if (
+                not normalised.startswith("tests/")
+                or len(normalised) > 300
+                or any(part in {"", ".", ".."} for part in parts)
+            ):
+                raise ValueError("verification_test_path_invalid")
+        ai_behavior_change = raw.get("ai_behavior_change", False)
+        if not isinstance(ai_behavior_change, bool):
+            raise ValueError("verification_ai_behavior_change_must_be_boolean")
+        return {
+            "kind": kind,
+            "proposal_branch": proposal_branch,
+            "allowed_paths": allowed_paths,
+            "required_tests": required_tests,
+            "ai_behavior_change": ai_behavior_change,
+        }
+    if kind == "completion_task":
+        task_key = _text(
+            raw.get("task_key"), "verification_task_key", max_length=64
+        )
+        if TASK_KEY_PATTERN.fullmatch(task_key) is None:
+            raise ValueError("verification_task_key_invalid")
+        return {"kind": kind, "task_key": task_key}
+    raise ValueError("unsupported_verification_target_kind")
+
+
 def _normalise_options(
     options: Sequence[Mapping[str, Any]],
     *,
@@ -590,6 +665,9 @@ def _normalise_options(
                 ),
                 "produces": _string_list(
                     raw_step.get("produces", []), "step_produces", max_items=MAX_ITEMS
+                ),
+                "verification_target": _normalise_verification_target(
+                    raw_step.get("verification_target")
                 ),
             })
 
@@ -1123,6 +1201,7 @@ def build_deliberative_plan(
                 "side_effect_class": step["side_effect_class"],
                 "evidence_refs": step["evidence_refs"],
                 "produces": step["produces"],
+                "verification_target": step.get("verification_target"),
             }
             for step in (selected["steps"] if selected is not None else [])
         ],
@@ -1245,9 +1324,10 @@ def run_cognitive_cycle_preview(
     """Run the bounded headless ATHENA preview cycle without side effects.
 
     Stages: task intake validation -> optional evidence fusion -> optional
-    world-state projection -> deliberative planning -> memory query contract.
-    Independent verification and governed execution are explicitly not
-    performed.
+    world-state projection -> deliberative planning -> metacognitive review
+    -> independent-verification assessment -> memory query contract.
+    Independent verification evidence and governed execution are not
+    performed by this preview.
     """
     if isinstance(observations, (str, bytes)) or not isinstance(observations, Sequence):
         raise ValueError("observations_must_be_a_sequence")
@@ -1292,6 +1372,11 @@ def run_cognitive_cycle_preview(
         agent_id=agent_id,
         evaluated_at=evaluated_at,
     )
+    from empire_os.cognitive_decision import evaluate_plan_decision
+
+    decision = evaluate_plan_decision(plan, evaluated_at=evaluated_at)
+    review_state = decision["metacognitive_review"]["review_state"]
+    verification_status = decision["independent_verification"]["status"]
 
     return {
         "schema_version": CYCLE_SCHEMA_VERSION,
@@ -1311,16 +1396,18 @@ def run_cognitive_cycle_preview(
                 else "NOT_SUPPLIED",
             },
             {"stage": "deliberative_planning", "status": plan["plan_state"]},
-            {"stage": "memory_query_contract", "status": "PROPOSED_READ_ONLY"},
+            {"stage": "metacognitive_review", "status": review_state},
             {
                 "stage": "independent_verification",
-                "status": "REQUIRED_NOT_PERFORMED",
+                "status": verification_status,
             },
+            {"stage": "memory_query_contract", "status": "PROPOSED_READ_ONLY"},
             {"stage": "governed_execution", "status": "NOT_PERFORMED"},
         ],
         "fusion_trace": fusion_trace,
         "world_state_trace": plan["world_state_trace"],
         "plan": plan,
+        "decision": decision,
         "memory_query": plan["memory_query"],
         "headless": True,
         "execution_ready": False,
