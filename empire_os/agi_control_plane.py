@@ -713,3 +713,155 @@ def build_cognitive_attention_plan(
             "not a probability or learned optimal policy"
         ),
     }
+
+
+def review_cognitive_result(
+    *,
+    result_id: str,
+    claims: Sequence[Mapping[str, Any]],
+    available_evidence_refs: Sequence[str],
+    required_criteria: Sequence[str] = (),
+    addressed_criteria: Sequence[str] = (),
+    known_unknowns: Sequence[str] = (),
+    minimum_confidence: float = 0.65,
+) -> dict[str, Any]:
+    """Perform a bounded metacognitive quality review of structured claims.
+
+    This checks evidence linkage, explicit uncertainty, contradictions and
+    acceptance-criteria coverage. It is not an independent verifier and never
+    upgrades supplied claims or evidence to verified truth.
+    """
+    if not isinstance(result_id, str) or not result_id.strip():
+        raise ValueError("result_id_required")
+    for value, field in (
+        (claims, "claims"),
+        (available_evidence_refs, "available_evidence_refs"),
+        (required_criteria, "required_criteria"),
+        (addressed_criteria, "addressed_criteria"),
+        (known_unknowns, "known_unknowns"),
+    ):
+        if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
+            raise ValueError(f"{field}_must_be_a_sequence")
+    if len(claims) > 500:
+        raise ValueError("claim_limit_exceeded")
+    if len(available_evidence_refs) > 2000:
+        raise ValueError("evidence_ref_limit_exceeded")
+    if isinstance(minimum_confidence, bool) or not isinstance(minimum_confidence, (int, float)) or not 0 <= minimum_confidence <= 1:
+        raise ValueError("minimum_confidence_out_of_range")
+
+    def clean_refs(values: Sequence[str], field: str) -> list[str]:
+        if any(not isinstance(item, str) or not item.strip() for item in values):
+            raise ValueError(f"{field}_contains_invalid_value")
+        return list(dict.fromkeys(item.strip() for item in values))
+
+    available = set(clean_refs(available_evidence_refs, "available_evidence_refs"))
+    required = set(clean_refs(required_criteria, "required_criteria"))
+    addressed = set(clean_refs(addressed_criteria, "addressed_criteria"))
+    unknowns = clean_refs(known_unknowns, "known_unknowns")
+    if not addressed.issubset(required):
+        raise ValueError("addressed_criteria_not_required")
+
+    allowed_types = {"observation", "inference", "prediction", "simulation", "hypothesis"}
+    seen_ids: set[str] = set()
+    claim_reviews = []
+    unsupported_claims = []
+    low_confidence_claims = []
+    conflict_values: dict[str, set[str]] = {}
+
+    for claim in claims:
+        if not isinstance(claim, Mapping):
+            raise ValueError("claim_must_be_an_object")
+        claim_id = claim.get("claim_id")
+        statement = claim.get("statement")
+        claim_type = claim.get("claim_type")
+        confidence = claim.get("confidence")
+        if not isinstance(claim_id, str) or not claim_id.strip():
+            raise ValueError("claim_id_required")
+        claim_id = claim_id.strip()
+        if claim_id in seen_ids:
+            raise ValueError("duplicate_claim_id")
+        seen_ids.add(claim_id)
+        if not isinstance(statement, str) or not statement.strip():
+            raise ValueError("claim_statement_required")
+        if claim_type not in allowed_types:
+            raise ValueError("claim_type_invalid")
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+            raise ValueError("claim_confidence_out_of_range")
+        refs = clean_refs(claim.get("evidence_refs", []), "claim_evidence_refs")
+        missing = sorted(set(refs) - available)
+        if claim_type == "observation" and not refs:
+            missing = ["<evidence_ref_required>"]
+        if missing:
+            unsupported_claims.append(claim_id)
+        if confidence < minimum_confidence:
+            low_confidence_claims.append(claim_id)
+        conflict_group = claim.get("conflict_group")
+        conflict_value = claim.get("conflict_value")
+        if conflict_group is not None:
+            if not isinstance(conflict_group, str) or not conflict_group.strip():
+                raise ValueError("conflict_group_invalid")
+            if not isinstance(conflict_value, str) or not conflict_value.strip():
+                raise ValueError("conflict_value_required")
+            conflict_values.setdefault(conflict_group.strip(), set()).add(conflict_value.strip())
+        claim_reviews.append({
+            "claim_id": claim_id,
+            "claim_type": claim_type,
+            "confidence": round(float(confidence), 6),
+            "evidence_refs": refs,
+            "missing_evidence_refs": missing,
+            "evidence_linkage": "MISSING" if missing else ("LINKED_NOT_VERIFIED" if refs else "NO_REFERENCE_REQUIRED"),
+            "confidence_state": "LOW" if confidence < minimum_confidence else "MEETS_REVIEW_FLOOR",
+        })
+
+    conflicts = [
+        {"conflict_group": group, "competing_values": sorted(values), "status": "UNRESOLVED"}
+        for group, values in sorted(conflict_values.items()) if len(values) > 1
+    ]
+    missing_criteria = sorted(required - addressed)
+    issues = []
+    if unsupported_claims:
+        issues.append("claims_missing_available_evidence")
+    if conflicts:
+        issues.append("unresolved_contradictions")
+    if missing_criteria:
+        issues.append("acceptance_criteria_not_addressed")
+    if low_confidence_claims:
+        issues.append("low_confidence_claims")
+    if unknowns:
+        issues.append("known_unknowns_remain")
+
+    state = "HOLD" if unsupported_claims or conflicts or missing_criteria else (
+        "REVIEW_REQUIRED" if low_confidence_claims or unknowns else "READY_FOR_INDEPENDENT_REVIEW"
+    )
+    next_steps = []
+    if unsupported_claims:
+        next_steps.append("retrieve_or_remove_claims_without_matching_evidence")
+    if conflicts:
+        next_steps.append("obtain_discriminating_evidence_for_each_conflict")
+    if missing_criteria:
+        next_steps.append("address_remaining_acceptance_criteria")
+    if low_confidence_claims:
+        next_steps.append("seek_independent_or_higher_quality_observations")
+    if unknowns:
+        next_steps.append("resolve_or_explicitly_accept_remaining_unknowns")
+
+    return {
+        "schema_version": "athena.metacognitive_review.v1",
+        "result_id": result_id.strip(),
+        "review_state": state,
+        "claim_reviews": claim_reviews,
+        "unsupported_claim_ids": unsupported_claims,
+        "low_confidence_claim_ids": low_confidence_claims,
+        "unresolved_conflicts": conflicts,
+        "missing_acceptance_criteria": missing_criteria,
+        "known_unknowns": unknowns,
+        "issue_codes": issues,
+        "recommended_next_steps": next_steps,
+        "independent_verification": "REQUIRED",
+        "claims_verified": False,
+        "evidence_authenticity_verified": False,
+        "private_chain_of_thought_requested_or_persisted": False,
+        "execution_authority": "none",
+        "actions_performed": False,
+        "persistence_performed": False,
+    }
