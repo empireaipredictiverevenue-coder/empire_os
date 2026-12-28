@@ -14,6 +14,7 @@ from empire_os.agi_control_plane import (
     assess_agi_layer_readiness,
     build_cognitive_packet,
     build_cognitive_attention_plan,
+    compose_cognitive_feedback_loop,
     review_cognitive_result,
     review_learning_candidate,
 )
@@ -68,6 +69,13 @@ class CognitiveAttentionRequest(BaseModel):
     candidates: list[dict[str, Any]] = Field(default_factory=list, max_length=500)
     evaluated_at: str = Field(min_length=1, max_length=64)
     limit: int = Field(default=10, ge=1, le=50)
+
+
+class CognitiveFeedbackLoopRequest(BaseModel):
+    attention_plan: dict[str, Any]
+    metacognitive_review: dict[str, Any]
+    world_state: dict[str, Any]
+    limit: int = Field(default=20, ge=1, le=50)
 
 
 class MetacognitiveReviewRequest(BaseModel):
@@ -210,6 +218,16 @@ def create_agi_control_router(
         try:
             return build_cognitive_attention_plan(
                 req.candidates, evaluated_at=req.evaluated_at, limit=req.limit
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/cognitive-feedback/preview")
+    def cognitive_feedback_preview(req: CognitiveFeedbackLoopRequest):
+        try:
+            return compose_cognitive_feedback_loop(
+                req.attention_plan, req.metacognitive_review,
+                req.world_state, limit=req.limit,
             )
         except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
