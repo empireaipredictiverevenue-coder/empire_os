@@ -911,7 +911,7 @@ The ATHENA control plane now reads the existing completion-task monitor through 
 - Missing, stale, malformed or unavailable snapshots fail closed with HTTP 503. No caller-supplied snapshot is substituted by the live route.
 - The returned attention plan remains advisory: no scheduling, dispatch, checklist mutation, task-state ownership, persistence or external action is added. Checklist state is not production or commercial outcome proof.
 
-**Verification:** The current hosted ATHENA CI run passed 214 tests; targeted OpenUI lint and the production build also passed. This verifies code-level integration against test fixtures; it does not prove the production Founder API service is currently running or that the production monitor artifact is fresh.
+**Verification:** The current hosted ATHENA CI run passed 217 tests; targeted OpenUI lint and the production build also passed. This verifies code-level integration against test fixtures; it does not prove the production Founder API service is currently running or that the production monitor artifact is fresh.
 
 ## 36. Actual task verification evidence and metacognitive review
 
@@ -926,3 +926,22 @@ ATHENA now receives task-result evidence from the existing Coder VERIFY job reco
 - Passing code tests are not proof of deployment, runtime behaviour, customer acceptance or commercial outcome. Production and real-world evidence remain separate gates.
 
 **Verification:** Hosted CI on the current code head passed 214 Python tests, targeted ATHENA frontend lint and the OpenUI production build. The job-result adapter tests, monitor propagation tests and metacognitive task-review tests are included. Production runtime retrieval and independent evidence authenticity verification remain unproven.
+
+## 37. Access gate for live task intelligence and OpenUI
+
+The live monitor and task-result GET routes contain internal task names, task states and verification evidence. They require a request-authenticated authorizer callback; client-supplied booleans and headers are not accepted as identity.
+
+- The existing Search Command Centre layout has no authenticated Founder session or request identity middleware in this repository.
+- The ATHENA hub injects the canonical read-only monitor provider but deliberately does not inject a task-evidence authorizer. The live GET routes therefore return HTTP 503 by default and remain unavailable to unauthenticated callers.
+- Do not expose these task records through OpenUI or a Next.js proxy until the existing approved identity/access owner supplies a trusted request-level authorizer. Do not create a parallel authentication system for this feature.
+
+## 38. RSI signing and evidence-receipt boundary
+
+Existing signing artefacts were inspected and are not an RSI evidence authority:
+
+- agent_root_signing_custody.py is an inactive root-only proposal. It is not installed in a privileged helper and no root signing key is provisioned. Its receipt scope is process-origin observation only, not benchmark or task-result attestation.
+- The historical Coder Ed25519 observation used an ephemeral self-issued key. The repository's own receipt and review documentation explicitly state that no persistent agent registration, trusted broker registration, live message transport or tenant-bound authority was established.
+- Neither artefact proves the authenticity or independence of a Coder verification report. A report SHA-256 digest establishes content identity only; it is not a signature or trust receipt.
+- RSI promotion therefore remains held by the existing trusted_evidence_receipts_unverified gate. Do not repurpose process-origin signatures, collaboration message signatures or commercial buyer-evidence verifiers as benchmark receipt authority.
+
+**Open gates:** authenticated Founder identity for live task-data access; a separately trusted evaluator identity; and a server-side, replay-resistant evidence receipt authority bound to the exact baseline, candidate, experiment and evaluation artefacts.
