@@ -251,3 +251,52 @@ This adapter is ready for benchmark integration but the provider remains **NOT A
 - API TestClient suite could not be exercised in this local Python environment because installed Starlette and httpx versions are incompatible (`Client.__init__() got an unexpected keyword argument 'app'`). The RSI endpoint was instead invoked directly through the registered FastAPI route; this does not replace a full HTTP integration test.
 
 **Next integration:** connect the internal verifier to the existing verified-outcome/evaluation evidence owners (OLATH DB / EmpireDB and the independent evaluator), then connect successful learning records to MEMOS / G-Brain without creating another memory store. ATHENA's observe → reason → predict → strategise → delegate → authorised execution → independent verification → measured learning loop remains the parent cycle. Heartbeats, schedules and event triggers should invoke bounded RSI work through the existing AgentOS / EmpireOS coordination surfaces, not a new runtime.
+
+
+## Capability gap map — 28 December 2026
+
+Source-backed baseline on this branch. Status distinguishes code and focused test evidence from live operation; it is not a runtime health attestation.
+
+| ATHENA capability | Owner / evidence | Status in this increment | Real remaining gap / next step |
+|---|---|---|---|
+| Universal task intake | `agi_control_plane.build_frontier_task_packet` | IMPLEMENTED; focused tests pass | No live dispatch; intake is a contract only. |
+| Multimodal evidence fusion | `cognitive_fusion.py` + control-plane bridge | IMPLEMENTED; focused tests pass | Consumes provider observations; no calibrated live providers or model inference verified. |
+| Temporal world state | `cognitive_world_state.py` | IMPLEMENTED; focused tests pass | Read-only hypothesis projection; no predictive simulation, counterfactual or JEPA connection. |
+| Deliberative planning | `cognitive_planner.build_deliberative_plan`, `POST /v1/agi-control/plan/preview` | IMPLEMENTED; 14 new planner/API tests pass locally | Candidate options and economics are caller-supplied; no model-generated options; plan not independently verified. |
+| Headless cognitive cycle preview | `cognitive_planner.run_cognitive_cycle_preview`, `POST /v1/agi-control/cognitive-cycle/preview` | IMPLEMENTED; integration tested in-process | No execution stage, persistence or live owner adapters; stage trace is a preview only. |
+| Metacognitive review | `review_cognitive_result`, task-verification evidence routes | IMPLEMENTED; focused tests pass | Not yet composed with planner output; independent verifier and trusted evidence authenticity are separate owners. |
+| Attention and feedback loop | `build_cognitive_attention_plan`, `compose_cognitive_feedback_loop` | IMPLEMENTED; focused tests pass | Advisory queue only; no scheduling or AgentOS lifecycle wiring. |
+| Memory retrieval | `agi_memory.build_memory_query`, `review_memory_item` | PARTIAL CONTRACT | No live MEMOS / G-Brain / EmpireDB retrieval adapter; planner emits a planning query contract only. |
+| Specialist resolution | Planner accepts caller-supplied owner + evidence reference; `skillforge.py` catalogue | PARTIAL | Not bound to an authenticated AgentOS/SkillForge capability record; unresolved disciplines fail closed. |
+| Capability/authority review | `agi_capabilities.review_capability_request` | IMPLEMENTED as advisory policy contract | Caller-supplied grants are unauthenticated; separate WARDEN/Governor generation decision owner is not connected. |
+| Model generation gate | `agi_generation.py`, `authentik_oidc.py`, LLM gateway | PARTIAL; HTTP 503 fail-closed mount | Needs canonical ATHENA principal verification over the live route plus WARDEN/Governor decision, tenant USD reservation, rate limit and durable audit owners. |
+| Audio perception | `audio_provider_adapters.py`, `sensevoice_provider_adapters.py` | IMPLEMENTED adapters; mock/parser tests pass | Real MOSS/SenseVoice inference, calibration, licence review and benchmark compute remain gated. |
+| Vision/video/screen perception | No provider adapter located in this tree | NOT LOCATED | Retrieve approved vision/screen owner; do not fabricate an inference adapter. |
+| Hands / governed action | JEVOS/Open Commander not located in this tree | NOT LOCATED | Retrieve actual canonical action owners; no substitute executor. |
+| Executive intelligence (ASTRA) | `astra_executive.py`, dispatch modules | BOUNDED OWNER; existing tests | Planner is not yet fed by ASTRA goals/world state; integration must preserve ASTRA scope under ATHENA. |
+| RSI | `rsi_engine.py`, `rsi_evidence_receipts.py`, runtime | IMPLEMENTED bounded engine; focused tests pass | Trusted receipt authority unconfigured; no autonomous candidate generation or promotion. Subordinate to ATHENA completion. |
+| OpenUI workbench | `apps/search-command-centre/athena` | IMPLEMENTED route; prior local build evidence | Not yet wired to plan/cycle endpoints; no live backend deployment verified. |
+| Independent evaluation | Focused local tests and ATHENA CI workflow | PARTIAL | No independent benchmark suite, calibration evaluation or live end-to-end acceptance. |
+
+### Recommended execution order from the gap map
+
+1. Compose planner output with existing metacognitive review and independent verification owners (no new verifier).
+2. Bind specialist resolution and capability grants to authenticated AgentOS/SkillForge/WARDEN contracts rather than caller-supplied evidence.
+3. Retrieve and connect live MEMOS/G-Brain/EmpireDB memory query owners.
+4. Connect ASTRA goals and world state into the frontier planning path.
+5. Expose plan/cycle state through the existing `/athena` OpenUI route after authenticated access is available.
+6. Close multimodal model inference gates when approved compute and calibration data exist.
+
+
+## Deliberative planner and headless cognitive cycle — 28 December 2026
+
+**Implementation:** `empire_os/cognitive_planner.py`; API: `POST /v1/agi-control/plan/preview`, `POST /v1/agi-control/cognitive-cycle/preview`; tests: `tests/test_cognitive_planner.py`; CI workflow includes the new test file.
+
+- Reuses `empire_frontier_task.v1`, `fuse_multimodal_perception_evidence`, `build_cognitive_world_state`, `review_capability_request` and `build_memory_query`; no second runtime, registry, memory store or scheduler.
+- Validates candidate plan options against grounded evidence scope, acyclic step dependencies (deterministic topological order), assumptions, stop conditions, acceptance criteria, requested artifacts, specialist resolution, world-state hypotheses and capability/authority constraints.
+- Ranks only eligible options with a transparent deterministic policy: reversible first, then known risk before unknown risk, then gross value, cost and option ID. `selection_policy` and `missing_value_policy` are returned with the plan.
+- World conditions are checked against existing world-state `SUPPORTED_HYPOTHESIS` beliefs. Supported, insufficient, unsupported and disputed conditions stay distinct; supported is never recorded as verified truth.
+- Specialist availability and capability grants are caller-supplied and marked unauthenticated; unresolved specialists, ungrounded evidence and insufficient authority hold the option.
+- Plan and cycle outputs always keep `execution_authority=none`, `execution_ready=false`, `execution_performed=false`, `tasks_scheduled=false`, `persistence_performed=false`, `external_actions_performed=false` and `private_chain_of_thought_persisted=false`.
+- **Local verification:** 14 new focused tests passed, including two API route tests. The focused nine-file ATHENA regression passed 142 tests using a temporary local-only httpx shim for the pre-existing Starlette 0.27 / httpx 0.28 `TestClient` incompatibility (the shim is not committed). Without the shim, 30 existing API tests fail in this local environment for that same pre-existing reason. Hosted CI has not run this commit yet.
+- **Not verified:** live owner adapters, authenticated specialist/capability records, independent verification of selected plans, production API deployment, and model inference.

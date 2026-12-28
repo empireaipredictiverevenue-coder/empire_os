@@ -22,6 +22,10 @@ from empire_os.agi_control_plane import (
     review_task_verification_evidence,
     review_learning_candidate,
 )
+from empire_os.cognitive_planner import (
+    build_deliberative_plan,
+    run_cognitive_cycle_preview,
+)
 from empire_os.agi_memory import build_memory_query, review_memory_item
 from empire_os.agi_orchestrator import build_agi_orchestration_packet
 from empire_os.agi_capabilities import (
@@ -118,6 +122,39 @@ class RSIPairedEvaluationRequest(BaseModel):
 class CognitiveWorldStateRequest(BaseModel):
     fusion_result: dict[str, Any]
     generated_at: str | None = None
+
+
+class DeliberativePlanRequest(BaseModel):
+    task_packet: dict[str, Any]
+    options: list[dict[str, Any]] = Field(min_length=1, max_length=50)
+    world_state: dict[str, Any] | None = None
+    available_specialists: list[dict[str, Any]] = Field(
+        default_factory=list, max_length=100
+    )
+    granted_capabilities: list[str] = Field(default_factory=list, max_length=50)
+    authority_mode: str = "OBSERVE"
+    approval_present: bool = False
+    agent_id: str = "athena"
+    evaluated_at: str | None = None
+
+
+class CognitiveCycleRequest(BaseModel):
+    task_packet: dict[str, Any]
+    options: list[dict[str, Any]] = Field(min_length=1, max_length=50)
+    observations: list[dict[str, Any]] = Field(
+        default_factory=list, max_length=500
+    )
+    fusion_result: dict[str, Any] | None = None
+    world_state: dict[str, Any] | None = None
+    available_specialists: list[dict[str, Any]] = Field(
+        default_factory=list, max_length=100
+    )
+    granted_capabilities: list[str] = Field(default_factory=list, max_length=50)
+    authority_mode: str = "OBSERVE"
+    approval_present: bool = False
+    agent_id: str = "athena"
+    evaluated_at: str | None = None
+    source_reliability: dict[str, float] | None = None
 
 
 class LearningCandidateRequest(BaseModel):
@@ -448,6 +485,43 @@ def create_agi_control_router(
                 generated_at=req.generated_at,
             )
         except WorldStateInputHeld as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/plan/preview")
+    def deliberative_plan_preview(req: DeliberativePlanRequest):
+        try:
+            return build_deliberative_plan(
+                req.task_packet,
+                req.options,
+                world_state=req.world_state,
+                available_specialists=req.available_specialists,
+                granted_capabilities=req.granted_capabilities,
+                authority_mode=req.authority_mode,
+                approval_present=req.approval_present,
+                agent_id=req.agent_id,
+                evaluated_at=req.evaluated_at,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/cognitive-cycle/preview")
+    def cognitive_cycle_preview(req: CognitiveCycleRequest):
+        try:
+            return run_cognitive_cycle_preview(
+                req.task_packet,
+                req.options,
+                observations=req.observations,
+                fusion_result=req.fusion_result,
+                world_state=req.world_state,
+                available_specialists=req.available_specialists,
+                granted_capabilities=req.granted_capabilities,
+                authority_mode=req.authority_mode,
+                approval_present=req.approval_present,
+                agent_id=req.agent_id,
+                evaluated_at=req.evaluated_at,
+                source_reliability=req.source_reliability,
+            )
+        except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/learning/preview")
