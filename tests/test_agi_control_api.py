@@ -726,3 +726,41 @@ def test_live_task_evidence_denies_when_authorizer_rejects():
     assert response.json()["detail"] == (
         "athena_task_evidence_authorization_denied"
     )
+
+
+def test_live_completion_monitor_attention_fails_closed_without_trusted_authorizer():
+    task_key = "task_" + "f" * 24
+    snapshot = {
+        "schema_version": "empire.completion-task-monitor.v1",
+        "status": "AVAILABLE",
+        "mode": "OBSERVE",
+        "generated_at": "2026-12-28T00:00:00+00:00",
+        "source_age_seconds": 0,
+        "execution_authority": "none",
+        "monitoring_not_dispatch": True,
+        "automatic_checklist_mutation_allowed": False,
+        "external_execution_performed": False,
+        "checklist": {
+            "checked_done_is_not_independent_production_proof": True,
+        },
+        "items": [{
+            "task_key": task_key,
+            "attention_required": True,
+            "priority_order": 1,
+            "state_age_seconds": 0,
+            "state": "NEEDS_LIVE_PROOF",
+            "section": "ATHENA",
+            "task": "Verify task evidence authorization",
+        }],
+    }
+    app = FastAPI()
+    app.include_router(
+        create_agi_control_router(completion_monitor_provider=lambda: snapshot)
+    )
+    response = TestClient(app).get(
+        "/v1/agi-control/attention/from-completion-monitor/preview"
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "athena_task_evidence_authorization_not_configured"
+    )
