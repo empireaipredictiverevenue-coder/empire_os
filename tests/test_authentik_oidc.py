@@ -44,6 +44,7 @@ def token_for(private_key, **overrides):
         "nbf": now,
         "exp": now + 300,
         "groups": ["founder"],
+        "scope": "openid profile athena:task-evidence:read",
     }
     claims.update(overrides)
     return jwt.encode(claims, private_key, algorithm="RS256", headers={"kid": "test-key"})
@@ -67,6 +68,7 @@ def test_authentik_accepts_valid_short_lived_founder_access_token(signing_keys):
         "issuer": ISSUER,
         "subject": "founder-subject-001",
         "groups": ["founder"],
+        "scopes": ["athena:task-evidence:read"],
         "audience": AUDIENCE,
     }
 
@@ -77,6 +79,7 @@ def test_authentik_accepts_valid_short_lived_founder_access_token(signing_keys):
         {"iss": "https://attacker.example/"},
         {"aud": "another-application"},
         {"groups": ["operator"]},
+        {"scope": "openid profile"},
         {"groups": "founder"},
         {"sub": ""},
         {"exp": int(time.time()) - 60},
