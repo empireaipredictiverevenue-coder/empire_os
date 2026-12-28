@@ -475,3 +475,79 @@ def test_cognitive_attention_requires_timezone_aware_timestamps():
         build_cognitive_attention_plan(
             [{"candidate_id": "task-1"}], evaluated_at="2026-12-28T01:00:00"
         )
+
+
+def test_metacognitive_review_holds_unsupported_claims_and_contradictions():
+    from empire_os.agi_control_plane import review_cognitive_result
+
+    result = review_cognitive_result(
+        result_id="answer-1",
+        claims=[
+            {"claim_id": "c1", "statement": "A occurred", "claim_type": "observation",
+             "confidence": 0.9, "evidence_refs": ["evidence:missing"],
+             "conflict_group": "event-a", "conflict_value": "occurred"},
+            {"claim_id": "c2", "statement": "A did not occur", "claim_type": "inference",
+             "confidence": 0.8, "evidence_refs": ["evidence:1"],
+             "conflict_group": "event-a", "conflict_value": "not_occurred"},
+        ],
+        available_evidence_refs=["evidence:1"],
+        required_criteria=["source_check", "counterevidence"],
+        addressed_criteria=["source_check"],
+    )
+    assert result["review_state"] == "HOLD"
+    assert result["unsupported_claim_ids"] == ["c1"]
+    assert result["unresolved_conflicts"][0]["status"] == "UNRESOLVED"
+    assert result["missing_acceptance_criteria"] == ["counterevidence"]
+    assert result["claims_verified"] is False
+    assert result["execution_authority"] == "none"
+
+
+def test_metacognitive_review_allows_independent_review_but_never_self_verifies():
+    from empire_os.agi_control_plane import review_cognitive_result
+
+    result = review_cognitive_result(
+        result_id="answer-2",
+        claims=[{"claim_id": "c1", "statement": "The source states X",
+                 "claim_type": "observation", "confidence": 0.9,
+                 "evidence_refs": ["source:1"]}],
+        available_evidence_refs=["source:1"],
+        required_criteria=["source_check"],
+        addressed_criteria=["source_check"],
+    )
+    assert result["review_state"] == "READY_FOR_INDEPENDENT_REVIEW"
+    assert result["independent_verification"] == "REQUIRED"
+    assert result["claims_verified"] is False
+    assert result["evidence_authenticity_verified"] is False
+
+
+def test_metacognitive_review_flags_low_confidence_and_known_unknowns():
+    from empire_os.agi_control_plane import review_cognitive_result
+
+    result = review_cognitive_result(
+        result_id="answer-3",
+        claims=[{"claim_id": "c1", "statement": "Possible explanation",
+                 "claim_type": "hypothesis", "confidence": 0.4,
+                 "evidence_refs": []}],
+        available_evidence_refs=[],
+        known_unknowns=["No independent measurement"],
+    )
+    assert result["review_state"] == "REVIEW_REQUIRED"
+    assert result["low_confidence_claim_ids"] == ["c1"]
+    assert "known_unknowns_remain" in result["issue_codes"]
+
+
+def test_metacognitive_review_rejects_untyped_claims_and_bad_criteria():
+    from empire_os.agi_control_plane import review_cognitive_result
+
+    with pytest.raises(ValueError, match="claim_type_invalid"):
+        review_cognitive_result(
+            result_id="answer-4",
+            claims=[{"claim_id": "c1", "statement": "Claim", "claim_type": "fact",
+                     "confidence": 0.8, "evidence_refs": []}],
+            available_evidence_refs=[],
+        )
+    with pytest.raises(ValueError, match="addressed_criteria_not_required"):
+        review_cognitive_result(
+            result_id="answer-5", claims=[], available_evidence_refs=[],
+            addressed_criteria=["not-required"],
+        )
