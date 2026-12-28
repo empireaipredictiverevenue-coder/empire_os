@@ -169,14 +169,14 @@ def create_agi_control_router(
     generation_service: AgiGenerationService | None = None,
     rsi_adapters: RSIAdapters | None = None,
     completion_monitor_provider: Callable[[], dict[str, Any] | None] | None = None,
-    task_evidence_authorizer: Callable[[], bool] | None = None,
+    task_evidence_authorizer: Callable[[Request], bool] | None = None,
 ) -> APIRouter:
     router = APIRouter(
         prefix="/v1/agi-control",
         tags=["agentic-intelligence-control"],
     )
 
-    def require_task_evidence_authorization() -> None:
+    def require_task_evidence_authorization(request: Request) -> None:
         # Live monitor and task-result snapshots contain internal work data.
         # A trusted application auth owner must inject this callback; request
         # headers or caller-supplied booleans are never treated as identity.
@@ -186,7 +186,7 @@ def create_agi_control_router(
                 detail="athena_task_evidence_authorization_not_configured",
             )
         try:
-            authorized = task_evidence_authorizer()
+            authorized = task_evidence_authorizer(request)
         except Exception as exc:
             raise HTTPException(
                 status_code=503,
@@ -256,13 +256,15 @@ def create_agi_control_router(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.get("/attention/from-completion-monitor/preview")
-    def cognitive_attention_from_live_completion_monitor(limit: int = 10):
+    def cognitive_attention_from_live_completion_monitor(
+        request: Request, limit: int = 10,
+    ):
         if completion_monitor_provider is None:
             raise HTTPException(
                 status_code=503,
                 detail="athena_completion_monitor_provider_not_configured",
             )
-        require_task_evidence_authorization()
+        require_task_evidence_authorization(request)
         try:
             snapshot = completion_monitor_provider()
         except Exception as exc:
@@ -288,13 +290,15 @@ def create_agi_control_router(
             ) from exc
 
     @router.get("/metacognition/task-verification/preview")
-    def task_verification_metacognitive_preview(task_key: str):
+    def task_verification_metacognitive_preview(
+        task_key: str, request: Request,
+    ):
         if completion_monitor_provider is None:
             raise HTTPException(
                 status_code=503,
                 detail="athena_completion_monitor_provider_not_configured",
             )
-        require_task_evidence_authorization()
+        require_task_evidence_authorization(request)
         try:
             snapshot = completion_monitor_provider()
         except Exception as exc:
