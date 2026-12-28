@@ -827,7 +827,7 @@ def review_task_verification_evidence(
         or any(
             not isinstance(test, str)
             or not test.startswith("tests/")
-            or ".." in test.replace("\\\\", "/").split("/")
+            or ".." in test.replace(chr(92), "/").split("/")
             or len(test) > 300
             for test in summary.get("tests")
         )
