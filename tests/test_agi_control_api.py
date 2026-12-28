@@ -300,3 +300,37 @@ def test_recursive_self_improvement_api_rejects_more_than_ten_cycles():
         json={"max_cycles": 11, "cycles": []},
     )
     assert response.status_code == 422
+
+
+
+def test_cognitive_attention_preview_ranks_candidates_without_scheduling():
+    response = client().post(
+        "/v1/agi-control/attention/preview",
+        json={
+            "evaluated_at": "2026-12-28T01:00:00Z",
+            "candidates": [
+                {"candidate_id": "urgent", "priority": 0.5, "due_at": "2026-12-28T01:30:00Z"},
+                {"candidate_id": "pinned", "priority": 0.2, "user_pinned": True},
+            ],
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ranked_candidates"][0]["candidate_id"] == "urgent"
+    assert body["execution_authority"] == "none"
+    assert body["tasks_scheduled"] is False
+
+
+def test_cognitive_attention_preview_rejects_duplicate_candidates():
+    response = client().post(
+        "/v1/agi-control/attention/preview",
+        json={
+            "evaluated_at": "2026-12-28T01:00:00Z",
+            "candidates": [
+                {"candidate_id": "duplicate"},
+                {"candidate_id": "duplicate"},
+            ],
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "duplicate_candidate_id"
