@@ -983,3 +983,101 @@ def compose_cognitive_feedback_loop(
         "persistence_performed": False,
         "execution_authority": "none",
     }
+
+
+def build_attention_from_completion_monitor(
+    monitor_snapshot: Mapping[str, Any],
+    *,
+    evaluated_at: str,
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Adapt the existing EmpireOS completion-task monitor into attention signals.
+
+    The monitor remains the task-state owner. This adapter is read-only, accepts
+    only a fresh OBSERVE snapshot, and never treats checklist state as proof of
+    implementation, production behaviour or commercial outcome.
+    """
+    from datetime import datetime, timezone
+
+    if not isinstance(monitor_snapshot, Mapping):
+        raise ValueError("completion_monitor_snapshot_invalid")
+    if monitor_snapshot.get("schema_version") != "empire.completion-task-monitor.v1":
+        raise ValueError("completion_monitor_schema_mismatch")
+    if monitor_snapshot.get("status") != "AVAILABLE" or monitor_snapshot.get("mode") != "OBSERVE":
+        raise ValueError("completion_monitor_not_available")
+    if (
+        monitor_snapshot.get("execution_authority") != "none"
+        or monitor_snapshot.get("monitoring_not_dispatch") is not True
+        or monitor_snapshot.get("automatic_checklist_mutation_allowed") is not False
+        or monitor_snapshot.get("checklist", {}).get("checked_done_is_not_independent_production_proof") is not True
+    ):
+        raise ValueError("completion_monitor_authority_contract_invalid")
+    generated_at = monitor_snapshot.get("generated_at")
+    try:
+        generated = datetime.fromisoformat(str(generated_at).replace("Z", "+00:00"))
+        evaluated = datetime.fromisoformat(evaluated_at.replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        raise ValueError("completion_monitor_timestamp_invalid") from None
+    if generated.tzinfo is None or evaluated.tzinfo is None:
+        raise ValueError("completion_monitor_timestamp_must_be_aware")
+    age = (evaluated.astimezone(timezone.utc) - generated.astimezone(timezone.utc)).total_seconds()
+    if age < -60 or age > 1200:
+        raise ValueError("completion_monitor_snapshot_stale_or_future")
+    source_age = monitor_snapshot.get("source_age_seconds")
+    if isinstance(source_age, bool) or not isinstance(source_age, int) or not 0 <= source_age <= 1200:
+        raise ValueError("completion_monitor_source_stale")
+
+    rows = monitor_snapshot.get("items")
+    if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes)) or len(rows) > 2000:
+        raise ValueError("completion_monitor_items_invalid")
+    candidates = []
+    seen = set()
+    blocked_states = {
+        "BUILDER_PROVIDER_BLOCKED", "NEEDS_WIRING_OR_TEST_FIX",
+        "FOUNDER_GATE", "REAL_WORLD_EVIDENCE_REQUIRED", "NEEDS_LIVE_PROOF",
+        "REVIEW_PRIOR_ATTEMPT", "INDEPENDENT_REVIEW_REQUIRED_BEFORE_RETRY",
+    }
+    for row in rows:
+        if not isinstance(row, Mapping):
+            raise ValueError("completion_monitor_item_invalid")
+        if row.get("attention_required") is not True:
+            continue
+        task_key = row.get("task_key")
+        if not isinstance(task_key, str) or not task_key.startswith("task_") or len(task_key) != 29:
+            raise ValueError("completion_monitor_task_key_invalid")
+        if task_key in seen:
+            raise ValueError("completion_monitor_duplicate_task")
+        seen.add(task_key)
+        priority_order = row.get("priority_order")
+        if isinstance(priority_order, bool) or not isinstance(priority_order, int) or not 0 <= priority_order <= 7:
+            raise ValueError("completion_monitor_priority_invalid")
+        state_age = row.get("state_age_seconds")
+        if isinstance(state_age, bool) or not isinstance(state_age, int) or state_age < 0:
+            raise ValueError("completion_monitor_state_age_invalid")
+        state = row.get("state")
+        if not isinstance(state, str) or not state:
+            raise ValueError("completion_monitor_state_invalid")
+        section = row.get("section")
+        task = row.get("task")
+        if not isinstance(section, str) or not isinstance(task, str) or not section.strip() or not task.strip():
+            raise ValueError("completion_monitor_task_text_invalid")
+        evidence_ref = f"completion-monitor:{generated_at}:{task_key}"
+        candidates.append({
+            "candidate_id": task_key,
+            "objective": f"{section.strip()}: {task.strip()}",
+            "priority": round((7 - priority_order) / 7, 6),
+            "blocked": state in blocked_states,
+            "seconds_since_review": state_age,
+            "evidence_refs": [evidence_ref],
+        })
+
+    plan = build_cognitive_attention_plan(candidates, evaluated_at=evaluated_at, limit=limit)
+    return {
+        **plan,
+        "source_adapter": "empire.completion-task-monitor.v1",
+        "source_generated_at": generated.astimezone(timezone.utc).isoformat(),
+        "source_age_seconds": int(max(0, age)),
+        "task_state_is_not_outcome_proof": True,
+        "checklist_done_is_not_production_proof": True,
+        "source_evidence_authenticity_independently_verified": False,
+    }
