@@ -445,3 +445,51 @@ def test_cognitive_feedback_preview_rejects_untrusted_authority():
     response = client().post("/v1/agi-control/cognitive-feedback/preview", json=payload)
     assert response.status_code == 422
     assert response.json()["detail"] == "attention_plan_authority_invalid"
+
+
+def test_attention_from_completion_monitor_preview_uses_existing_task_monitor_contract():
+    response = client().post(
+        "/v1/agi-control/attention/from-completion-monitor/preview",
+        json={
+            "evaluated_at": "2026-12-28T01:01:00Z",
+            "monitor_snapshot": {
+                "schema_version": "empire.completion-task-monitor.v1",
+                "status": "AVAILABLE", "mode": "OBSERVE",
+                "generated_at": "2026-12-28T01:00:00Z", "source_age_seconds": 10,
+                "execution_authority": "none", "monitoring_not_dispatch": True,
+                "automatic_checklist_mutation_allowed": False,
+                "checklist": {"checked_done_is_not_independent_production_proof": True},
+                "items": [{
+                    "task_key": "task_" + "b" * 24, "section": "ATHENA",
+                    "task": "Connect verified task outcomes", "state": "NEEDS_LIVE_PROOF",
+                    "priority_order": 2, "state_age_seconds": 900,
+                    "attention_required": True,
+                }],
+            },
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["source_adapter"] == "empire.completion-task-monitor.v1"
+    assert body["ranked_candidates"][0]["candidate_id"] == "task_" + "b" * 24
+    assert body["task_state_is_not_outcome_proof"] is True
+    assert body["execution_authority"] == "none"
+
+
+def test_attention_from_completion_monitor_preview_rejects_stale_snapshot():
+    response = client().post(
+        "/v1/agi-control/attention/from-completion-monitor/preview",
+        json={
+            "evaluated_at": "2026-12-28T01:00:00Z",
+            "monitor_snapshot": {
+                "schema_version": "empire.completion-task-monitor.v1",
+                "status": "AVAILABLE", "mode": "OBSERVE",
+                "generated_at": "2026-12-28T00:00:00Z", "source_age_seconds": 10,
+                "execution_authority": "none", "monitoring_not_dispatch": True,
+                "automatic_checklist_mutation_allowed": False,
+                "checklist": {"checked_done_is_not_independent_production_proof": True},
+                "items": [],
+            },
+        },
+    )
+    assert response.status_code == 422
