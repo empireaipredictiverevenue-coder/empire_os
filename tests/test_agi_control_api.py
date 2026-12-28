@@ -526,7 +526,7 @@ def test_live_completion_monitor_provider_drives_read_only_attention_plan():
     app.include_router(
         create_agi_control_router(
             completion_monitor_provider=lambda: snapshot,
-            task_evidence_authorizer=lambda: True,
+            task_evidence_authorizer=lambda _request: True,
         )
     )
 
@@ -558,7 +558,7 @@ def test_live_completion_monitor_attention_fails_closed_when_snapshot_missing():
     app.include_router(
         create_agi_control_router(
             completion_monitor_provider=lambda: None,
-            task_evidence_authorizer=lambda: True,
+            task_evidence_authorizer=lambda _request: True,
         )
     )
     response = TestClient(app).get(
@@ -630,7 +630,7 @@ def test_task_verification_metacognition_reviews_actual_linked_job_result():
     app.include_router(
         create_agi_control_router(
             completion_monitor_provider=lambda: snapshot,
-            task_evidence_authorizer=lambda: True,
+            task_evidence_authorizer=lambda _request: True,
         )
     )
 
@@ -659,7 +659,7 @@ def test_task_verification_metacognition_holds_historical_result():
     app.include_router(
         create_agi_control_router(
             completion_monitor_provider=lambda: snapshot,
-            task_evidence_authorizer=lambda: True,
+            task_evidence_authorizer=lambda _request: True,
         )
     )
 
@@ -681,7 +681,7 @@ def test_task_verification_metacognition_fails_closed_without_job_result():
     app.include_router(
         create_agi_control_router(
             completion_monitor_provider=lambda: snapshot,
-            task_evidence_authorizer=lambda: True,
+            task_evidence_authorizer=lambda _request: True,
         )
     )
 
@@ -715,7 +715,7 @@ def test_live_task_evidence_denies_when_authorizer_rejects():
     app.include_router(
         create_agi_control_router(
             completion_monitor_provider=lambda: snapshot,
-            task_evidence_authorizer=lambda: False,
+            task_evidence_authorizer=lambda _request: False,
         )
     )
     response = TestClient(app).get(
