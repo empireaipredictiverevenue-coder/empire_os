@@ -489,6 +489,8 @@ app.include_router(create_first_revenue_router())
 app.include_router(create_outreach_router())
 app.include_router(create_hunter_router())
 app.include_router(create_data_plane_router())
+# The live task-evidence GET routes remain fail-closed until an approved
+# request-authenticated Founder identity provider can supply the authorizer.
 app.include_router(create_agi_control_router(
     completion_monitor_provider=lambda: read_completion_task_monitor_snapshot()[0],
 ))
