@@ -49,7 +49,7 @@ def _adapters():
                 "score": {"baseline": 0.5, "candidate": 0.6, "direction": "higher"}
             },
         },
-        verify_receipts=lambda cycle: True,
+        verify_receipts=lambda cycle: False,
         retain_learning=lambda result: {
             "learning_ref": "learning:1",
             "candidate_ref": "artifact:candidate",
@@ -66,6 +66,8 @@ def test_rsi_status_reports_missing_runtime_adapters():
     result = _endpoint(router, "/v1/agi-control/rsi/status")()
     assert result["ready"] is False
     assert "observe" in result["missing"]
+    assert "trusted_receipt_authority" in result["missing"]
+    assert result["trusted_receipt_authority_configured"] is False
     assert result["production_mutation_enabled"] is False
     assert result["human_promotion_required"] is True
 
@@ -82,8 +84,23 @@ def test_rsi_run_endpoint_fails_closed_until_adapters_are_wired():
     assert exc.value.detail == "athena_rsi_runtime_not_configured"
 
 
-def test_rsi_run_endpoint_executes_injected_lifecycle():
+def test_rsi_run_endpoint_requires_trusted_receipt_authority():
     router = create_agi_control_router(rsi_adapters=_adapters())
+    endpoint = _endpoint(router, "/v1/agi-control/rsi/run")
+    with pytest.raises(HTTPException) as exc:
+        endpoint(RSILifecycleRequest(
+            objective="Improve task accuracy",
+            baseline_ref="artifact:baseline",
+        ))
+    assert exc.value.status_code == 503
+    assert exc.value.detail == "athena_rsi_receipt_authority_not_configured"
+
+
+def test_rsi_run_endpoint_executes_injected_lifecycle():
+    router = create_agi_control_router(
+        rsi_adapters=_adapters(),
+        rsi_receipt_verifier=lambda cycle: True,
+    )
     endpoint = _endpoint(router, "/v1/agi-control/rsi/run")
     result = endpoint(RSILifecycleRequest(
         objective="Improve task accuracy",

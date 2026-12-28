@@ -1,6 +1,7 @@
 """OBSERVE-only API for Empire's agentic intelligence control plane."""
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Any, Callable
 
@@ -168,6 +169,7 @@ def create_agi_control_router(
     *,
     generation_service: AgiGenerationService | None = None,
     rsi_adapters: RSIAdapters | None = None,
+    rsi_receipt_verifier: Callable[[dict[str, Any]], bool] | None = None,
     completion_monitor_provider: Callable[[], dict[str, Any] | None] | None = None,
     task_evidence_authorizer: Callable[[Request], bool] | None = None,
 ) -> APIRouter:
@@ -371,9 +373,16 @@ def create_agi_control_router(
 
     @router.get("/rsi/status")
     def recursive_self_improvement_status():
+        readiness = validate_rsi_adapters(rsi_adapters)
+        missing = list(readiness["missing"])
+        if rsi_receipt_verifier is None:
+            missing.append("trusted_receipt_authority")
         return {
             "schema_version": "athena.rsi_status.v1",
-            **validate_rsi_adapters(rsi_adapters),
+            **readiness,
+            "ready": readiness["ready"] and rsi_receipt_verifier is not None,
+            "missing": missing,
+            "trusted_receipt_authority_configured": rsi_receipt_verifier is not None,
             "production_mutation_enabled": False,
             "human_promotion_required": True,
         }
@@ -398,11 +407,22 @@ def create_agi_control_router(
                 status_code=503,
                 detail="athena_rsi_runtime_not_configured",
             )
+        if rsi_receipt_verifier is None:
+            raise HTTPException(
+                status_code=503,
+                detail="athena_rsi_receipt_authority_not_configured",
+            )
         try:
+            # The API-owned cryptographic verifier overrides any adapter
+            # callback, so a worker cannot self-assert trusted receipts.
+            verified_adapters = replace(
+                rsi_adapters,
+                verify_receipts=rsi_receipt_verifier,
+            )
             return run_rsi_lifecycle(
                 objective=req.objective,
                 baseline_ref=req.baseline_ref,
-                adapters=rsi_adapters,
+                adapters=verified_adapters,
                 max_cycles=req.max_cycles,
             )
         except RSIInputHeld as exc:
