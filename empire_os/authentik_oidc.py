@@ -26,6 +26,7 @@ class AuthentikOIDCTaskEvidenceAuthorizer:
     ALGORITHM = "RS256"
     MAX_TOKEN_BYTES = 16_384
     MAX_TOKEN_LIFETIME_SECONDS = 900
+    REQUIRED_SCOPE = "athena:task-evidence:read"
     CLOCK_SKEW_SECONDS = 30
 
     def __init__(
@@ -102,7 +103,7 @@ class AuthentikOIDCTaskEvidenceAuthorizer:
                 issuer=self._issuer,
                 leeway=self.CLOCK_SKEW_SECONDS,
                 options={
-                    "require": ["iss", "aud", "sub", "iat", "exp", "groups"],
+                    "require": ["iss", "aud", "sub", "iat", "exp", "groups", "scope"],
                     "verify_signature": True,
                     "verify_exp": True,
                     "verify_iat": True,
@@ -135,12 +136,24 @@ class AuthentikOIDCTaskEvidenceAuthorizer:
         principal_groups = frozenset(groups)
         if not principal_groups.intersection(self._allowed_groups):
             return False
+        scope_claim = claims.get("scope")
+        if isinstance(scope_claim, str):
+            scopes = frozenset(scope_claim.split())
+        elif isinstance(scope_claim, list) and all(
+            isinstance(scope, str) for scope in scope_claim
+        ):
+            scopes = frozenset(scope_claim)
+        else:
+            return False
+        if self.REQUIRED_SCOPE not in scopes:
+            return False
 
         # Keep only minimal, non-secret identity metadata on the request.
         request.state.authenticated_principal = {
             "issuer": self._issuer,
             "subject": subject,
             "groups": sorted(principal_groups.intersection(self._allowed_groups)),
+            "scopes": [self.REQUIRED_SCOPE],
             "audience": self._audience,
         }
         return True
