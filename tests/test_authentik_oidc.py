@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from types import SimpleNamespace
 import time
 
@@ -65,7 +64,7 @@ def test_authentik_accepts_valid_short_lived_founder_access_token(signing_keys):
 
     assert authorizer(public)(request) is True
     assert request.state.authenticated_principal == {
-        "issuer": ISSUER.rstrip("/"),
+        "issuer": ISSUER,
         "subject": "founder-subject-001",
         "groups": ["founder"],
         "audience": AUDIENCE,
