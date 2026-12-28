@@ -14,6 +14,7 @@ from empire_os.agi_control_plane import (
     assess_agi_layer_readiness,
     build_cognitive_packet,
     build_cognitive_attention_plan,
+    build_attention_from_completion_monitor,
     compose_cognitive_feedback_loop,
     review_cognitive_result,
     review_learning_candidate,
@@ -67,6 +68,12 @@ class CognitivePacketRequest(BaseModel):
 
 class CognitiveAttentionRequest(BaseModel):
     candidates: list[dict[str, Any]] = Field(default_factory=list, max_length=500)
+    evaluated_at: str = Field(min_length=1, max_length=64)
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class CompletionTaskAttentionRequest(BaseModel):
+    monitor_snapshot: dict[str, Any]
     evaluated_at: str = Field(min_length=1, max_length=64)
     limit: int = Field(default=10, ge=1, le=50)
 
@@ -211,6 +218,15 @@ def create_agi_control_router(
                 side_effect_class=req.side_effect_class,
             )
         except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/attention/from-completion-monitor/preview")
+    def cognitive_attention_from_completion_monitor(req: CompletionTaskAttentionRequest):
+        try:
+            return build_attention_from_completion_monitor(
+                req.monitor_snapshot, evaluated_at=req.evaluated_at, limit=req.limit
+            )
+        except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/attention/preview")
