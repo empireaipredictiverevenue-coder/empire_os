@@ -129,7 +129,6 @@ def _verification_result_summary(
     checks = report.get("checks")
     if not isinstance(checks, list) or len(checks) > 200:
         return None
-    names: list[str] = []
     failed: list[str] = []
     passed_count = 0
     commands_present = False
@@ -143,7 +142,6 @@ def _verification_result_summary(
         ):
             return None
         name = check["name"].strip()
-        names.append(name)
         if check["passed"]:
             passed_count += 1
         else:
@@ -165,6 +163,13 @@ def _verification_result_summary(
         )
     ):
         return None
+    warnings = report.get("warnings") or []
+    if (
+        not isinstance(warnings, list)
+        or len(warnings) > 100
+        or any(not isinstance(warning, str) or len(warning) > 3000 for warning in warnings)
+    ):
+        return None
     try:
         report_bytes = json.dumps(
             report, sort_keys=True, separators=(",", ":"),
@@ -182,6 +187,7 @@ def _verification_result_summary(
         "check_count": len(checks),
         "passed_check_count": passed_count,
         "failed_check_names": failed,
+        "warning_count": len(warnings),
         "verification_commands_present": commands_present,
         "substantive_validation_present": substantive_present,
         "tests": list(tests),
