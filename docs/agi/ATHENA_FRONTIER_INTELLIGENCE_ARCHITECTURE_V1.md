@@ -855,3 +855,16 @@ No automatic code writes, model-weight updates, memory writes, permission change
 - **Founder:** retains approval of protected production changes and model/permission promotion.
 
 The next engineering step is to connect the existing trusted outcome/evaluation owners to the internal receipt verifier, then make ATHENA generate bounded candidate hypotheses from observed failure evidence and run them in an isolated evaluation path. Do not activate unattended self-modification.
+
+
+## 31. Cognitive attention and focus management
+
+**Status:** Deterministic ranking kernel and read-only preview endpoint implemented; focused tests pending. No autonomous scheduler or task execution is introduced.
+
+The existing agi_control_plane.py now exposes build_cognitive_attention_plan, with POST /v1/agi-control/attention/preview as its bounded API surface. It ranks up to 500 supplied candidates and returns at most 50 in deterministic order.
+
+The heuristic uses only explicit owner-supplied signals: priority, deadline urgency, uncertainty, blocked/unblock value, founder pin, novelty and time since review. Missing optional signals contribute zero; the system does not invent urgency or infer human emotional state. Each result includes score components, reason codes and evidence references. Equal scores are resolved by candidate ID.
+
+The score is a transparent prioritisation heuristic, not a probability, learned optimal policy or proof of value-of-information. It does not schedule tasks, access memory, write durable state, call providers, delegate agents or perform actions. The endpoint is a preview contract; wiring to AgentOS task lifecycle and live owner-supplied signals remains outstanding and must preserve existing scheduling and approval ownership.
+
+**Verification:** 59 tests passed after the initial kernel increment across test_agi_control_plane.py, test_cognitive_fusion.py, test_cognitive_world_state.py and test_agi_control_api.py before API exposure. API integration tests are added in this increment; final regression results are pending.
