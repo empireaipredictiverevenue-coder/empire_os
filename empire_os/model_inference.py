@@ -256,6 +256,10 @@ class GatewayModelInferenceBackend:
             "fallback_count": int(result.get("fallback_count") or 0),
             "degraded": bool(result.get("degraded")),
             "timeout_seconds": result.get("timeout_seconds"),
+            "effective_timeout_seconds": result.get(
+                "effective_timeout_seconds", result.get("timeout_seconds")
+            ),
+            "deadline_exceeded": bool(result.get("deadline_exceeded")),
             "circuit_recovered": bool(result.get("circuit_recovered")),
         }
 
@@ -318,6 +322,7 @@ class ModelInferenceService:
             "streaming_supported": False,
             "cancellation_supported": False,
             "request_deadline_supported": True,
+            "deadline_scope": "end_to_end_request_deadline_in_llm_gateway",
             "cooperative_cancellation_supported": False,
             "max_concurrency": self.max_concurrency,
             "max_context_tokens": self.max_context_tokens,
@@ -496,6 +501,21 @@ class ModelInferenceService:
         base["status"] = "UNAVAILABLE"
         base["failure_class"] = classify_inference_failure(message)
         base["failure_detail"] = str(message or "inference_backend_failure")[:300]
+        effective_timeout = details.get("effective_timeout_seconds")
+        if effective_timeout is None:
+            effective_timeout = details.get("timeout_seconds")
+        if effective_timeout is not None:
+            base["effective_timeout_seconds"] = effective_timeout
+            provenance["effective_timeout_seconds"] = effective_timeout
+        provenance["deadline_exceeded"] = bool(
+            details.get("deadline_exceeded")
+        )
+        base["deadline_exceeded"] = bool(
+            details.get("deadline_exceeded")
+        )
+        provenance["circuit_recovered"] = bool(
+            details.get("circuit_recovered")
+        )
 
     def structured_complete(self, request: InferenceRequest) -> dict[str, Any]:
         """Run one structured inference request and return an explicit envelope.
@@ -523,6 +543,8 @@ class ModelInferenceService:
             "min_context_tokens": min_context_tokens,
             "max_context_tokens": effective_max_context,
             "timeout_seconds": request.timeout_seconds,
+            "effective_timeout_seconds": None,
+            "deadline_exceeded": False,
             "raw_output_chars": 0,
             "raw_output_digest": None,
             "latency_ms": 0.0,
@@ -540,7 +562,10 @@ class ModelInferenceService:
                 "degraded": False,
                 "backend_attempts": 0,
                 "fallback_count": 0,
-                "deadline_timeout_seconds": request.timeout_seconds,
+                "requested_timeout_seconds": request.timeout_seconds,
+                "effective_timeout_seconds": None,
+                "deadline_exceeded": False,
+                "circuit_recovered": False,
             },
             "execution_authority": "none",
             "execution_performed": False,
@@ -609,6 +634,11 @@ class ModelInferenceService:
                 self._apply_failure(base, {}, "inference_backend_invalid_response")
                 base["repair_attempts"] = max(0, attempt - 1)
                 return
+            effective_timeout = response.get("effective_timeout_seconds")
+            if effective_timeout is None:
+                effective_timeout = response.get("timeout_seconds")
+            base["effective_timeout_seconds"] = effective_timeout
+            base["deadline_exceeded"] = bool(response.get("deadline_exceeded"))
             base["provenance"].update({
                 "provider": response.get("provider"),
                 "model": response.get("model"),
@@ -619,6 +649,9 @@ class ModelInferenceService:
                 "backend_attempts": int(response.get("backend_attempts") or 0),
                 "fallback_count": int(response.get("fallback_count") or 0),
                 "live_inference_performed": self.source == "live_gateway",
+                "effective_timeout_seconds": effective_timeout,
+                "deadline_exceeded": bool(response.get("deadline_exceeded")),
+                "circuit_recovered": bool(response.get("circuit_recovered")),
             })
             response_status = response.get("status")
             if response_status not in (None, "COMPLETED"):

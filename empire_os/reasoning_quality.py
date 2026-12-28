@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 import math
 from typing import Any, Mapping, Sequence
 
+from empire_os.cognitive_decision import REVIEW_STATES
+
 SCHEMA_VERSION = "athena.reasoning_quality.v1"
 RUBRIC_VERSION = "athena.reasoning_quality_rubric.v1"
 DIMENSION_WEIGHTS = {
@@ -25,6 +27,17 @@ DIMENSION_WEIGHTS = {
 }
 MAX_ACTIONS = 8
 MAX_EVIDENCE_ITEMS = 8
+_PROHIBITED_TRUE_FLAGS = (
+    "approval_granted",
+    "execution_ready",
+    "execution_performed",
+    "tasks_dispatched",
+    "tasks_scheduled",
+    "external_actions_performed",
+    "policy_mutation",
+    "permission_expansion",
+    "production_promotion_allowed",
+)
 
 
 def _strings(value: Any, *, max_items: int = 32) -> list[str]:
@@ -322,16 +335,20 @@ def evaluate_reasoning_quality(
         verification_score = 0.15
         meta = decision_map.get("metacognitive_review")
         meta_state = meta.get("review_state") if isinstance(meta, Mapping) else None
-        if meta_state == "PASS":
+        if meta_state == "READY_FOR_INDEPENDENT_REVIEW":
             verification_score += 0.20
-        elif isinstance(meta_state, str) and meta_state in {"WARN", "WARNINGS"}:
-            verification_score += 0.10
+        elif meta_state == "REVIEW_REQUIRED":
+            verification_score += 0.15
+        elif meta_state == "HOLD":
+            pass
+        elif meta_state is not None and meta_state not in REVIEW_STATES:
+            pass
         independent = decision_map.get("independent_verification")
         independent_map = independent if isinstance(independent, Mapping) else {}
         iv_status = independent_map.get("status")
         if iv_status == "EVIDENCE_RECORDED":
             verification_score += 0.35
-        elif iv_status == "AWAITING_EVIDENCE":
+        elif iv_status in {"AWAITING_EVIDENCE", "AWAITING_PROMPTFOO"}:
             verification_score += 0.10
         elif iv_status == "NO_BOUND_TARGET":
             verification_score += 0.05
@@ -345,7 +362,12 @@ def evaluate_reasoning_quality(
         )
         if approval_state:
             verification_score += 0.15
-        if decision_map.get("decision_digest"):
+        decision_binding_recorded = bool(
+            decision_map.get("plan_digest")
+            or decision_map.get("plan_ref")
+            or decision_map.get("decision_digest")
+        )
+        if decision_binding_recorded:
             verification_score += 0.15
         verification_score = min(1.0, verification_score)
         verification_status = _score_state(verification_score)
@@ -355,7 +377,7 @@ def evaluate_reasoning_quality(
             "independent_verification:" + str(iv_status or "unknown"),
             "approval_gate:" + str(approval_state or "unknown"),
             f"approval_granted:{approval_granted}",
-            "decision_digest_recorded:" + str(bool(decision_map.get("decision_digest"))),
+            "decision_binding_recorded:" + str(decision_binding_recorded),
         ]
 
     # 6. Provenance and integrity -----------------------------------------
@@ -388,11 +410,16 @@ def evaluate_reasoning_quality(
     for name, container in (
         ("plan", plan_map),
         ("decision", decision_map),
+        ("selected_option", selected_map or {}),
     ):
         if container and "execution_authority" in container:
             if container.get("execution_authority") != "none":
                 integrity_ok = False
                 provenance_evidence.append(f"{name}_execution_authority_not_none")
+        for flag in _PROHIBITED_TRUE_FLAGS:
+            if container.get(flag) is True:
+                integrity_ok = False
+                provenance_evidence.append(f"{name}_{flag}_true")
     if selected_map is not None and selected_map.get("side_effect_class") != "none":
         integrity_ok = False
         provenance_evidence.append("selected_option_side_effect_class_not_none")

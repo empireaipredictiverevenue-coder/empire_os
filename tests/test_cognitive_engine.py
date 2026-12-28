@@ -327,6 +327,13 @@ def test_engine_runs_full_lifecycle_with_waves_and_owner_evidence():
         assert record[flag] is False, flag
     codes = {row["code"] for row in record["attention_required"]}
     assert "approval_gate_required_not_granted" in codes
+    quality = record["reasoning_quality"]
+    assert quality["dimensions"]["verification_and_governance"]["score"] >= 0.95
+    assert "strengthen_verification_and_approval_provenance" not in (
+        quality["improvement_actions"]
+    )
+    assert quality["affects_decision_or_gates"] is False
+    assert quality["execution_authority"] == "none"
     assert "cognitive_engine.run_cognitive_engine" not in (
         record["capabilities_used"]
     )

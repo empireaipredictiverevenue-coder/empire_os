@@ -46,7 +46,7 @@ FAILURE_CLASSES = (
 def classify_inference_failure(message: str) -> str:
     """Map an error message to one stable reliability failure class."""
     lower = str(message or "").lower()
-    if any(marker in lower for marker in ("timeout", "timed out")):
+    if any(marker in lower for marker in ("timeout", "timed out", "deadline")):
         return "timeout"
     if any(
         marker in lower
@@ -216,6 +216,7 @@ class ModelHealth:
                         "samples": 0,
                         "successes": 0,
                         "failures": 0,
+                        "failure_classes": {},
                         "_latencies": [],
                     },
                 )
@@ -246,6 +247,10 @@ class ModelHealth:
                             str(sample.get("error") or "")
                         )
                     failure_counts[failure_class] += 1
+                    task_failure_classes = task_row["failure_classes"]
+                    task_failure_classes[failure_class] = (
+                        task_failure_classes.get(failure_class, 0) + 1
+                    )
 
             tasks: dict[str, dict[str, Any]] = {}
             for task_name, task_row in sorted(task_acc.items()):
@@ -259,6 +264,9 @@ class ModelHealth:
                     round(sum(task_latencies) / len(task_latencies), 1)
                     if task_latencies else None
                 )
+                task_row["failure_classes"] = dict(sorted(
+                    task_row["failure_classes"].items()
+                ))
                 tasks[task_name] = task_row
 
             span_seconds = (
@@ -340,6 +348,7 @@ class ModelHealth:
                 samples = task_row.get("samples", 0)
                 success_rate = task_row.get("success_rate", 0.0)
                 avg_latency = task_row.get("avg_latency_ms")
+                failure_classes = task_row.get("failure_classes") or {}
             rows.append({
                 "provider_model": key,
                 "provider": row.get("provider"),

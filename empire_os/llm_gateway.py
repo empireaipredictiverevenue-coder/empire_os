@@ -282,6 +282,10 @@ class LLMGateway:
             self._provider_probe_inflight.discard(provider_key)
             return was_blocked
 
+    def _release_probe(self, provider_key: str) -> None:
+        with self._circuit_lock:
+            self._provider_probe_inflight.discard(provider_key)
+
     def reset_provider_circuit(
         self,
         provider: str | None = None,
@@ -467,6 +471,9 @@ class LLMGateway:
                 raise ValueError("timeout_seconds_invalid")
             timeout = max(1, min(timeout, int(timeout_seconds)))
 
+        deadline = self._clock() + float(timeout)
+        deadline_exceeded = False
+
         attempts = max(
             0,
             min(
@@ -519,6 +526,10 @@ class LLMGateway:
         for fallback_index in range(
             max_fallbacks + 1
         ):
+            if deadline - self._clock() <= 0:
+                deadline_exceeded = True
+                last_error = last_error or "request_deadline_exceeded"
+                break
             excluded_providers.update(self._circuit_exclusions())
             try:
                 decision = self.route(
@@ -578,18 +589,34 @@ class LLMGateway:
                     continue
                 half_open_probe = True
 
+            if deadline - self._clock() <= 0:
+                deadline_exceeded = True
+                last_error = last_error or "request_deadline_exceeded"
+                if half_open_probe:
+                    self._release_probe(provider_key)
+                break
+
             for attempt in range(
                 attempts + 1
             ):
+                remaining = deadline - self._clock()
+                if remaining <= 0:
+                    deadline_exceeded = True
+                    last_error = "request_deadline_exceeded"
+                    break
                 self.calls += 1
                 total_attempts += 1
                 latency_ms = None
+                attempt_timeout = max(
+                    1,
+                    int(math.ceil(min(float(timeout), remaining))),
+                )
 
                 try:
                     client = self._client(
                         provider,
                         model,
-                        timeout,
+                        attempt_timeout,
                     )
 
                     kwargs = {
@@ -626,6 +653,12 @@ class LLMGateway:
                         * 1000,
                         1,
                     )
+
+                    if deadline - self._clock() <= 0:
+                        deadline_exceeded = True
+                        raise GatewayError(
+                            "request_deadline_exceeded"
+                        )
 
                     if (
                         result is None
@@ -725,6 +758,8 @@ class LLMGateway:
                             "attempted": True,
                             "failure_class": None,
                             "timeout_seconds": timeout,
+                            "effective_timeout_seconds": timeout,
+                            "deadline_exceeded": False,
                             "circuit_recovered": circuit_recovered,
                         })
 
@@ -805,12 +840,27 @@ class LLMGateway:
                         break
 
                     if attempt < attempts:
+                        remaining = deadline - self._clock()
+                        if remaining <= 0:
+                            deadline_exceeded = True
+                            last_error = "request_deadline_exceeded"
+                            break
                         delay = min(
                             2 ** attempt,
                             8,
+                            remaining,
                         )
 
                         time.sleep(delay)
+                        if deadline - self._clock() <= 0:
+                            deadline_exceeded = True
+                            last_error = "request_deadline_exceeded"
+                            break
+
+                except BaseException:
+                    if half_open_probe:
+                        self._release_probe(provider_key)
+                    raise
 
             excluded_model_ids.add(
                 model_id
@@ -829,7 +879,14 @@ class LLMGateway:
                     max_fallbacks,
                 )
 
+        if deadline_exceeded and not last_error:
+            last_error = "request_deadline_exceeded"
         error_message = last_error or "llm_failed_after_fallback"
+        failure_class = (
+            "timeout"
+            if deadline_exceeded
+            else classify_inference_failure(error_message)
+        )
         if trace_out is not None:
             trace_out.update({
                 "content": None,
@@ -838,9 +895,11 @@ class LLMGateway:
                 "latency_ms": round(total_latency_ms, 1),
                 "degraded": True,
                 "attempted": total_attempts > 0,
-                "failure_class": classify_inference_failure(error_message),
+                "failure_class": failure_class,
                 "error": error_message,
                 "timeout_seconds": timeout,
+                "effective_timeout_seconds": timeout,
+                "deadline_exceeded": deadline_exceeded,
             })
         raise GatewayError(
             error_message
@@ -894,6 +953,12 @@ class LLMGateway:
             details.setdefault("degraded", True)
             details.setdefault("latency_ms", 0.0)
             details.setdefault("failure_class", "inference_route_failed")
+            details.setdefault(
+                "effective_timeout_seconds",
+                details.get("timeout_seconds"),
+            )
+            details.setdefault("deadline_exceeded", False)
+            details.setdefault("circuit_recovered", False)
             details["status"] = "FAILED"
             details["error"] = str(exc)[:300]
             details["trace_id"] = (

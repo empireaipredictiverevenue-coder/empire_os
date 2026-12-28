@@ -49,7 +49,7 @@ def strong_decision():
     return {
         "decision_state": "INDEPENDENT_EVIDENCE_RECORDED_PENDING_APPROVAL",
         "decision_digest": "decision-digest-1",
-        "metacognitive_review": {"review_state": "PASS"},
+        "metacognitive_review": {"review_state": "READY_FOR_INDEPENDENT_REVIEW"},
         "independent_verification": {"status": "EVIDENCE_RECORDED"},
         "approval_gate": {
             "state": "REQUIRED_NOT_GRANTED",
@@ -196,6 +196,59 @@ def test_quality_flags_ungrounded_conflicted_and_unverified_reasoning():
         assert action in result["improvement_actions"]
     assert result["model_confidence"]["available"] is False
     assert result["revision_lineage"] == {"recorded": False}
+
+
+def test_quality_uses_real_decision_review_states_and_rejects_authority_flags():
+    review_required = strong_decision()
+    review_required["metacognitive_review"] = {"review_state": "REVIEW_REQUIRED"}
+    result = evaluate_reasoning_quality(
+        task_packet=strong_task(),
+        plan=strong_plan(),
+        decision=review_required,
+        deliberation=strong_deliberation(),
+        world_state={
+            "state": "EVIDENCE_PRESENT",
+            "conflicts": [],
+        },
+        model_inference={"backend_source": "live_gateway"},
+    )
+    assert result["dimensions"]["verification_and_governance"]["score"] == 0.95
+    assert "strengthen_verification_and_approval_provenance" not in (
+        result["improvement_actions"]
+    )
+
+    held = strong_decision()
+    held["metacognitive_review"] = {"review_state": "HOLD"}
+    held["approval_granted"] = True
+    held["execution_ready"] = True
+    held["tasks_dispatched"] = True
+    result = evaluate_reasoning_quality(
+        task_packet=strong_task(),
+        plan=strong_plan(),
+        decision=held,
+        deliberation=strong_deliberation(),
+        world_state={
+            "state": "EVIDENCE_PRESENT",
+            "conflicts": [],
+        },
+        model_inference={"backend_source": "live_gateway"},
+    )
+    assert result["dimensions"]["verification_and_governance"]["score"] == 0.80
+    assert "strengthen_verification_and_approval_provenance" in (
+        result["improvement_actions"]
+    )
+    provenance_evidence = result["dimensions"]["provenance_and_integrity"][
+        "evidence"
+    ]
+    assert "decision_approval_granted_true" in provenance_evidence
+    assert "decision_execution_ready_true" in provenance_evidence
+    assert "decision_tasks_dispatched_true" in provenance_evidence
+    assert "integrity_flags_consistent" not in provenance_evidence
+    assert result["dimensions"]["provenance_and_integrity"]["score"] < 0.80
+    assert "complete_reasoning_provenance_and_integrity_flags" in (
+        result["improvement_actions"]
+    )
+    assert result["affects_decision_or_gates"] is False
 
 
 def test_quality_validates_mapping_inputs():
