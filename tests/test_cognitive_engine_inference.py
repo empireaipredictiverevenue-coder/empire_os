@@ -527,3 +527,83 @@ def test_engine_rejects_invalid_revised_option_and_holds_provenance():
     assert "proposed_revision_rejected_by_planner" in codes
     assert "adversarial_critique_degraded" in codes
     assert_no_authority(record)
+
+
+def test_engine_records_strong_reasoning_quality_without_changing_authority():
+    backend = DeliberationFixtureBackend(
+        strategy=strategy_payload([
+            grounded_option("gen-opt-a", risk=0.3),
+            grounded_option("gen-opt-b", risk=0.5),
+        ]),
+        evaluation=evaluation_payload(
+            ["gen-opt-a", "gen-opt-b"], preferred="gen-opt-a"
+        ),
+        critique=critique_payload(
+            "gen-opt-a",
+            revised_option=grounded_option("gen-opt-revised", risk=0.1),
+        ),
+    )
+    service = ModelInferenceService(backend=backend)
+    record = run_cognitive_engine(
+        task_packet=make_task(),
+        observations=[observation()],
+        granted_capabilities=["evidence.read"],
+        inference_service=service,
+        evaluated_at=EVAL,
+    )
+    assert record["decision"]["decision_state"] == (
+        "AWAITING_INDEPENDENT_VERIFICATION"
+    )
+    quality = record["reasoning_quality"]
+    assert quality["schema_version"] == "athena.reasoning_quality.v1"
+    assert quality["quality_state"] == "STRONG"
+    assert quality["dimensions"]["evidence_grounding"]["score"] == 1.0
+    assert quality["dimensions"]["adversarial_critique"]["score"] == 1.0
+    assert quality["revision_lineage"]["recorded"] is True
+    assert quality["revision_lineage"]["status"] == "REVISION_APPLIED"
+    assert quality["model_confidence"]["available"] is True
+    assert quality["model_confidence"]["calibration_verified"] is False
+    assert quality["advisory_only"] is True
+    assert quality["affects_decision_or_gates"] is False
+    assert quality["semantic_correctness_proven"] is False
+    assert quality["execution_authority"] == "none"
+    stages = {row["stage"]: row for row in record["stages"]}
+    assert stages["reasoning_quality_evaluation"]["status"] == "STRONG"
+    assert stages["reasoning_quality_evaluation"]["advisory_only"] is True
+    assert "reasoning_quality.evaluate_reasoning_quality" in (
+        record["capabilities_used"]
+    )
+    assert "reasoning_quality_low" not in {
+        row["code"] for row in record["attention_required"]
+    }
+    assert_no_authority(record)
+
+
+def test_engine_reports_quality_gap_when_inference_not_supplied():
+    record = run_cognitive_engine(
+        task_packet=make_task(),
+        options=[
+            grounded_option("opt-a", risk=0.2),
+            grounded_option("opt-b", risk=0.4),
+        ],
+        granted_capabilities=["evidence.read"],
+        observations=[observation()],
+        evaluated_at=EVAL,
+    )
+    assert record["decision"]["decision_state"] == (
+        "AWAITING_INDEPENDENT_VERIFICATION"
+    )
+    quality = record["reasoning_quality"]
+    assert quality["quality_state"] == "MODERATE"
+    assert quality["dimensions"]["adversarial_critique"]["status"] == (
+        "NOT_PERFORMED"
+    )
+    assert "enable_adversarial_critique_inference" in (
+        quality["improvement_actions"]
+    )
+    assert quality["affects_decision_or_gates"] is False
+    assert quality["revision_lineage"] == {"recorded": False}
+    assert record["decision"]["decision_state"] == (
+        "AWAITING_INDEPENDENT_VERIFICATION"
+    )
+    assert_no_authority(record)

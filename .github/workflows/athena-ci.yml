@@ -45,6 +45,8 @@ jobs:
           tests/test_model_inference.py
           tests/test_cognitive_deliberation.py
           tests/test_cognitive_engine_inference.py
+          tests/test_inference_reliability.py
+          tests/test_reasoning_quality.py
           tests/test_intelligence_router.py
           tests/test_model_router_health_fallback.py
           tests/test_llm_gateway_fallback.py

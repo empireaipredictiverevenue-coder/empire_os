@@ -210,6 +210,7 @@ def generate_strategies(
         temperature=0.2,
         stakes="normal",
         require_reasoning=True,
+        timeout_seconds=60,
     )
     result = service.structured_complete(request)
     record = _base_record(STRATEGY_SCHEMA_NAME, status=result.get("status"))
@@ -424,6 +425,7 @@ def evaluate_options(
         temperature=0.2,
         stakes="normal",
         require_reasoning=True,
+        timeout_seconds=45,
     )
     result = service.structured_complete(request)
     record = _base_record(EVALUATION_SCHEMA_NAME, status=result.get("status"))
@@ -584,6 +586,7 @@ def critique_and_revise(
         temperature=0.2,
         stakes="normal",
         require_reasoning=True,
+        timeout_seconds=60,
     )
     result = service.structured_complete(request)
     record = _base_record(CRITIQUE_SCHEMA_NAME, status=result.get("status"))

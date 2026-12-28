@@ -27,6 +27,7 @@ import uuid
 from typing import Any, Mapping, Protocol, Sequence
 
 from empire_os.llm_gateway import LLMGateway
+from empire_os.model_health import classify_inference_failure
 
 SCHEMA_VERSION = "athena.model_inference.v1"
 RESULT_STATUSES = frozenset({
@@ -137,54 +138,6 @@ def validate_structured_output(
     return errors
 
 
-def classify_inference_failure(message: str) -> str:
-    lower = str(message or "").lower()
-    if any(marker in lower for marker in ("timeout", "timed out")):
-        return "timeout"
-    if any(
-        marker in lower
-        for marker in ("429", "rate limit", "rate_limit", "free tier", "freetier", "quota")
-    ):
-        return "rate_limited"
-    if any(
-        marker in lower
-        for marker in (
-            "401",
-            "403",
-            "unauthorized",
-            "forbidden",
-            "permission denied",
-            "no_gemini_key",
-            "no_api_key",
-            "credentials",
-        )
-    ):
-        return "authentication_or_permission"
-    if any(
-        marker in lower
-        for marker in ("no_policy_eligible_llm_models", "no eligible model")
-    ):
-        return "no_eligible_model"
-    if any(marker in lower for marker in ("budget", "context window", "context_token")):
-        return "budget_or_context"
-    if any(
-        marker in lower
-        for marker in (
-            "503",
-            "502",
-            "504",
-            "unavailable",
-            "connection",
-            "urlopen",
-            "circuit",
-            "provider_error",
-            "provider error",
-        )
-    ):
-        return "provider_unavailable"
-    return "inference_backend_error"
-
-
 @dataclass(frozen=True)
 class InferenceRequest:
     task: str
@@ -197,6 +150,7 @@ class InferenceRequest:
     stakes: str = "normal"
     require_reasoning: bool = True
     max_context_tokens: int = MAX_CONTEXT_TOKENS_DEFAULT
+    timeout_seconds: int | None = None
 
 
 class InferenceBackendFailure(RuntimeError):
@@ -268,6 +222,9 @@ class GatewayModelInferenceBackend:
         min_context_tokens: int,
         trace_id: str,
     ) -> dict[str, Any]:
+        extra_kwargs: dict[str, Any] = {}
+        if request.timeout_seconds is not None:
+            extra_kwargs["timeout_seconds"] = request.timeout_seconds
         result = self.gateway.generate_traced(
             [dict(message) for message in request.messages],
             task=request.task,
@@ -277,6 +234,7 @@ class GatewayModelInferenceBackend:
             stakes=request.stakes,
             require_reasoning=request.require_reasoning,
             min_context_tokens=min_context_tokens,
+            **extra_kwargs,
         )
         if result.get("status") != "COMPLETED":
             raise InferenceBackendFailure(
@@ -297,6 +255,8 @@ class GatewayModelInferenceBackend:
             "backend_attempts": int(result.get("attempts") or 0),
             "fallback_count": int(result.get("fallback_count") or 0),
             "degraded": bool(result.get("degraded")),
+            "timeout_seconds": result.get("timeout_seconds"),
+            "circuit_recovered": bool(result.get("circuit_recovered")),
         }
 
 
@@ -344,6 +304,7 @@ class ModelInferenceService:
             "structured_retries": 0,
             "total_latency_ms": 0.0,
             "by_task": {},
+            "failure_classes": {},
         }
 
     def describe(self) -> dict[str, Any]:
@@ -356,6 +317,8 @@ class ModelInferenceService:
             "structured_output_enforced": True,
             "streaming_supported": False,
             "cancellation_supported": False,
+            "request_deadline_supported": True,
+            "cooperative_cancellation_supported": False,
             "max_concurrency": self.max_concurrency,
             "max_context_tokens": self.max_context_tokens,
             "max_output_tokens": self.max_output_tokens,
@@ -393,6 +356,7 @@ class ModelInferenceService:
             "context_budget_exceeded": snapshot["context_budget_exceeded"],
             "backend_id": self.backend_id,
             "source": self.source,
+            "failure_classes": dict(snapshot["failure_classes"]),
             "execution_authority": "none",
         }
 
@@ -457,6 +421,12 @@ class ModelInferenceService:
             or not MIN_CONTEXT_TOKENS <= request.max_context_tokens <= MAX_CONTEXT_TOKENS_CEILING
         ):
             raise ValueError("inference_max_context_tokens_invalid")
+        if request.timeout_seconds is not None and (
+            isinstance(request.timeout_seconds, bool)
+            or not isinstance(request.timeout_seconds, int)
+            or not 1 <= request.timeout_seconds <= 300
+        ):
+            raise ValueError("inference_timeout_seconds_invalid")
         return min(request.max_context_tokens, self.max_context_tokens)
 
     def _estimate_request_tokens(self, request: InferenceRequest) -> int:
@@ -498,6 +468,12 @@ class ModelInferenceService:
             task_row["requests"] += 1
             if counter_key:
                 task_row[counter_key] += 1
+            failure_class = base.get("failure_class")
+            if isinstance(failure_class, str) and failure_class:
+                failure_counts = metrics["failure_classes"]
+                failure_counts[failure_class] = (
+                    failure_counts.get(failure_class, 0) + 1
+                )
 
     def _apply_failure(
         self,
@@ -546,6 +522,7 @@ class ModelInferenceService:
             "estimated_input_tokens": estimated_input,
             "min_context_tokens": min_context_tokens,
             "max_context_tokens": effective_max_context,
+            "timeout_seconds": request.timeout_seconds,
             "raw_output_chars": 0,
             "raw_output_digest": None,
             "latency_ms": 0.0,
@@ -563,6 +540,7 @@ class ModelInferenceService:
                 "degraded": False,
                 "backend_attempts": 0,
                 "fallback_count": 0,
+                "deadline_timeout_seconds": request.timeout_seconds,
             },
             "execution_authority": "none",
             "execution_performed": False,

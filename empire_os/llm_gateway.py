@@ -13,9 +13,10 @@ import time
 import hashlib
 import threading
 import uuid
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from pathlib import Path
 
+from empire_os.model_health import classify_inference_failure
 from empire_os.model_registry import ModelRegistry
 from empire_os.model_router import ModelRouter, RouteDecision
 
@@ -153,6 +154,9 @@ class LLMGateway:
         self,
         registry: ModelRegistry | None = None,
         router: ModelRouter | None = None,
+        *,
+        circuit_cooldown_seconds: float | None = None,
+        clock: Callable[[], float] | None = None,
     ) -> None:
         self.registry = registry or ModelRegistry()
         self.router = router or ModelRouter(self.registry)
@@ -163,6 +167,32 @@ class LLMGateway:
         self._runtime_blocked_providers: set[str] = set()
         self._bounded_route_receipts: dict[str, dict[str, Any]] = {}
         self._bounded_receipt_lock = threading.Lock()
+
+        if circuit_cooldown_seconds is None:
+            try:
+                circuit_cooldown_seconds = float(
+                    os.environ.get(
+                        "EMPIRE_LLM_CIRCUIT_COOLDOWN_SECONDS",
+                        "300",
+                    )
+                )
+            except (TypeError, ValueError):
+                circuit_cooldown_seconds = 300.0
+        if (
+            isinstance(circuit_cooldown_seconds, bool)
+            or not isinstance(circuit_cooldown_seconds, (int, float))
+            or not math.isfinite(float(circuit_cooldown_seconds))
+            or float(circuit_cooldown_seconds) < 0
+        ):
+            raise ValueError("circuit_cooldown_seconds_invalid")
+        self.circuit_cooldown_seconds = min(
+            float(circuit_cooldown_seconds), 3600.0
+        )
+        self._clock = clock or time.monotonic
+        self._provider_blocked_until: dict[str, float] = {}
+        self._provider_open_counts: dict[str, int] = {}
+        self._provider_probe_inflight: set[str] = set()
+        self._circuit_lock = threading.Lock()
 
     def policy(self, task: str) -> tuple[str, str]:
         """Compatibility shim.
@@ -207,6 +237,117 @@ class LLMGateway:
             untrusted_input=untrusted_input,
             min_context_tokens=min_context_tokens,
         )
+
+    def _circuit_exclusions(self) -> set[str]:
+        now = self._clock()
+        excluded: set[str] = set()
+        with self._circuit_lock:
+            for provider in self._runtime_blocked_providers:
+                deadline = self._provider_blocked_until.get(provider)
+                if deadline is None or deadline > now:
+                    excluded.add(provider)
+                elif provider in self._provider_probe_inflight:
+                    excluded.add(provider)
+        return excluded
+
+    def _claim_half_open_probe(self, provider_key: str) -> bool:
+        with self._circuit_lock:
+            if provider_key not in self._runtime_blocked_providers:
+                return False
+            deadline = self._provider_blocked_until.get(provider_key)
+            if deadline is not None and deadline > self._clock():
+                return False
+            if provider_key in self._provider_probe_inflight:
+                return False
+            self._provider_probe_inflight.add(provider_key)
+            return True
+
+    def _open_provider_circuit(self, provider_key: str) -> None:
+        now = self._clock()
+        with self._circuit_lock:
+            self._runtime_blocked_providers.add(provider_key)
+            self._provider_blocked_until[provider_key] = (
+                now + self.circuit_cooldown_seconds
+            )
+            self._provider_open_counts[provider_key] = (
+                self._provider_open_counts.get(provider_key, 0) + 1
+            )
+            self._provider_probe_inflight.discard(provider_key)
+
+    def _close_provider_circuit(self, provider_key: str) -> bool:
+        with self._circuit_lock:
+            was_blocked = provider_key in self._runtime_blocked_providers
+            self._runtime_blocked_providers.discard(provider_key)
+            self._provider_blocked_until.pop(provider_key, None)
+            self._provider_probe_inflight.discard(provider_key)
+            return was_blocked
+
+    def reset_provider_circuit(
+        self,
+        provider: str | None = None,
+    ) -> dict[str, Any]:
+        target = None if provider is None else str(provider).strip().lower()
+        if provider is not None and not target:
+            raise ValueError("provider_required")
+        with self._circuit_lock:
+            if target is None:
+                cleared = sorted(self._runtime_blocked_providers)
+                self._runtime_blocked_providers.clear()
+                self._provider_blocked_until.clear()
+                self._provider_probe_inflight.clear()
+            elif target in self._runtime_blocked_providers:
+                cleared = [target]
+                self._runtime_blocked_providers.discard(target)
+                self._provider_blocked_until.pop(target, None)
+                self._provider_probe_inflight.discard(target)
+            else:
+                cleared = []
+        return {
+            "schema_version": "empire.llm_circuit_reset.v1",
+            "cleared_providers": cleared,
+            "execution_authority": "none",
+        }
+
+    def circuit_state(self) -> dict[str, Any]:
+        now = self._clock()
+        providers: dict[str, dict[str, Any]] = {}
+        with self._circuit_lock:
+            keys = sorted(
+                set(self._runtime_blocked_providers)
+                | set(self._provider_blocked_until)
+            )
+            for key in keys:
+                blocked = key in self._runtime_blocked_providers
+                deadline = self._provider_blocked_until.get(key)
+                if not blocked:
+                    state = "closed"
+                    remaining = 0.0
+                elif deadline is None:
+                    state = "open"
+                    remaining = None
+                elif deadline > now:
+                    state = "open"
+                    remaining = round(deadline - now, 1)
+                elif key in self._provider_probe_inflight:
+                    state = "half_open_probe_inflight"
+                    remaining = 0.0
+                else:
+                    state = "half_open_ready"
+                    remaining = 0.0
+                providers[key] = {
+                    "state": state,
+                    "remaining_seconds": remaining,
+                    "open_count": self._provider_open_counts.get(key, 0),
+                }
+        return {
+            "schema_version": "empire.llm_circuit_state.v1",
+            "cooldown_seconds": self.circuit_cooldown_seconds,
+            "providers": providers,
+            "open_provider_count": sum(
+                1 for row in providers.values() if row["state"] != "closed"
+            ),
+            "execution_authority": "none",
+        }
 
     def describe(self) -> dict:
         return {
@@ -305,6 +446,7 @@ class LLMGateway:
         budget_remaining: float | None = None,
         remaining_queries: int | None = None,
         min_context_tokens: int | None = None,
+        timeout_seconds: int | None = None,
         trace_out: dict[str, Any] | None = None,
     ) -> str:
         """Execute with bounded health-aware model fallback."""
@@ -315,6 +457,15 @@ class LLMGateway:
                 "60",
             )
         )
+        if timeout_seconds is not None:
+            if (
+                isinstance(timeout_seconds, bool)
+                or not isinstance(timeout_seconds, (int, float))
+                or not math.isfinite(float(timeout_seconds))
+                or float(timeout_seconds) <= 0
+            ):
+                raise ValueError("timeout_seconds_invalid")
+            timeout = max(1, min(timeout, int(timeout_seconds)))
 
         attempts = max(
             0,
@@ -344,9 +495,7 @@ class LLMGateway:
 
         excluded_model_ids: set[str] = set()
 
-        excluded_providers = set(
-            self._runtime_blocked_providers
-        )
+        excluded_providers = self._circuit_exclusions()
 
         trace_id = uuid.uuid4().hex
         total_attempts = 0
@@ -370,6 +519,7 @@ class LLMGateway:
         for fallback_index in range(
             max_fallbacks + 1
         ):
+            excluded_providers.update(self._circuit_exclusions())
             try:
                 decision = self.route(
                     messages,
@@ -419,6 +569,14 @@ class LLMGateway:
                     model,
                 )
             )
+
+            provider_key = str(provider).lower()
+            half_open_probe = False
+            if provider_key in self._runtime_blocked_providers:
+                if not self._claim_half_open_probe(provider_key):
+                    excluded_providers.add(provider_key)
+                    continue
+                half_open_probe = True
 
             for attempt in range(
                 attempts + 1
@@ -526,7 +684,14 @@ class LLMGateway:
                         ok=True,
                         attempt=attempt + 1,
                         latency_ms=latency_ms,
+                        trace_id=trace_id,
                     )
+
+                    circuit_recovered = False
+                    if half_open_probe:
+                        circuit_recovered = self._close_provider_circuit(
+                            provider_key
+                        )
 
                     if latency_ms is not None:
                         total_latency_ms += float(latency_ms)
@@ -559,6 +724,8 @@ class LLMGateway:
                             ),
                             "attempted": True,
                             "failure_class": None,
+                            "timeout_seconds": timeout,
+                            "circuit_recovered": circuit_recovered,
                         })
 
                     return str(result)
@@ -571,6 +738,9 @@ class LLMGateway:
                         f"{exc}"
                     )
 
+                    failure_class = classify_inference_failure(
+                        last_error
+                    )
                     self._receipt(
                         task=task,
                         route=decision.route,
@@ -587,27 +757,40 @@ class LLMGateway:
                         attempt=attempt + 1,
                         latency_ms=latency_ms,
                         error=last_error[:300],
+                        failure_class=failure_class,
+                        trace_id=trace_id,
                     )
 
                     lower_error = (
                         last_error.lower()
                     )
 
-                    hard_failure = any(
-                        marker in lower_error
-                        for marker
-                        in hard_failure_markers
+                    hard_failure = (
+                        any(
+                            marker in lower_error
+                            for marker
+                            in hard_failure_markers
+                        )
+                        or failure_class
+                        == "authentication_or_permission"
                     )
 
-                    if hard_failure:
-                        key = provider.lower()
-
-                        excluded_providers.add(
-                            key
+                    if half_open_probe:
+                        self._open_provider_circuit(provider_key)
+                        excluded_providers.add(provider_key)
+                        logger.warning(
+                            "LLM provider circuit re-opened "
+                            "provider=%s model=%s error=%s",
+                            provider,
+                            model,
+                            last_error[:160],
                         )
+                        break
 
-                        self._runtime_blocked_providers.add(
-                            key
+                    if hard_failure:
+                        self._open_provider_circuit(provider_key)
+                        excluded_providers.add(
+                            provider_key
                         )
 
                         logger.warning(
@@ -655,8 +838,9 @@ class LLMGateway:
                 "latency_ms": round(total_latency_ms, 1),
                 "degraded": True,
                 "attempted": total_attempts > 0,
-                "failure_class": error_message[:160],
+                "failure_class": classify_inference_failure(error_message),
                 "error": error_message,
+                "timeout_seconds": timeout,
             })
         raise GatewayError(
             error_message
@@ -676,6 +860,7 @@ class LLMGateway:
         budget_remaining: float | None = None,
         remaining_queries: int | None = None,
         min_context_tokens: int | None = None,
+        timeout_seconds: int | None = None,
     ) -> dict[str, Any]:
         """Execute one route and return content with model/route provenance.
 
@@ -698,6 +883,7 @@ class LLMGateway:
                 budget_remaining=budget_remaining,
                 remaining_queries=remaining_queries,
                 min_context_tokens=min_context_tokens,
+                timeout_seconds=timeout_seconds,
                 trace_out=trace,
             )
         except GatewayError as exc:
@@ -1004,6 +1190,8 @@ class LLMGateway:
         attempt: int,
         latency_ms: float | None = None,
         error: str = "",
+        failure_class: str = "",
+        trace_id: str = "",
     ) -> None:
         path = _env(
             "LLM_RECEIPT_PATH",
@@ -1028,6 +1216,12 @@ class LLMGateway:
                 "attempt": attempt,
                 "latency_ms": latency_ms,
             }
+
+            if trace_id:
+                event["trace_id"] = trace_id
+
+            if failure_class:
+                event["failure_class"] = failure_class
 
             if error:
                 event["error"] = error

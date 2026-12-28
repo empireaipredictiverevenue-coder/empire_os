@@ -30,6 +30,7 @@ from empire_os.cognitive_deliberation import (
 from empire_os.cognitive_planner import build_deliberative_plan
 from empire_os.cognitive_world_state import build_cognitive_world_state
 from empire_os.intelligence_context import build_intelligence_context
+from empire_os.reasoning_quality import evaluate_reasoning_quality
 
 SCHEMA_VERSION = "athena.cognitive_run.v1"
 ALLOCATION_SCHEMA_VERSION = "athena.specialist_allocation.v1"
@@ -566,6 +567,35 @@ def run_cognitive_engine(
                 "model_output_is_unverified": True,
                 "execution_authority": "none",
             }
+        reasoning_quality = evaluate_reasoning_quality(
+            task_packet=packet,
+            plan=plan,
+            decision=decision,
+            deliberation=deliberation_record,
+            world_state=world,
+            model_inference=model_inference_record,
+            evaluated_at=timestamp,
+        )
+        capabilities_used.append("reasoning_quality.evaluate_reasoning_quality")
+        stages.append(_stage(
+            "reasoning_quality_evaluation",
+            reasoning_quality["quality_state"],
+            overall_score=reasoning_quality["overall_score"],
+            advisory_only=True,
+            affects_decision_or_gates=False,
+        ))
+        attention_rows = list(attention or [])
+        if reasoning_quality["quality_state"] in {"WEAK", "INSUFFICIENT"}:
+            attention_rows.append({
+                "priority": 35,
+                "code": "reasoning_quality_low",
+                "stage": "reasoning_quality_evaluation",
+                "detail": reasoning_quality["quality_state"],
+                "requires": "review_reasoning_quality_actions",
+            })
+        attention_rows.sort(key=lambda row: (
+            -row["priority"], row["code"], str(row.get("detail", ""))
+        ))
         record = {
             "schema_version": SCHEMA_VERSION,
             "generated_at": timestamp,
@@ -577,7 +607,7 @@ def run_cognitive_engine(
             "next_required_inputs": list(next_required_inputs or []),
             "stages": stages,
             "run_history": prior_history,
-            "attention_required": list(attention or [])[:MAX_ATTENTION],
+            "attention_required": attention_rows[:MAX_ATTENTION],
             "task_packet": packet,
             "fusion_trace": fusion_trace,
             "world_state": world,
@@ -604,6 +634,7 @@ def run_cognitive_engine(
             "decision": decision,
             "owner_verification_evidence": owner_collection,
             "deliberation": deliberation_record,
+            "reasoning_quality": reasoning_quality,
             "experience_record": {
                 "status": "NOT_RECORDED",
                 "reason": "verified_outcome_owner_not_connected",
