@@ -22,6 +22,13 @@ from empire_os.intelligence_router import (
     preview_intelligence_route,
 )
 
+from empire_os.rsi_evaluation import evaluate_paired
+
+
+class RSIPairedEvaluationRequest(BaseModel):
+    baseline_rows: list[dict[str, Any]] = Field(min_length=1)
+    candidate_rows: list[dict[str, Any]] = Field(min_length=1)
+
 
 class AgiReadinessRequest(BaseModel):
     evidence: dict[str, Any] = Field(default_factory=dict)
@@ -133,6 +140,13 @@ def create_agi_control_router() -> APIRouter:
     @router.post("/learning/preview")
     def learning_preview(req: LearningCandidateRequest):
         return review_learning_candidate(req.candidate)
+
+    @router.post("/rsi/evaluate/paired")
+    def rsi_evaluate_paired(req: RSIPairedEvaluationRequest):
+        try:
+            return evaluate_paired(req.baseline_rows, req.candidate_rows)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/orchestration/preview")
     def orchestration_preview(req: AgiOrchestrationRequest):
