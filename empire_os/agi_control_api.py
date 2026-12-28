@@ -169,11 +169,34 @@ def create_agi_control_router(
     generation_service: AgiGenerationService | None = None,
     rsi_adapters: RSIAdapters | None = None,
     completion_monitor_provider: Callable[[], dict[str, Any] | None] | None = None,
+    task_evidence_authorizer: Callable[[], bool] | None = None,
 ) -> APIRouter:
     router = APIRouter(
         prefix="/v1/agi-control",
         tags=["agentic-intelligence-control"],
     )
+
+    def require_task_evidence_authorization() -> None:
+        # Live monitor and task-result snapshots contain internal work data.
+        # A trusted application auth owner must inject this callback; request
+        # headers or caller-supplied booleans are never treated as identity.
+        if task_evidence_authorizer is None:
+            raise HTTPException(
+                status_code=503,
+                detail="athena_task_evidence_authorization_not_configured",
+            )
+        try:
+            authorized = task_evidence_authorizer()
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="athena_task_evidence_authorization_unavailable",
+            ) from exc
+        if authorized is not True:
+            raise HTTPException(
+                status_code=403,
+                detail="athena_task_evidence_authorization_denied",
+            )
 
     @router.post("/generation")
     def generation(req: AgiGenerationRequest, request: Request):
@@ -239,6 +262,7 @@ def create_agi_control_router(
                 status_code=503,
                 detail="athena_completion_monitor_provider_not_configured",
             )
+        require_task_evidence_authorization()
         try:
             snapshot = completion_monitor_provider()
         except Exception as exc:
@@ -270,6 +294,7 @@ def create_agi_control_router(
                 status_code=503,
                 detail="athena_completion_monitor_provider_not_configured",
             )
+        require_task_evidence_authorization()
         try:
             snapshot = completion_monitor_provider()
         except Exception as exc:
