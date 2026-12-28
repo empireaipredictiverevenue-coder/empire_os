@@ -556,7 +556,10 @@ def test_live_completion_monitor_attention_fails_closed_without_provider():
 def test_live_completion_monitor_attention_fails_closed_when_snapshot_missing():
     app = FastAPI()
     app.include_router(
-        create_agi_control_router(completion_monitor_provider=lambda: None)
+        create_agi_control_router(
+            completion_monitor_provider=lambda: None,
+            task_evidence_authorizer=lambda: True,
+        )
     )
     response = TestClient(app).get(
         "/v1/agi-control/attention/from-completion-monitor/preview"
@@ -627,6 +630,7 @@ def test_task_verification_metacognition_reviews_actual_linked_job_result():
     app.include_router(
         create_agi_control_router(
             completion_monitor_provider=lambda: snapshot,
+            task_evidence_authorizer=lambda: True,
         )
     )
 
@@ -655,6 +659,7 @@ def test_task_verification_metacognition_holds_historical_result():
     app.include_router(
         create_agi_control_router(
             completion_monitor_provider=lambda: snapshot,
+            task_evidence_authorizer=lambda: True,
         )
     )
 
@@ -676,6 +681,7 @@ def test_task_verification_metacognition_fails_closed_without_job_result():
     app.include_router(
         create_agi_control_router(
             completion_monitor_provider=lambda: snapshot,
+            task_evidence_authorizer=lambda: True,
         )
     )
 
