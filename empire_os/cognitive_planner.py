@@ -1344,11 +1344,14 @@ def build_deliberative_plan(
         topic_keys=topic_keys,
         max_items_per_type=20,
     )
-    memory_retrieval = (
-        retrieve_memory(memory_query, tenant_id=memory_tenant_id)
-        if memory_source == "owners"
-        else None
-    )
+    if memory_source == "owners":
+        memory_retrieval = (
+            retrieve_memory(memory_query, tenant_id=memory_tenant_id)
+            if memory_tenant_id is not None
+            else retrieve_memory(memory_query)
+        )
+    else:
+        memory_retrieval = None
 
     plan_payload = {
         "task_id": task["task_id"],
