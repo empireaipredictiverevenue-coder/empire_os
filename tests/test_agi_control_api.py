@@ -564,3 +564,122 @@ def test_live_completion_monitor_attention_fails_closed_when_snapshot_missing():
     assert response.json()["detail"] == (
         "athena_completion_monitor_snapshot_unavailable"
     )
+
+
+def _task_verification_snapshot(*, job_age_seconds=0, include_summary=True):
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    task_key = "task_" + "b" * 24
+    job_id = "coder_job_" + "c" * 32
+    report_hash = "d" * 64
+    summary = {
+        "schema_version": "empire.coder-verification-summary.v1",
+        "job_id": job_id,
+        "job_status": "COMPLETED",
+        "job_updated_at": (
+            now - timedelta(seconds=job_age_seconds)
+        ).isoformat(),
+        "verdict": "PASS",
+        "check_count": 3,
+        "passed_check_count": 3,
+        "failed_check_names": [],
+        "verification_commands_present": True,
+        "substantive_validation_present": True,
+        "tests": ["tests/test_sample.py"],
+        "report_sha256": report_hash,
+        "evidence_ref": f"coder_job:{job_id}:verification:{report_hash}",
+        "record_authenticity_verified": False,
+        "production_outcome_verified": False,
+        "execution_authority": "none",
+    }
+    row = {
+        "task_key": task_key,
+        "item_id": "check_" + "e" * 16,
+        "state": "NEEDS_LIVE_PROOF",
+        "verification_job_id": job_id,
+    }
+    if include_summary:
+        row["verification_result_summary"] = summary
+    snapshot = {
+        "schema_version": "empire.completion-task-monitor.v1",
+        "status": "AVAILABLE",
+        "mode": "OBSERVE",
+        "generated_at": now.isoformat(),
+        "source_age_seconds": 0,
+        "execution_authority": "none",
+        "monitoring_not_dispatch": True,
+        "automatic_checklist_mutation_allowed": False,
+        "external_execution_performed": False,
+        "checklist": {
+            "checked_done_is_not_independent_production_proof": True,
+        },
+        "items": [row],
+    }
+    return task_key, snapshot
+
+
+def test_task_verification_metacognition_reviews_actual_linked_job_result():
+    task_key, snapshot = _task_verification_snapshot()
+    app = FastAPI()
+    app.include_router(
+        create_agi_control_router(
+            completion_monitor_provider=lambda: snapshot,
+        )
+    )
+
+    response = TestClient(app).get(
+        "/v1/agi-control/metacognition/task-verification/preview",
+        params={"task_key": task_key},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "AVAILABLE"
+    assert body["verification"]["verdict"] == "PASS"
+    assert body["verification"]["check_count"] == 3
+    assert body["review"]["review_state"] == "REVIEW_REQUIRED"
+    assert body["review"]["claims_verified"] is False
+    assert body["review"]["evidence_authenticity_verified"] is False
+    assert body["production_outcome_verified"] is False
+    assert body["execution_authority"] == "none"
+    assert body["actions_performed"] is False
+    assert body["persistence_performed"] is False
+
+
+def test_task_verification_metacognition_holds_historical_result():
+    task_key, snapshot = _task_verification_snapshot(job_age_seconds=1800)
+    app = FastAPI()
+    app.include_router(
+        create_agi_control_router(
+            completion_monitor_provider=lambda: snapshot,
+        )
+    )
+
+    response = TestClient(app).get(
+        "/v1/agi-control/metacognition/task-verification/preview",
+        params={"task_key": task_key},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["verification"]["result_is_fresh"] is False
+    assert body["review"]["review_state"] == "HOLD"
+    assert "verification_result_fresh" in body["review"]["missing_acceptance_criteria"]
+
+
+def test_task_verification_metacognition_fails_closed_without_job_result():
+    task_key, snapshot = _task_verification_snapshot(include_summary=False)
+    app = FastAPI()
+    app.include_router(
+        create_agi_control_router(
+            completion_monitor_provider=lambda: snapshot,
+        )
+    )
+
+    response = TestClient(app).get(
+        "/v1/agi-control/metacognition/task-verification/preview",
+        params={"task_key": task_key},
+    )
+
+    assert response.status_code == 404
