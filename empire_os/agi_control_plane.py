@@ -818,6 +818,18 @@ def review_task_verification_evidence(
         or not isinstance(failed_names, list)
         or len(failed_names) != check_count - passed_count
         or any(not isinstance(name, str) or not name.strip() for name in failed_names)
+        or isinstance(summary.get("warning_count"), bool)
+        or not isinstance(summary.get("warning_count"), int)
+        or not 0 <= summary.get("warning_count") <= 100
+        or not isinstance(summary.get("tests"), list)
+        or len(summary.get("tests")) > 200
+        or any(
+            not isinstance(test, str)
+            or not test.startswith("tests/")
+            or ".." in test.replace("\\\\", "/").split("/")
+            or len(test) > 300
+            for test in summary.get("tests")
+        )
         or not isinstance(summary.get("verification_commands_present"), bool)
         or not isinstance(summary.get("substantive_validation_present"), bool)
     ):
@@ -924,6 +936,10 @@ def review_task_verification_evidence(
         unknowns.append(
             "TESTS_ONLY is narrower than the full verification contract."
         )
+    if summary["warning_count"] > 0:
+        unknowns.append(
+            f"The recorded verification report contains {summary['warning_count']} warning(s)."
+        )
     review = review_cognitive_result(
         result_id=f"task-verification:{task_key}:{job_id}",
         claims=claims,
@@ -950,6 +966,7 @@ def review_task_verification_evidence(
             "check_count": check_count,
             "passed_check_count": passed_count,
             "failed_check_names": list(failed_names),
+            "warning_count": summary["warning_count"],
             "verification_commands_present": summary["verification_commands_present"],
             "substantive_validation_present": summary["substantive_validation_present"],
             "tests": list(summary.get("tests") or []),
