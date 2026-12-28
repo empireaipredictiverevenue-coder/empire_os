@@ -412,3 +412,66 @@ def test_control_plane_rejects_unconsented_speaker_identity_evidence():
             "evidence_ref": "media:audio:1", "speaker_ref": "speaker:known",
             "identity_consent": False,
         }])
+
+
+def test_cognitive_attention_prioritises_explicit_deadline_and_founder_pin():
+    from empire_os.agi_control_plane import build_cognitive_attention_plan
+
+    result = build_cognitive_attention_plan(
+        [
+            {"candidate_id": "later", "priority": 0.4, "due_at": "2027-01-10T00:00:00Z"},
+            {"candidate_id": "pinned", "priority": 0.2, "user_pinned": True},
+            {"candidate_id": "urgent", "priority": 0.5, "due_at": "2026-12-28T01:30:00Z"},
+        ],
+        evaluated_at="2026-12-28T01:00:00Z",
+    )
+    ids = [row["candidate_id"] for row in result["ranked_candidates"]]
+    assert ids[0] == "pinned"
+    assert ids.index("urgent") < ids.index("later")
+    assert result["execution_authority"] == "none"
+    assert result["tasks_scheduled"] is False
+
+
+def test_cognitive_attention_is_deterministic_and_reports_evidence():
+    from empire_os.agi_control_plane import build_cognitive_attention_plan
+
+    candidate = {
+        "candidate_id": "research-1", "objective": "Resolve an uncertainty",
+        "uncertainty": 0.8, "novelty": 0.5, "seconds_since_review": 604800,
+        "evidence_refs": ["evidence:1"],
+    }
+    first = build_cognitive_attention_plan(
+        [candidate], evaluated_at="2026-12-28T01:00:00Z"
+    )
+    second = build_cognitive_attention_plan(
+        [candidate], evaluated_at="2026-12-28T01:00:00Z"
+    )
+    assert first == second
+    row = first["ranked_candidates"][0]
+    assert row["evidence_refs"] == ["evidence:1"]
+    assert "uncertainty" in row["reason_codes"]
+    assert first["persistence_performed"] is False
+
+
+def test_cognitive_attention_rejects_duplicate_ids_and_unbounded_scores():
+    from empire_os.agi_control_plane import build_cognitive_attention_plan
+
+    with pytest.raises(ValueError, match="duplicate_candidate_id"):
+        build_cognitive_attention_plan(
+            [{"candidate_id": "same"}, {"candidate_id": "same"}],
+            evaluated_at="2026-12-28T01:00:00Z",
+        )
+    with pytest.raises(ValueError, match="priority_out_of_range"):
+        build_cognitive_attention_plan(
+            [{"candidate_id": "bad", "priority": 2}],
+            evaluated_at="2026-12-28T01:00:00Z",
+        )
+
+
+def test_cognitive_attention_requires_timezone_aware_timestamps():
+    from empire_os.agi_control_plane import build_cognitive_attention_plan
+
+    with pytest.raises(ValueError, match="evaluated_at_must_be_timezone_aware"):
+        build_cognitive_attention_plan(
+            [{"candidate_id": "task-1"}], evaluated_at="2026-12-28T01:00:00"
+        )
