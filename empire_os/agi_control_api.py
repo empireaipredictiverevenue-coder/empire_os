@@ -35,6 +35,7 @@ from empire_os.rsi_runtime import (
     run_rsi_lifecycle,
     validate_rsi_adapters,
 )
+from empire_os.rsi_evaluators import build_paired_decision_evaluation
 from empire_os.agi_generation import (
     AgiGenerationRequest,
     AgiGenerationService,
@@ -70,6 +71,12 @@ class RSILifecycleRequest(BaseModel):
     objective: str = Field(min_length=1, max_length=2048)
     baseline_ref: str = Field(min_length=1, max_length=2048)
     max_cycles: int = Field(default=1, ge=1, le=10)
+
+
+class RSIPairedEvaluationRequest(BaseModel):
+    baseline_rows: list[dict[str, Any]] = Field(min_length=1, max_length=500)
+    candidate_rows: list[dict[str, Any]] = Field(min_length=1, max_length=500)
+    minimum_samples: int = Field(default=20, ge=1, le=500)
 
 
 class CognitiveWorldStateRequest(BaseModel):
@@ -188,6 +195,19 @@ def create_agi_control_router(
             "production_mutation_enabled": False,
             "human_promotion_required": True,
         }
+
+    @router.post("/rsi/evaluate/paired")
+    def recursive_self_improvement_paired_evaluation(
+        req: RSIPairedEvaluationRequest,
+    ):
+        try:
+            return build_paired_decision_evaluation(
+                req.baseline_rows,
+                req.candidate_rows,
+                minimum_samples=req.minimum_samples,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/rsi/run")
     def recursive_self_improvement_run(req: RSILifecycleRequest):
