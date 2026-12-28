@@ -334,3 +334,35 @@ def test_cognitive_attention_preview_rejects_duplicate_candidates():
     )
     assert response.status_code == 422
     assert response.json()["detail"] == "duplicate_candidate_id"
+
+
+
+def test_metacognitive_review_api_holds_missing_evidence_and_never_verifies_claims():
+    response = client().post(
+        "/v1/agi-control/metacognition/review",
+        json={
+            "result_id": "answer-api-1",
+            "claims": [{"claim_id": "c1", "statement": "Observed event",
+                        "claim_type": "observation", "confidence": 0.9,
+                        "evidence_refs": ["missing:1"]}],
+            "available_evidence_refs": [],
+            "required_criteria": ["source_check"],
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["review_state"] == "HOLD"
+    assert body["claims_verified"] is False
+    assert body["independent_verification"] == "REQUIRED"
+    assert body["execution_authority"] == "none"
+
+
+def test_metacognitive_review_api_rejects_invalid_claim_type():
+    response = client().post(
+        "/v1/agi-control/metacognition/review",
+        json={"result_id": "answer-api-2", "claims": [
+            {"claim_id": "c1", "statement": "Claim", "claim_type": "fact",
+             "confidence": 0.8, "evidence_refs": []}
+        ]},
+    )
+    assert response.status_code == 422
