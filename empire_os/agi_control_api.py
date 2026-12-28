@@ -14,6 +14,7 @@ from empire_os.agi_control_plane import (
     assess_agi_layer_readiness,
     build_cognitive_packet,
     build_cognitive_attention_plan,
+    review_cognitive_result,
     review_learning_candidate,
 )
 from empire_os.agi_memory import build_memory_query, review_memory_item
@@ -67,6 +68,16 @@ class CognitiveAttentionRequest(BaseModel):
     candidates: list[dict[str, Any]] = Field(default_factory=list, max_length=500)
     evaluated_at: str = Field(min_length=1, max_length=64)
     limit: int = Field(default=10, ge=1, le=50)
+
+
+class MetacognitiveReviewRequest(BaseModel):
+    result_id: str = Field(min_length=1, max_length=256)
+    claims: list[dict[str, Any]] = Field(default_factory=list, max_length=500)
+    available_evidence_refs: list[str] = Field(default_factory=list, max_length=2000)
+    required_criteria: list[str] = Field(default_factory=list, max_length=200)
+    addressed_criteria: list[str] = Field(default_factory=list, max_length=200)
+    known_unknowns: list[str] = Field(default_factory=list, max_length=200)
+    minimum_confidence: float = Field(default=0.65, ge=0, le=1)
 
 
 class RecursiveSelfImprovementRequest(BaseModel):
@@ -199,6 +210,21 @@ def create_agi_control_router(
         try:
             return build_cognitive_attention_plan(
                 req.candidates, evaluated_at=req.evaluated_at, limit=req.limit
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/metacognition/review")
+    def metacognitive_review(req: MetacognitiveReviewRequest):
+        try:
+            return review_cognitive_result(
+                result_id=req.result_id,
+                claims=req.claims,
+                available_evidence_refs=req.available_evidence_refs,
+                required_criteria=req.required_criteria,
+                addressed_criteria=req.addressed_criteria,
+                known_unknowns=req.known_unknowns,
+                minimum_confidence=req.minimum_confidence,
             )
         except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
