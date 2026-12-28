@@ -715,6 +715,257 @@ def build_cognitive_attention_plan(
     }
 
 
+
+def review_task_verification_evidence(
+    monitor_snapshot: Mapping[str, Any],
+    *,
+    task_key: str,
+    evaluated_at: str,
+    freshness_window_seconds: int = 1200,
+) -> dict[str, Any]:
+    """Review a task's actual Coder VERIFY report without promoting it to truth."""
+    import re
+    from datetime import datetime, timezone
+
+    if not isinstance(monitor_snapshot, Mapping):
+        raise ValueError("completion_monitor_snapshot_invalid")
+    if monitor_snapshot.get("schema_version") != "empire.completion-task-monitor.v1":
+        raise ValueError("completion_monitor_schema_mismatch")
+    if monitor_snapshot.get("status") != "AVAILABLE" or monitor_snapshot.get("mode") != "OBSERVE":
+        raise ValueError("completion_monitor_not_available")
+    if (
+        monitor_snapshot.get("execution_authority") != "none"
+        or monitor_snapshot.get("monitoring_not_dispatch") is not True
+        or monitor_snapshot.get("automatic_checklist_mutation_allowed") is not False
+        or monitor_snapshot.get("checklist", {}).get(
+            "checked_done_is_not_independent_production_proof"
+        ) is not True
+    ):
+        raise ValueError("completion_monitor_authority_contract_invalid")
+    if (
+        not isinstance(task_key, str)
+        or re.fullmatch(r"task_[0-9a-f]{24}", task_key) is None
+    ):
+        raise ValueError("task_key_invalid")
+    if (
+        isinstance(freshness_window_seconds, bool)
+        or not isinstance(freshness_window_seconds, int)
+        or not 1 <= freshness_window_seconds <= 86400
+    ):
+        raise ValueError("freshness_window_out_of_range")
+    try:
+        now = datetime.fromisoformat(evaluated_at.replace("Z", "+00:00"))
+        monitor_time = datetime.fromisoformat(
+            str(monitor_snapshot.get("generated_at")).replace("Z", "+00:00")
+        )
+    except (TypeError, ValueError):
+        raise ValueError("completion_monitor_timestamp_invalid") from None
+    if (
+        now.tzinfo is None or now.utcoffset() is None
+        or monitor_time.tzinfo is None or monitor_time.utcoffset() is None
+    ):
+        raise ValueError("completion_monitor_timestamp_must_be_aware")
+    now = now.astimezone(timezone.utc)
+    monitor_age = (now - monitor_time.astimezone(timezone.utc)).total_seconds()
+    source_age = monitor_snapshot.get("source_age_seconds")
+    if (
+        monitor_age < -60 or monitor_age > 1200
+        or isinstance(source_age, bool)
+        or not isinstance(source_age, int)
+        or not 0 <= source_age <= 1200
+    ):
+        raise ValueError("completion_monitor_snapshot_stale_or_future")
+    rows = monitor_snapshot.get("items")
+    if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes)) or len(rows) > 2000:
+        raise ValueError("completion_monitor_items_invalid")
+    matches = [
+        row for row in rows
+        if isinstance(row, Mapping) and row.get("task_key") == task_key
+    ]
+    if len(matches) != 1:
+        raise ValueError("completion_monitor_task_not_found_or_ambiguous")
+    row = matches[0]
+    item_id = row.get("item_id")
+    job_id = row.get("verification_job_id")
+    summary = row.get("verification_result_summary")
+    if (
+        not isinstance(item_id, str) or not item_id.startswith("check_")
+        or not isinstance(job_id, str)
+        or re.fullmatch(r"coder_job_[0-9a-f]{32}", job_id) is None
+        or not isinstance(summary, Mapping)
+    ):
+        raise ValueError("task_verification_result_unavailable")
+    if (
+        summary.get("schema_version") != "empire.coder-verification-summary.v1"
+        or summary.get("job_id") != job_id
+        or summary.get("job_status") not in {"COMPLETED", "FAILED"}
+        or summary.get("verdict") not in {
+            "PASS", "PASS_WITH_WARNINGS", "FAIL", "TESTS_ONLY",
+        }
+        or summary.get("record_authenticity_verified") is not False
+        or summary.get("production_outcome_verified") is not False
+        or summary.get("execution_authority") != "none"
+    ):
+        raise ValueError("task_verification_summary_contract_invalid")
+    check_count = summary.get("check_count")
+    passed_count = summary.get("passed_check_count")
+    failed_names = summary.get("failed_check_names")
+    if (
+        isinstance(check_count, bool) or not isinstance(check_count, int)
+        or not 0 <= check_count <= 200
+        or isinstance(passed_count, bool) or not isinstance(passed_count, int)
+        or not 0 <= passed_count <= check_count
+        or not isinstance(failed_names, list)
+        or len(failed_names) != check_count - passed_count
+        or any(not isinstance(name, str) or not name.strip() for name in failed_names)
+        or not isinstance(summary.get("verification_commands_present"), bool)
+        or not isinstance(summary.get("substantive_validation_present"), bool)
+    ):
+        raise ValueError("task_verification_summary_metrics_invalid")
+    report_hash = summary.get("report_sha256")
+    if (
+        not isinstance(report_hash, str)
+        or re.fullmatch(r"[0-9a-f]{64}", report_hash) is None
+        or summary.get("evidence_ref")
+        != f"coder_job:{job_id}:verification:{report_hash}"
+    ):
+        raise ValueError("task_verification_report_digest_invalid")
+    try:
+        job_time = datetime.fromisoformat(
+            str(summary.get("job_updated_at")).replace("Z", "+00:00")
+        )
+    except (TypeError, ValueError):
+        raise ValueError("task_verification_timestamp_invalid") from None
+    if job_time.tzinfo is None or job_time.utcoffset() is None:
+        raise ValueError("task_verification_timestamp_must_be_aware")
+    result_age = (now - job_time.astimezone(timezone.utc)).total_seconds()
+    if result_age < -120:
+        raise ValueError("task_verification_result_from_future")
+    result_fresh = result_age <= freshness_window_seconds
+    verdict = summary["verdict"]
+    job_status = summary["job_status"]
+    success_verdicts = {"PASS", "PASS_WITH_WARNINGS"}
+    if (
+        (job_status == "COMPLETED" and verdict not in success_verdicts | {"TESTS_ONLY"})
+        or (job_status == "FAILED" and verdict in success_verdicts | {"TESTS_ONLY"})
+    ):
+        raise ValueError("task_verification_job_status_verdict_conflict")
+    all_checks_passed = (
+        job_status == "COMPLETED"
+        and verdict in success_verdicts
+        and check_count > 0
+        and passed_count == check_count
+        and not failed_names
+    )
+    evidence_ref = summary["evidence_ref"]
+    claims = [
+        {
+            "claim_id": "coder_job_record",
+            "claim_type": "observation",
+            "statement": (
+                f"The existing Coder queue records terminal VERIFY job {job_id} "
+                f"with status {job_status} for this task."
+            ),
+            "confidence": 0.8,
+            "evidence_refs": [evidence_ref],
+        },
+        {
+            "claim_id": "verification_report_verdict",
+            "claim_type": "observation",
+            "statement": (
+                f"The stored verification report records verdict {verdict}."
+            ),
+            "confidence": 0.8,
+            "evidence_refs": [evidence_ref],
+        },
+        {
+            "claim_id": "verification_report_checks",
+            "claim_type": "observation",
+            "statement": (
+                f"The stored report contains {check_count} checks; "
+                f"{passed_count} passed and {len(failed_names)} failed."
+            ),
+            "confidence": 0.8,
+            "evidence_refs": [evidence_ref],
+        },
+    ]
+    required = [
+        "verification_job_bound_to_task",
+        "terminal_job_record_present",
+        "verification_report_present",
+        "verification_commands_present",
+        "substantive_validation_present",
+        "all_verification_checks_passed",
+        "verification_result_fresh",
+    ]
+    addressed = [
+        "verification_job_bound_to_task",
+        "terminal_job_record_present",
+        "verification_report_present",
+    ]
+    if summary["verification_commands_present"]:
+        addressed.append("verification_commands_present")
+    if summary["substantive_validation_present"]:
+        addressed.append("substantive_validation_present")
+    if all_checks_passed:
+        addressed.append("all_verification_checks_passed")
+    if result_fresh:
+        addressed.append("verification_result_fresh")
+    unknowns = [
+        "The local Coder job record has no cryptographic signer; record authenticity is not independently verified.",
+        "ATHENA has not independently rerun the verification report.",
+        "Passing code checks do not establish production deployment, runtime behaviour, customer acceptance or commercial outcome.",
+    ]
+    if not result_fresh:
+        unknowns.append(
+            "The verification result is historical and cannot certify the current code state."
+        )
+    if verdict == "TESTS_ONLY":
+        unknowns.append(
+            "TESTS_ONLY is narrower than the full verification contract."
+        )
+    review = review_cognitive_result(
+        result_id=f"task-verification:{task_key}:{job_id}",
+        claims=claims,
+        available_evidence_refs=[evidence_ref],
+        required_criteria=required,
+        addressed_criteria=addressed,
+        known_unknowns=unknowns,
+        minimum_confidence=0.65,
+    )
+    return {
+        "schema_version": "athena.task-verification-evidence.v1",
+        "status": "AVAILABLE",
+        "task_key": task_key,
+        "item_id": item_id,
+        "task_state": row.get("state"),
+        "verification": {
+            "job_id": job_id,
+            "job_status": job_status,
+            "verdict": verdict,
+            "job_updated_at": job_time.astimezone(timezone.utc).isoformat(),
+            "result_age_seconds": int(max(0, result_age)),
+            "freshness_window_seconds": freshness_window_seconds,
+            "result_is_fresh": result_fresh,
+            "check_count": check_count,
+            "passed_check_count": passed_count,
+            "failed_check_names": list(failed_names),
+            "verification_commands_present": summary["verification_commands_present"],
+            "substantive_validation_present": summary["substantive_validation_present"],
+            "tests": list(summary.get("tests") or []),
+            "report_sha256": report_hash,
+            "evidence_ref": evidence_ref,
+        },
+        "claims": claims,
+        "review": review,
+        "confidence_semantics": "heuristic confidence in the observed local record, not calibrated probability",
+        "evidence_authenticity_verified": False,
+        "production_outcome_verified": False,
+        "execution_authority": "none",
+        "actions_performed": False,
+        "persistence_performed": False,
+    }
+
 def review_cognitive_result(
     *,
     result_id: str,
