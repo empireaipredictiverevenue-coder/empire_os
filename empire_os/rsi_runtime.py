@@ -125,6 +125,11 @@ def run_rsi_lifecycle(
         observation = _object(
             _call(adapters.observe, "observe", baseline), "observation"
         )
+        if _ref(observation.get("baseline_ref"), "observation_baseline_ref") != baseline:
+            raise RSIInputHeld("observation_baseline_provenance_mismatch")
+        observation_ref = _ref(
+            observation.get("observation_ref"), "observation_ref"
+        )
         diagnosis = _object(
             _call(adapters.diagnose, "diagnose", objective, observation),
             "diagnosis",
@@ -136,6 +141,10 @@ def run_rsi_lifecycle(
         )
         candidate_ref = _ref(candidate.get("artifact_ref"), "candidate_artifact_ref")
         candidate_scope = _ref(candidate.get("candidate_scope"), "candidate_scope")
+        if _ref(candidate.get("baseline_ref"), "candidate_baseline_ref") != baseline:
+            raise RSIInputHeld("candidate_baseline_provenance_mismatch")
+        if _ref(candidate.get("observation_ref"), "candidate_observation_ref") != observation_ref:
+            raise RSIInputHeld("candidate_observation_provenance_mismatch")
         if candidate_scope not in {
             "prompt_candidate", "adapter_candidate",
             "configuration_candidate", "evaluation_harness",
@@ -159,6 +168,11 @@ def run_rsi_lifecycle(
                   candidate, observation),
             "experiment",
         )
+        if _ref(experiment.get("baseline_ref"), "experiment_baseline_ref") != baseline:
+            raise RSIInputHeld("experiment_baseline_provenance_mismatch")
+        if _ref(experiment.get("candidate_ref"), "experiment_candidate_ref") != candidate_ref:
+            raise RSIInputHeld("experiment_candidate_provenance_mismatch")
+        experiment_ref = _ref(experiment.get("experiment_ref"), "experiment_ref")
         if experiment.get("isolation_verified") is not True:
             stop_reason = "isolated_experiment_not_verified"
             history.append({
@@ -174,6 +188,12 @@ def run_rsi_lifecycle(
                   candidate, experiment),
             "independent_evaluation",
         )
+        if _ref(evaluation.get("baseline_ref"), "evaluation_baseline_ref") != baseline:
+            raise RSIInputHeld("evaluation_baseline_provenance_mismatch")
+        if _ref(evaluation.get("candidate_ref"), "evaluation_candidate_ref") != candidate_ref:
+            raise RSIInputHeld("evaluation_candidate_provenance_mismatch")
+        if _ref(evaluation.get("experiment_ref"), "evaluation_experiment_ref") != experiment_ref:
+            raise RSIInputHeld("evaluation_experiment_provenance_mismatch")
         if evaluation.get("independent_evaluator") is not True:
             stop_reason = "independent_evaluator_required"
             history.append({
@@ -219,6 +239,13 @@ def run_rsi_lifecycle(
             "learning_receipt",
         )
         learning_ref = _ref(retained.get("learning_ref"), "learning_ref")
+        if (
+            _ref(retained.get("candidate_ref"), "learning_candidate_ref") != candidate_ref
+            or _ref(retained.get("baseline_ref"), "learning_baseline_ref") != baseline
+            or _ref(retained.get("evaluation_ref"), "learning_evaluation_ref")
+            != cycle["evaluation_ref"]
+        ):
+            raise RSIInputHeld("learning_receipt_provenance_mismatch")
         if retained.get("durable") is not True or retained.get("verified") is not True:
             stop_reason = "durable_learning_receipt_not_verified"
             history[-1]["cycle_passed"] = False
