@@ -56,7 +56,8 @@ configuration is logged as an error and also leaves the routes unavailable.
 No default issuer, audience, tenant or signing key is invented.
 
 In Authentik, configure the ATHENA OIDC application/provider to issue a
-`groups` claim containing the exact group name `founder`, use RS256 signing,
+`groups` claim containing the exact group name `founder`, add the dedicated
+`athena:task-evidence:read` scope to the access token, use RS256 signing,
 and issue access tokens no longer than 15 minutes. Protect the Authentik
 administration interface and retain a tested break-glass recovery path.
 The client must send the access token as an Authorization Bearer token to
