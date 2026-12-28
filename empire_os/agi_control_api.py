@@ -26,7 +26,10 @@ from empire_os.cognitive_planner import (
     build_deliberative_plan,
     run_cognitive_cycle_preview,
 )
-from empire_os.cognitive_decision import evaluate_plan_decision
+from empire_os.cognitive_decision import (
+    collect_owner_verification_evidence,
+    evaluate_plan_decision,
+)
 from empire_os.specialist_resolution import resolve_specialist_disciplines
 from empire_os.agi_memory import build_memory_query, review_memory_item
 from empire_os.memory_retrieval import retrieve_memory
@@ -173,6 +176,7 @@ class PlanDecisionRequest(BaseModel):
     verification_evidence: list[dict[str, Any]] = Field(
         default_factory=list, max_length=20
     )
+    verification_evidence_source: str = "caller_supplied"
     minimum_confidence: float = 0.65
     evaluated_at: str | None = None
 
@@ -562,11 +566,49 @@ def create_agi_control_router(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/decision/preview")
-    def plan_decision_preview(req: PlanDecisionRequest):
+    def plan_decision_preview(req: PlanDecisionRequest, request: Request):
         try:
+            if req.verification_evidence_source == "owners":
+                if req.verification_evidence:
+                    raise ValueError("ambiguous_verification_evidence_sources")
+                require_task_evidence_authorization(request)
+                if completion_monitor_provider is None:
+                    raise HTTPException(
+                        status_code=503,
+                        detail=(
+                            "athena_completion_monitor_provider_not_configured"
+                        ),
+                    )
+                try:
+                    snapshot = completion_monitor_provider()
+                except Exception as exc:
+                    raise HTTPException(
+                        status_code=503,
+                        detail="athena_completion_monitor_provider_unavailable",
+                    ) from exc
+                if snapshot is None:
+                    raise HTTPException(
+                        status_code=503,
+                        detail="athena_completion_monitor_snapshot_unavailable",
+                    )
+                collection = collect_owner_verification_evidence(
+                    req.plan,
+                    completion_snapshot=snapshot,
+                    evaluated_at=req.evaluated_at,
+                )
+                return evaluate_plan_decision(
+                    req.plan,
+                    verification_evidence_source="owners",
+                    owner_verification_evidence=collection,
+                    minimum_confidence=req.minimum_confidence,
+                    evaluated_at=req.evaluated_at,
+                )
             return evaluate_plan_decision(
                 req.plan,
                 verification_evidence=req.verification_evidence,
+                verification_evidence_source=(
+                    req.verification_evidence_source
+                ),
                 minimum_confidence=req.minimum_confidence,
                 evaluated_at=req.evaluated_at,
             )

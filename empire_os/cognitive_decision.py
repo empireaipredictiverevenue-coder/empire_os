@@ -16,7 +16,10 @@ from datetime import datetime
 import re
 from typing import Any, Mapping, Sequence
 
-from empire_os.agi_control_plane import review_cognitive_result
+from empire_os.agi_control_plane import (
+    review_cognitive_result,
+    review_task_verification_evidence,
+)
 
 DECISION_SCHEMA_VERSION = "athena.cognitive_decision.v1"
 PLAN_REVIEW_SCHEMA_VERSION = "athena.plan_metacognitive_review.v1"
@@ -32,6 +35,8 @@ DECISION_STATES = {
 REVIEW_STATES = {"HOLD", "REVIEW_REQUIRED", "READY_FOR_INDEPENDENT_REVIEW"}
 ACCEPTED_OUTCOMES = {"PASSED", "PASSED_WITH_LIMITATIONS"}
 AWAITING_OUTCOMES = {"AWAITING_PROMPTFOO"}
+COLLECTION_SCHEMA_VERSION = "athena.owner_verification_evidence_collection.v1"
+VERIFICATION_EVIDENCE_SOURCES = ("caller_supplied", "owners")
 
 TASK_KEY_PATTERN = re.compile(r"task_[0-9a-f]{24}")
 HEX64_PATTERN = re.compile(r"[0-9a-f]{64}")
@@ -1444,10 +1449,138 @@ def _evidence_matches_target(
     return target["task_key"] == evidence["task_key"]
 
 
+def collect_owner_verification_evidence(
+    plan: Mapping[str, Any],
+    *,
+    completion_snapshot: Mapping[str, Any] | None = None,
+    evaluated_at: str | None = None,
+) -> dict[str, Any]:
+    """Collect verification evidence from existing owners, read-only.
+
+    Completion-task targets are collected through the existing
+    ``review_task_verification_evidence`` owner from the canonical completion
+    monitor snapshot supplied by the read-only monitor provider. Repository
+    candidate targets need an execution-owner verification run and remain
+    unavailable here. Nothing collected is authenticated evidence.
+    """
+    validated = _validate_plan(plan)
+    timestamp = _timestamp(evaluated_at)
+    targets = _selected_verification_targets(plan)
+    packets: list[dict[str, Any]] = []
+    target_rows: list[dict[str, Any]] = []
+    for target in targets:
+        if target["target_kind"] == "repository_candidate":
+            target_rows.append({
+                "target_key": target["target_key"],
+                "target_kind": target["target_kind"],
+                "step_id": target.get("step_id"),
+                "proposal_branch": target["proposal_branch"],
+                "collection_status": "NOT_AVAILABLE_REQUIRES_EXECUTION_OWNER",
+                "reason": (
+                    "repository_candidate_verification_requires_"
+                    "execution_owner_run"
+                ),
+                "source_owner": None,
+                "evidence_ref": None,
+                "owner_record_authenticated": False,
+                "execution_authority": "none",
+            })
+            continue
+        task_key = target["task_key"]
+        row: dict[str, Any] = {
+            "target_key": target["target_key"],
+            "target_kind": target["target_kind"],
+            "step_id": target.get("step_id"),
+            "task_key": task_key,
+            "collection_status": "UNAVAILABLE",
+            "reason": None,
+            "source_owner": (
+                "empire_os.agi_control_plane."
+                "review_task_verification_evidence"
+            ),
+            "evidence_ref": None,
+            "owner_record_authenticated": False,
+            "execution_authority": "none",
+        }
+        if not isinstance(completion_snapshot, Mapping):
+            row["reason"] = "completion_monitor_snapshot_unavailable"
+            target_rows.append(row)
+            continue
+        try:
+            packet = review_task_verification_evidence(
+                completion_snapshot,
+                task_key=task_key,
+                evaluated_at=timestamp,
+            )
+        except ValueError as exc:
+            row["reason"] = (
+                str(exc) or "task_verification_evidence_unavailable"
+            )
+            target_rows.append(row)
+            continue
+        except (KeyError, TypeError):
+            row["reason"] = (
+                "task_verification_evidence_owner_contract_invalid"
+            )
+            target_rows.append(row)
+            continue
+        if (
+            not isinstance(packet, Mapping)
+            or packet.get("schema_version")
+            != "athena.task-verification-evidence.v1"
+            or packet.get("status") != "AVAILABLE"
+            or packet.get("task_key") != task_key
+            or packet.get("execution_authority") != "none"
+            or packet.get("evidence_authenticity_verified") is not False
+            or not isinstance(packet.get("review"), Mapping)
+            or not isinstance(packet.get("verification"), Mapping)
+        ):
+            row["reason"] = (
+                "task_verification_evidence_owner_contract_invalid"
+            )
+            target_rows.append(row)
+            continue
+        packets.append(dict(packet))
+        row.update({
+            "collection_status": "COLLECTED",
+            "evidence_ref": packet["verification"].get("evidence_ref"),
+            "task_verification_review_state": (
+                packet["review"].get("review_state")
+            ),
+        })
+        target_rows.append(row)
+    collected_count = sum(
+        row["collection_status"] == "COLLECTED" for row in target_rows
+    )
+    return {
+        "schema_version": COLLECTION_SCHEMA_VERSION,
+        "collected_at": timestamp,
+        "task_id": validated["task_id"],
+        "plan_ref": validated["plan_ref"],
+        "plan_digest": validated["plan_digest"],
+        "targets": target_rows,
+        "packets": packets,
+        "target_count": len(target_rows),
+        "collected_count": collected_count,
+        "unavailable_count": len(target_rows) - collected_count,
+        "source_owners": [
+            "empire_os.agi_control_plane."
+            "review_task_verification_evidence"
+        ],
+        "evidence_authenticity_verified": False,
+        "claims_verified": False,
+        "actions_performed": False,
+        "persistence_performed": False,
+        "execution_authority": "none",
+    }
+
+
 def evaluate_plan_decision(
     plan: Mapping[str, Any],
     *,
     verification_evidence: Sequence[Mapping[str, Any]] = (),
+    verification_evidence_source: str = "caller_supplied",
+    owner_verification_evidence: Mapping[str, Any] | None = None,
     minimum_confidence: float = 0.65,
     evaluated_at: str | None = None,
 ) -> dict[str, Any]:
@@ -1457,8 +1590,12 @@ def evaluate_plan_decision(
     The result is always approval-gated: no state grants execution authority or
     sets ``execution_ready``. Verification packets are validated against
     existing verification-owner schemas and must bind to a verification target
-    declared by the selected plan.
+    declared by the selected plan. ``verification_evidence_source=owners``
+    accepts only a collection produced by
+    ``collect_owner_verification_evidence`` for this exact plan.
     """
+    if verification_evidence_source not in VERIFICATION_EVIDENCE_SOURCES:
+        raise ValueError("unsupported_verification_evidence_source")
     if isinstance(verification_evidence, (str, bytes, Mapping)) or not isinstance(
         verification_evidence, Sequence
     ):
@@ -1474,10 +1611,107 @@ def evaluate_plan_decision(
     validated = _validate_plan(plan)
     review = review_packet["review"]
 
+    owner_collection_summary: dict[str, Any] | None = None
+    if verification_evidence_source == "owners":
+        if verification_evidence:
+            raise ValueError("ambiguous_verification_evidence_sources")
+        if not isinstance(owner_verification_evidence, Mapping):
+            raise ValueError(
+                "owner_verification_evidence_collection_required"
+            )
+        collection = owner_verification_evidence
+        if (
+            collection.get("schema_version") != COLLECTION_SCHEMA_VERSION
+            or collection.get("execution_authority") != "none"
+            or collection.get("evidence_authenticity_verified") is not False
+            or collection.get("actions_performed") is not False
+            or collection.get("persistence_performed") is not False
+        ):
+            raise ValueError(
+                "owner_verification_evidence_collection_invalid"
+            )
+        if (
+            collection.get("plan_ref") != validated["plan_ref"]
+            or collection.get("plan_digest") != validated["plan_digest"]
+        ):
+            raise ValueError(
+                "owner_verification_evidence_collection_plan_mismatch"
+            )
+        collection_packets = collection.get("packets")
+        collection_targets = collection.get("targets")
+        if (
+            isinstance(collection_packets, (str, bytes, Mapping))
+            or not isinstance(collection_packets, Sequence)
+            or len(collection_packets) > MAX_VERIFICATION_EVIDENCE
+            or any(
+                not isinstance(packet, Mapping)
+                for packet in collection_packets
+            )
+            or isinstance(collection_targets, (str, bytes, Mapping))
+            or not isinstance(collection_targets, Sequence)
+            or len(collection_targets) > MAX_VERIFICATION_EVIDENCE
+            or any(
+                not isinstance(row, Mapping)
+                for row in collection_targets
+            )
+        ):
+            raise ValueError(
+                "owner_verification_evidence_collection_invalid"
+            )
+        evidence_input = list(collection_packets)
+        summary_fields = (
+            "target_key",
+            "target_kind",
+            "step_id",
+            "task_key",
+            "proposal_branch",
+            "collection_status",
+            "reason",
+            "source_owner",
+            "evidence_ref",
+            "task_verification_review_state",
+            "owner_record_authenticated",
+            "execution_authority",
+        )
+        owner_collection_summary = {
+            "schema_version": collection["schema_version"],
+            "collected_at": collection.get("collected_at"),
+            "target_count": collection.get("target_count"),
+            "collected_count": collection.get("collected_count"),
+            "unavailable_count": collection.get("unavailable_count"),
+            "targets": [
+                {
+                    key: row[key]
+                    for key in summary_fields
+                    if key in row
+                }
+                for row in collection_targets
+            ],
+            "source_owners": [
+                str(owner)
+                for owner in (collection.get("source_owners") or [])
+                if isinstance(owner, str) and owner.strip()
+            ],
+            "evidence_authenticity_verified": False,
+            "execution_authority": "none",
+        }
+    else:
+        if owner_verification_evidence is not None:
+            raise ValueError("ambiguous_verification_evidence_sources")
+        evidence_input = list(verification_evidence)
+
     targets = _selected_verification_targets(plan)
     normalised_evidence = [
-        _normalise_verification_evidence(packet) for packet in verification_evidence
+        _normalise_verification_evidence(packet) for packet in evidence_input
     ]
+    for evidence in normalised_evidence:
+        evidence["evidence_source"] = verification_evidence_source
+        evidence["collected_by_existing_owner"] = (
+            verification_evidence_source == "owners"
+        )
+        if verification_evidence_source == "owners":
+            evidence["caller_supplied_packet_not_authenticated"] = False
+            evidence["owner_record_authenticated"] = False
     if normalised_evidence and not targets:
         raise ValueError("verification_evidence_not_bound_to_selected_plan")
     matched: dict[str, list[dict[str, Any]]] = {}
@@ -1586,6 +1820,8 @@ def evaluate_plan_decision(
         "targets": target_rows,
         "verification_requests": verification_requests,
         "evidence_packet_count": len(normalised_evidence),
+        "verification_evidence_source": verification_evidence_source,
+        "owner_collection": owner_collection_summary,
         "verification_evidence_authenticity_verified": False,
         "claims_verified": False,
         "trust_boundary": (
@@ -1669,6 +1905,10 @@ def evaluate_plan_decision(
             "claims": review_packet["claims"],
         },
         "independent_verification": independent_verification,
+        "verification_evidence_source": verification_evidence_source,
+        "owner_verification_evidence_collection": (
+            owner_collection_summary
+        ),
         "verification_target_count": len(targets),
         "blockers": blockers,
         "unknowns": review_packet["known_unknowns"],
