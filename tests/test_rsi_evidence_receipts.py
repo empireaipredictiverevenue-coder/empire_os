@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 
 import pytest
+import time
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
@@ -205,7 +206,7 @@ def test_env_factory_rejects_partial_trust_configuration(monkeypatch):
 
 
 def test_env_factory_loads_public_key_and_verifies_receipt(monkeypatch):
-    cycle, public_key, _ = _signed_cycle()
+    cycle, public_key, _ = _signed_cycle(now=int(time.time()))
     encoded = base64.urlsafe_b64encode(public_key).rstrip(b"=").decode("ascii")
     monkeypatch.setenv("EMPIRE_RSI_RECEIPT_ISSUER", ISSUER)
     monkeypatch.setenv(
