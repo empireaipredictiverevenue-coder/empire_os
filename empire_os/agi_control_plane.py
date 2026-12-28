@@ -586,3 +586,130 @@ def fuse_multimodal_perception_evidence(
     kernel = CognitiveFusionKernel(source_reliability=source_reliability)
     kernel.ingest_many(typed)
     return kernel.evaluate(evaluated_at)
+
+
+def build_cognitive_attention_plan(
+    candidates: Sequence[Mapping[str, Any]],
+    *,
+    evaluated_at: str,
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Rank explicit cognitive work candidates; never schedules or executes them.
+
+    Signals are supplied by existing task/evidence owners. Missing optional
+    signals contribute zero rather than being guessed. This is a transparent
+    focus heuristic, not a learned policy or a claim of optimal attention.
+    """
+    from datetime import datetime, timezone
+
+    if isinstance(candidates, (str, bytes)) or not isinstance(candidates, Sequence):
+        raise ValueError("candidates_must_be_a_sequence")
+    if len(candidates) > 500:
+        raise ValueError("candidate_limit_exceeded")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
+        raise ValueError("limit_out_of_range")
+    if not isinstance(evaluated_at, str) or not evaluated_at.strip():
+        raise ValueError("evaluated_at_required")
+    try:
+        now = datetime.fromisoformat(evaluated_at.replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError("evaluated_at_invalid") from None
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("evaluated_at_must_be_timezone_aware")
+    now = now.astimezone(timezone.utc)
+
+    def score_unit(value: Any, field: str) -> float:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{field}_must_be_numeric")
+        result = float(value)
+        if not 0 <= result <= 1:
+            raise ValueError(f"{field}_out_of_range")
+        return result
+
+    ranked = []
+    seen = set()
+    for row in candidates:
+        if not isinstance(row, Mapping):
+            raise ValueError("candidate_must_be_an_object")
+        candidate_id = row.get("candidate_id")
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise ValueError("candidate_id_required")
+        candidate_id = candidate_id.strip()
+        if candidate_id in seen:
+            raise ValueError("duplicate_candidate_id")
+        seen.add(candidate_id)
+
+        priority = score_unit(row.get("priority", 0.0), "priority")
+        uncertainty = score_unit(row.get("uncertainty", 0.0), "uncertainty")
+        novelty = score_unit(row.get("novelty", 0.0), "novelty")
+        pinned = row.get("user_pinned", False)
+        blocked = row.get("blocked", False)
+        if not isinstance(pinned, bool) or not isinstance(blocked, bool):
+            raise ValueError("attention_flags_must_be_boolean")
+
+        urgency = 0.0
+        due_at = row.get("due_at")
+        if due_at is not None:
+            if not isinstance(due_at, str) or not due_at.strip():
+                raise ValueError("due_at_invalid")
+            try:
+                due = datetime.fromisoformat(due_at.replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError("due_at_invalid") from None
+            if due.tzinfo is None or due.utcoffset() is None:
+                raise ValueError("due_at_must_be_timezone_aware")
+            hours = (due.astimezone(timezone.utc) - now).total_seconds() / 3600
+            urgency = 1.0 if hours <= 0 else (
+                0.9 if hours <= 1 else 0.7 if hours <= 24
+                else 0.4 if hours <= 168 else 0.1
+            )
+
+        age = row.get("seconds_since_review", 0.0)
+        if isinstance(age, bool) or not isinstance(age, (int, float)) or age < 0:
+            raise ValueError("seconds_since_review_invalid")
+        staleness = min(float(age) / (7 * 24 * 3600), 1.0)
+        components = {
+            "priority": priority * 0.30,
+            "deadline_urgency": urgency * 0.20,
+            "uncertainty": uncertainty * 0.15,
+            "blocked_unblock_value": (1.0 if blocked else 0.0) * 0.10,
+            "founder_pinned": (1.0 if pinned else 0.0) * 0.15,
+            "novelty": novelty * 0.05,
+            "review_staleness": staleness * 0.05,
+        }
+        reasons = [key for key, value in components.items() if value > 0]
+        refs = row.get("evidence_refs", [])
+        if isinstance(refs, (str, bytes)) or not isinstance(refs, Sequence):
+            raise ValueError("evidence_refs_must_be_a_sequence")
+        if any(not isinstance(item, str) or not item.strip() for item in refs):
+            raise ValueError("evidence_refs_invalid")
+        ranked.append({
+            "candidate_id": candidate_id,
+            "objective": str(row.get("objective") or "").strip(),
+            "attention_score": round(sum(components.values()), 6),
+            "score_components": {key: round(value, 6) for key, value in components.items()},
+            "reason_codes": reasons,
+            "evidence_refs": list(dict.fromkeys(refs)),
+            "blocked": blocked,
+            "due_at": due_at,
+        })
+
+    ranked.sort(key=lambda item: (-item["attention_score"], item["candidate_id"]))
+    selected = ranked[:limit]
+    return {
+        "schema_version": "athena.cognitive_attention.v1",
+        "evaluated_at": now.isoformat(),
+        "ranked_candidates": selected,
+        "candidate_count": len(ranked),
+        "selected_count": len(selected),
+        "selection_policy": "explicit_weighted_signals_with_deterministic_ties",
+        "missing_signals_policy": "zero_contribution_no_inference",
+        "execution_authority": "none",
+        "tasks_scheduled": False,
+        "external_actions_performed": False,
+        "persistence_performed": False,
+        "calibration_warning": (
+            "attention_score is a transparent prioritisation heuristic, "
+            "not a probability or learned optimal policy"
+        ),
+    }
