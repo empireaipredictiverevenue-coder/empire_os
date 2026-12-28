@@ -30,6 +30,7 @@ from empire_os.cognitive_decision import (
     collect_owner_verification_evidence,
     evaluate_plan_decision,
 )
+from empire_os.cognitive_engine import run_cognitive_engine
 from empire_os.specialist_resolution import resolve_specialist_disciplines
 from empire_os.agi_memory import build_memory_query, review_memory_item
 from empire_os.memory_retrieval import retrieve_memory
@@ -144,6 +145,7 @@ class DeliberativePlanRequest(BaseModel):
     evaluated_at: str | None = None
     specialist_source: str = "caller_supplied"
     memory_source: str = "query_only"
+    memory_tenant_id: str | None = Field(default=None, max_length=256)
 
 
 class CognitiveCycleRequest(BaseModel):
@@ -165,6 +167,7 @@ class CognitiveCycleRequest(BaseModel):
     source_reliability: dict[str, float] | None = None
     specialist_source: str = "caller_supplied"
     memory_source: str = "query_only"
+    memory_tenant_id: str | None = Field(default=None, max_length=256)
 
 
 class SpecialistResolutionRequest(BaseModel):
@@ -179,6 +182,32 @@ class PlanDecisionRequest(BaseModel):
     verification_evidence_source: str = "caller_supplied"
     minimum_confidence: float = 0.65
     evaluated_at: str | None = None
+
+
+class CognitiveRunRequest(BaseModel):
+    task_packet: dict[str, Any] | None = None
+    objective_input: dict[str, Any] | None = None
+    options: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+    observations: list[dict[str, Any]] = Field(default_factory=list, max_length=500)
+    fusion_result: dict[str, Any] | None = None
+    world_state: dict[str, Any] | None = None
+    available_specialists: list[dict[str, Any]] = Field(
+        default_factory=list, max_length=100
+    )
+    granted_capabilities: list[str] = Field(default_factory=list, max_length=50)
+    authority_mode: str = "OBSERVE"
+    approval_present: bool = False
+    agent_id: str = Field(default="athena", max_length=128)
+    evaluated_at: str | None = Field(default=None, max_length=64)
+    source_reliability: dict[str, float] | None = None
+    specialist_source: str = "caller_supplied"
+    memory_source: str = "owners"
+    memory_tenant_id: str | None = Field(default=None, max_length=256)
+    verification_evidence: list[dict[str, Any]] = Field(
+        default_factory=list, max_length=20
+    )
+    verification_evidence_source: str = "caller_supplied"
+    previous_run_state: dict[str, Any] | None = None
 
 
 class LearningCandidateRequest(BaseModel):
@@ -532,6 +561,7 @@ def create_agi_control_router(
                 evaluated_at=req.evaluated_at,
                 specialist_source=req.specialist_source,
                 memory_source=req.memory_source,
+                memory_tenant_id=req.memory_tenant_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -554,6 +584,7 @@ def create_agi_control_router(
                 source_reliability=req.source_reliability,
                 specialist_source=req.specialist_source,
                 memory_source=req.memory_source,
+                memory_tenant_id=req.memory_tenant_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -612,6 +643,60 @@ def create_agi_control_router(
                 minimum_confidence=req.minimum_confidence,
                 evaluated_at=req.evaluated_at,
             )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/cognitive-run/preview")
+    def cognitive_run_preview(req: CognitiveRunRequest, request: Request):
+        try:
+            snapshot = None
+            if req.verification_evidence_source == "owners":
+                if req.verification_evidence:
+                    raise ValueError("ambiguous_verification_evidence_sources")
+                require_task_evidence_authorization(request)
+                if completion_monitor_provider is None:
+                    raise HTTPException(
+                        status_code=503,
+                        detail=(
+                            "athena_completion_monitor_provider_not_configured"
+                        ),
+                    )
+                try:
+                    snapshot = completion_monitor_provider()
+                except Exception as exc:
+                    raise HTTPException(
+                        status_code=503,
+                        detail="athena_completion_monitor_provider_unavailable",
+                    ) from exc
+                if snapshot is None:
+                    raise HTTPException(
+                        status_code=503,
+                        detail="athena_completion_monitor_snapshot_unavailable",
+                    )
+            return run_cognitive_engine(
+                task_packet=req.task_packet,
+                objective_input=req.objective_input,
+                options=req.options,
+                observations=req.observations,
+                fusion_result=req.fusion_result,
+                world_state=req.world_state,
+                available_specialists=req.available_specialists,
+                granted_capabilities=req.granted_capabilities,
+                authority_mode=req.authority_mode,
+                approval_present=req.approval_present,
+                agent_id=req.agent_id,
+                evaluated_at=req.evaluated_at,
+                source_reliability=req.source_reliability,
+                specialist_source=req.specialist_source,
+                memory_source=req.memory_source,
+                memory_tenant_id=req.memory_tenant_id,
+                verification_evidence=req.verification_evidence,
+                verification_evidence_source=req.verification_evidence_source,
+                completion_snapshot=snapshot,
+                previous_run_state=req.previous_run_state,
+            )
+        except HTTPException:
+            raise
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 

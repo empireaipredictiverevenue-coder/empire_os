@@ -998,6 +998,7 @@ def build_deliberative_plan(
     evaluated_at: str | None = None,
     specialist_source: str = "caller_supplied",
     memory_source: str = "query_only",
+    memory_tenant_id: str | None = None,
 ) -> dict[str, Any]:
     """Evaluate candidate plan options and return an auditable plan preview.
 
@@ -1035,6 +1036,12 @@ def build_deliberative_plan(
     )
     if memory_source not in MEMORY_SOURCES:
         raise ValueError("unsupported_memory_source")
+    if memory_tenant_id is not None:
+        memory_tenant_id = _text(
+            memory_tenant_id, "memory_tenant_id", max_length=256
+        )
+        if memory_source != "owners":
+            raise ValueError("memory_tenant_id_requires_owners_source")
 
     authority_mode = _text(
         authority_mode, "authority_mode", required=False, max_length=32
@@ -1338,7 +1345,9 @@ def build_deliberative_plan(
         max_items_per_type=20,
     )
     memory_retrieval = (
-        retrieve_memory(memory_query) if memory_source == "owners" else None
+        retrieve_memory(memory_query, tenant_id=memory_tenant_id)
+        if memory_source == "owners"
+        else None
     )
 
     plan_payload = {
@@ -1443,6 +1452,7 @@ def build_deliberative_plan(
         ),
         "memory_query": memory_query,
         "memory_source": memory_source,
+        "memory_tenant_id": memory_tenant_id,
         "memory_retrieval": memory_retrieval,
         "verification_requirements": {
             "independent_verifier": True,
@@ -1499,6 +1509,7 @@ def run_cognitive_cycle_preview(
     source_reliability: Mapping[str, float] | None = None,
     specialist_source: str = "caller_supplied",
     memory_source: str = "query_only",
+    memory_tenant_id: str | None = None,
 ) -> dict[str, Any]:
     """Run the bounded headless ATHENA preview cycle without side effects.
 
@@ -1552,6 +1563,7 @@ def run_cognitive_cycle_preview(
         evaluated_at=evaluated_at,
         specialist_source=specialist_source,
         memory_source=memory_source,
+        memory_tenant_id=memory_tenant_id,
     )
     from empire_os.cognitive_decision import evaluate_plan_decision
 

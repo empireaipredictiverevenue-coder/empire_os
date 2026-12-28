@@ -1,0 +1,956 @@
+"""Integrated, explicit-state cognitive engine over ATHENA's existing owners.
+
+This module composes the existing perception fusion, world-state projection,
+deliberative planner, specialist resolution, read-only memory retrieval,
+owner-backed verification collection and decision lifecycle into one
+traceable run. It keeps state only in the returned run record; continuation
+is explicit through ``previous_run_state``. It never dispatches tasks, writes
+memory or claims execution authority.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+from typing import Any, Mapping, Sequence
+
+from empire_os.agi_control_plane import (
+    build_frontier_task_packet,
+    fuse_multimodal_perception_evidence,
+)
+from empire_os.cognitive_decision import (
+    collect_owner_verification_evidence,
+    evaluate_plan_decision,
+)
+from empire_os.cognitive_planner import build_deliberative_plan
+from empire_os.cognitive_world_state import build_cognitive_world_state
+
+SCHEMA_VERSION = "athena.cognitive_run.v1"
+ALLOCATION_SCHEMA_VERSION = "athena.specialist_allocation.v1"
+TASK_SCHEMA_VERSION = "empire_frontier_task.v1"
+RUN_STATUSES = frozenset({
+    "AWAITING_INPUT",
+    "RETURN_FOR_CORRECTION",
+    "AWAITING_INDEPENDENT_VERIFICATION",
+    "PENDING_APPROVAL_REVIEW",
+})
+MAX_LINEAGE = 64
+MAX_HISTORY = 100
+MAX_RUN_REVISION = 1000
+MAX_ATTENTION = 50
+MAX_OBJECTIVE_INPUT_KEYS = 32
+
+OBJECTIVE_INPUT_KEYS = frozenset({
+    "task_id", "objective", "problem_statement", "task_mode", "problem_source",
+    "domain_hints", "specialist_disciplines", "evidence_refs", "data_refs",
+    "constraints", "acceptance_criteria", "requested_artifacts",
+    "input_modalities", "output_modalities", "sensory_evidence_refs",
+    "requested_audio_capabilities", "requested_affective_capabilities",
+    "requested_safety_capabilities",
+})
+
+
+def _now(value: Any) -> str:
+    if value is None:
+        return datetime.now(timezone.utc).isoformat()
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("evaluated_at_invalid")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError("evaluated_at_invalid") from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("evaluated_at_must_be_timezone_aware")
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
+def _as_list(value: Any) -> list[Any]:
+    return list(value) if isinstance(value, (list, tuple)) else []
+
+
+def _task_packet(packet: Any) -> dict[str, Any]:
+    if not isinstance(packet, Mapping):
+        raise ValueError("task_packet_invalid")
+    if packet.get("schema_version") != TASK_SCHEMA_VERSION:
+        raise ValueError("task_packet_schema_mismatch")
+    if (
+        packet.get("execution_authority") != "none"
+        or packet.get("execution_performed") is not False
+    ):
+        raise ValueError("task_packet_authority_invalid")
+    task_id = packet.get("task_id")
+    objective = packet.get("objective")
+    if not isinstance(task_id, str) or not task_id.strip():
+        raise ValueError("task_id_invalid")
+    if not isinstance(objective, str) or not objective.strip():
+        raise ValueError("objective_invalid")
+    return dict(packet)
+
+
+def _validate_world_state(world: Any) -> dict[str, Any]:
+    if not isinstance(world, Mapping):
+        raise ValueError("world_state_invalid")
+    if world.get("schema_version") != "athena.cognitive_world_state.v1":
+        raise ValueError("world_state_schema_mismatch")
+    if (
+        world.get("execution_authority") != "none"
+        or world.get("external_actions_performed") is not False
+        or world.get("persistence_performed") is not False
+    ):
+        raise ValueError("world_state_authority_invalid")
+    return dict(world)
+
+
+def _validate_previous_state(state: Any) -> dict[str, Any]:
+    if not isinstance(state, Mapping):
+        raise ValueError("previous_run_state_invalid")
+    if state.get("schema_version") != SCHEMA_VERSION:
+        raise ValueError("previous_run_state_schema_mismatch")
+    if (
+        state.get("execution_authority") != "none"
+        or state.get("execution_ready") is not False
+        or state.get("execution_performed") is not False
+        or state.get("external_actions_performed") is not False
+    ):
+        raise ValueError("previous_run_state_authority_invalid")
+    if state.get("status") not in RUN_STATUSES:
+        raise ValueError("previous_run_state_status_invalid")
+    run_id = state.get("run_id")
+    if (
+        not isinstance(run_id, str)
+        or not run_id.startswith("athena-run:")
+        or len(run_id) > 64
+    ):
+        raise ValueError("previous_run_state_id_invalid")
+    revision = state.get("run_revision")
+    if (
+        isinstance(revision, bool)
+        or not isinstance(revision, int)
+        or revision < 1
+        or revision >= MAX_RUN_REVISION
+    ):
+        raise ValueError("previous_run_state_revision_invalid")
+    lineage = state.get("run_lineage")
+    if (
+        not isinstance(lineage, list)
+        or not lineage
+        or len(lineage) >= MAX_LINEAGE
+        or lineage[-1] != run_id
+        or not all(
+            isinstance(item, str) and item.startswith("athena-run:")
+            for item in lineage
+        )
+    ):
+        raise ValueError("previous_run_state_lineage_invalid")
+    history = state.get("run_history", [])
+    if not isinstance(history, list) or len(history) > MAX_HISTORY:
+        raise ValueError("previous_run_state_history_invalid")
+    for row in history:
+        if (
+            not isinstance(row, Mapping)
+            or isinstance(row.get("revision"), bool)
+            or not isinstance(row.get("revision"), int)
+            or row["revision"] < 1
+            or not isinstance(row.get("stage"), str)
+            or not isinstance(row.get("status"), str)
+        ):
+            raise ValueError("previous_run_state_history_invalid")
+        if len(row["stage"]) > 64 or len(row["status"]) > 64:
+            raise ValueError("previous_run_state_history_invalid")
+    prior_stages = state.get("stages")
+    if not isinstance(prior_stages, list) or len(prior_stages) > 40:
+        raise ValueError("previous_run_state_stages_invalid")
+    continuation = state.get("continuation_state")
+    if not isinstance(continuation, Mapping):
+        raise ValueError("previous_run_state_continuation_invalid")
+    task = continuation.get("task_packet")
+    world = continuation.get("world_state")
+    _task_packet(task)
+    if world is not None:
+        _validate_world_state(world)
+    return {
+        "run_id": run_id,
+        "revision": revision,
+        "lineage": list(lineage),
+        "history": list(history),
+        "stages": list(prior_stages),
+        "task_packet": dict(task),
+        "world_state": None if world is None else dict(world),
+    }
+
+
+def _stage(stage: str, status: str, **details: Any) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "stage": stage,
+        "status": status,
+        "execution_authority": "none",
+    }
+    row.update(details)
+    return row
+
+
+def _specialist_allocation(plan: Mapping[str, Any] | None) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "schema_version": ALLOCATION_SCHEMA_VERSION,
+        "status": "NO_SELECTED_PLAN",
+        "waves": [],
+        "assignments": [],
+        "assignment_count": 0,
+        "assigned_owner_record_count": 0,
+        "assigned_caller_supplied_count": 0,
+        "unresolved_specialist_count": 0,
+        "no_specialist_count": 0,
+        "wave_count": 0,
+        "parallel_preview_only": True,
+        "dispatch_performed": False,
+        "specialist_availability_authenticated": False,
+        "authenticated_agent_count": 0,
+        "reliability_history_connected": False,
+        "execution_authority": "none",
+        "tasks_scheduled": False,
+    }
+    selected = plan.get("selected_plan") if isinstance(plan, Mapping) else None
+    if not isinstance(selected, Mapping):
+        return base
+    steps = [step for step in _as_list(selected.get("steps")) if isinstance(step, Mapping)]
+    dependency_order = [
+        str(item) for item in _as_list(selected.get("dependency_order"))
+        if isinstance(item, str)
+    ]
+    by_id = {
+        str(step.get("step_id")): step for step in steps
+        if isinstance(step.get("step_id"), str)
+    }
+    ordered_ids = [step_id for step_id in dependency_order if step_id in by_id]
+    for step_id in by_id:
+        if step_id not in ordered_ids:
+            ordered_ids.append(step_id)
+
+    levels: dict[str, int] = {}
+    for step_id in ordered_ids:
+        depends_on = [
+            str(dep) for dep in _as_list(by_id[step_id].get("depends_on"))
+            if isinstance(dep, str)
+        ]
+        levels[step_id] = 1 + max(
+            (levels.get(dep, 0) for dep in depends_on), default=0
+        )
+
+    waves: list[dict[str, Any]] = []
+    for level in sorted(set(levels.values())):
+        step_ids = [step_id for step_id in ordered_ids if levels[step_id] == level]
+        side_effects = sorted({
+            str(by_id[step_id].get("side_effect_class") or "none")
+            for step_id in step_ids
+        })
+        waves.append({
+            "wave": level,
+            "step_ids": step_ids,
+            "step_count": len(step_ids),
+            "side_effect_classes": side_effects,
+            "parallel_structurally_compatible": side_effects == ["none"],
+            "parallel_preview_only": True,
+            "dispatch_performed": False,
+            "execution_authority": "none",
+        })
+
+    assignments: list[dict[str, Any]] = []
+    owner_resolved = 0
+    caller_resolved = 0
+    unresolved = 0
+    no_specialist = 0
+    for step_id in ordered_ids:
+        step = by_id[step_id]
+        discipline = step.get("specialist_discipline")
+        discipline_text = (
+            discipline.strip()
+            if isinstance(discipline, str) and discipline.strip()
+            else None
+        )
+        resolution = step.get("specialist_resolution")
+        resolution_row = dict(resolution) if isinstance(resolution, Mapping) else None
+        if discipline_text is None:
+            assignment_status = "NO_SPECIALIST_DECLARED"
+            no_specialist += 1
+        elif (
+            resolution_row is not None
+            and str(resolution_row.get("status", "")).startswith("RESOLVED")
+            and resolution_row.get("owner_record_verified") is True
+        ):
+            assignment_status = "ASSIGNED_OWNER_RECORD_AGENT_NOT_AUTHENTICATED"
+            owner_resolved += 1
+        elif (
+            resolution_row is not None
+            and str(resolution_row.get("status", "")).startswith("RESOLVED")
+        ):
+            assignment_status = "ASSIGNED_CALLER_SUPPLIED_NOT_AUTHENTICATED"
+            caller_resolved += 1
+        else:
+            assignment_status = "UNRESOLVED_SPECIALIST"
+            unresolved += 1
+        target = step.get("verification_target")
+        assignments.append({
+            "step_id": step_id,
+            "wave": levels[step_id],
+            "depends_on": [
+                str(dep) for dep in _as_list(step.get("depends_on"))
+                if isinstance(dep, str)
+            ],
+            "specialist_discipline": discipline_text,
+            "specialist_resolution": resolution_row,
+            "assignment_status": assignment_status,
+            "required_capabilities": [
+                str(item) for item in _as_list(step.get("required_capabilities"))
+                if isinstance(item, str)
+            ],
+            "side_effect_class": step.get("side_effect_class"),
+            "verification_target": dict(target) if isinstance(target, Mapping) else None,
+            "dispatched": False,
+            "execution_authority": "none",
+        })
+
+    base.update({
+        "status": "STRUCTURALLY_ALLOCATED_NOT_DISPATCHED",
+        "waves": waves,
+        "assignments": assignments,
+        "assignment_count": len(assignments),
+        "assigned_owner_record_count": owner_resolved,
+        "assigned_caller_supplied_count": caller_resolved,
+        "unresolved_specialist_count": unresolved,
+        "no_specialist_count": no_specialist,
+        "wave_count": len(waves),
+    })
+    return base
+
+
+def _run_digest(payload: Mapping[str, Any]) -> str:
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    )
+    return sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def run_cognitive_engine(
+    *,
+    task_packet: Mapping[str, Any] | None = None,
+    objective_input: Mapping[str, Any] | None = None,
+    options: Sequence[Mapping[str, Any]] | None = None,
+    observations: Sequence[Mapping[str, Any]] = (),
+    fusion_result: Mapping[str, Any] | None = None,
+    world_state: Mapping[str, Any] | None = None,
+    available_specialists: Sequence[Mapping[str, Any]] = (),
+    granted_capabilities: Sequence[str] = (),
+    authority_mode: str = "OBSERVE",
+    approval_present: bool = False,
+    agent_id: str = "athena",
+    evaluated_at: str | None = None,
+    source_reliability: Mapping[str, float] | None = None,
+    specialist_source: str = "caller_supplied",
+    memory_source: str = "owners",
+    memory_tenant_id: str | None = None,
+    verification_evidence: Sequence[Mapping[str, Any]] = (),
+    verification_evidence_source: str = "caller_supplied",
+    completion_snapshot: Mapping[str, Any] | None = None,
+    previous_run_state: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run or continue one explicit-state ATHENA cognitive lifecycle.
+
+    All inputs and returned state remain caller-visible data. No task is
+    dispatched, no memory is written and no authority is granted.
+    """
+    timestamp = _now(evaluated_at)
+    previous = (
+        None
+        if previous_run_state is None
+        else _validate_previous_state(previous_run_state)
+    )
+
+    if verification_evidence_source not in {"caller_supplied", "owners"}:
+        raise ValueError("unsupported_verification_evidence_source")
+    evidence_rows = list(verification_evidence or [])
+    if verification_evidence_source == "owners" and evidence_rows:
+        raise ValueError("ambiguous_verification_evidence_sources")
+    if verification_evidence_source == "caller_supplied" and completion_snapshot is not None:
+        raise ValueError("ambiguous_verification_evidence_sources")
+    if completion_snapshot is not None and not isinstance(completion_snapshot, Mapping):
+        raise ValueError("completion_snapshot_invalid")
+
+    if task_packet is not None and objective_input is not None:
+        raise ValueError("ambiguous_task_intake")
+    if objective_input is not None:
+        if not isinstance(objective_input, Mapping):
+            raise ValueError("objective_input_invalid")
+        if len(objective_input) > MAX_OBJECTIVE_INPUT_KEYS:
+            raise ValueError("objective_input_invalid")
+        unknown_keys = sorted(set(objective_input) - OBJECTIVE_INPUT_KEYS)
+        if unknown_keys:
+            raise ValueError(f"objective_input_unknown_fields:{unknown_keys}")
+        try:
+            packet = build_frontier_task_packet(**dict(objective_input))
+        except TypeError:
+            raise ValueError("objective_input_invalid") from None
+    elif task_packet is not None:
+        packet = dict(task_packet)
+    elif previous is not None:
+        packet = dict(previous["task_packet"])
+    else:
+        raise ValueError("task_packet_or_objective_input_required")
+    packet = _task_packet(packet)
+    if previous is not None and _run_digest(packet) != _run_digest(previous["task_packet"]):
+        raise ValueError("previous_run_state_task_mismatch")
+
+    obs_rows = list(observations or [])
+    if world_state is not None and (obs_rows or fusion_result is not None):
+        raise ValueError("ambiguous_world_state_inputs")
+    if obs_rows and fusion_result is not None:
+        raise ValueError("ambiguous_fusion_inputs")
+
+    capabilities_used = ["agi_control_plane.build_frontier_task_packet"] if objective_input is not None else []
+
+    fusion_trace: dict[str, Any] | None = None
+    world: dict[str, Any] | None = None
+    perception_status = "NOT_SUPPLIED"
+    if obs_rows:
+        if len(obs_rows) > 500:
+            raise ValueError("observations_limit_exceeded")
+        fusion = fuse_multimodal_perception_evidence(
+            obs_rows,
+            evaluated_at=timestamp,
+            source_reliability=source_reliability,
+        )
+        world = build_cognitive_world_state(fusion, generated_at=timestamp)
+        fusion_trace = {
+            "schema_version": fusion.get("schema_version"),
+            "fusion_digest": _run_digest(fusion),
+            "observation_count": len(obs_rows),
+            "execution_authority": "none",
+        }
+        perception_status = "COMPLETED"
+        capabilities_used.extend([
+            "agi_control_plane.fuse_multimodal_perception_evidence",
+            "cognitive_world_state.build_cognitive_world_state",
+        ])
+    elif fusion_result is not None:
+        world = build_cognitive_world_state(fusion_result, generated_at=timestamp)
+        fusion_trace = {
+            "schema_version": fusion_result.get("schema_version"),
+            "fusion_digest": _run_digest(fusion_result),
+            "observation_count": None,
+            "execution_authority": "none",
+        }
+        perception_status = "COMPLETED"
+        capabilities_used.append("cognitive_world_state.build_cognitive_world_state")
+    elif world_state is not None:
+        world = _validate_world_state(world_state)
+        perception_status = "SUPPLIED_WORLD_STATE"
+    elif previous is not None and previous["world_state"] is not None:
+        world = dict(previous["world_state"])
+        perception_status = "REUSED_FROM_PREVIOUS_REVISION"
+
+    prior_history: list[dict[str, Any]] = []
+    parent_run_id: str | None = None
+    lineage: list[str] = []
+    revision = 1
+    if previous is not None:
+        parent_run_id = previous["run_id"]
+        revision = previous["revision"] + 1
+        lineage = list(previous["lineage"])
+        prior_history = list(previous["history"])
+        for row in previous["stages"]:
+            if isinstance(row, Mapping):
+                prior_history.append({
+                    "revision": previous["revision"],
+                    "stage": str(row.get("stage", ""))[:64],
+                    "status": str(row.get("status", ""))[:64],
+                })
+        prior_history = prior_history[-MAX_HISTORY:]
+
+    def finish(
+        *,
+        run_status: str,
+        stages: list[dict[str, Any]],
+        plan: Mapping[str, Any] | None = None,
+        decision: Mapping[str, Any] | None = None,
+        allocation: Mapping[str, Any] | None = None,
+        owner_collection: Mapping[str, Any] | None = None,
+        next_required_inputs: list[dict[str, Any]] | None = None,
+        attention: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        if run_status not in RUN_STATUSES:
+            raise ValueError("run_status_invalid")
+        record = {
+            "schema_version": SCHEMA_VERSION,
+            "generated_at": timestamp,
+            "task_id": packet["task_id"],
+            "objective": packet["objective"],
+            "run_revision": revision,
+            "parent_run_id": parent_run_id,
+            "status": run_status,
+            "next_required_inputs": list(next_required_inputs or []),
+            "stages": stages,
+            "run_history": prior_history,
+            "attention_required": list(attention or [])[:MAX_ATTENTION],
+            "task_packet": packet,
+            "fusion_trace": fusion_trace,
+            "world_state": world,
+            "world_state_trace": (
+                None
+                if world is None
+                else {
+                    "world_state_ref": world.get("world_state_ref"),
+                    "state": world.get("state"),
+                    "conflict_count": len(_as_list(world.get("conflicts"))),
+                    "generated_at": world.get("generated_at"),
+                    "source_evaluated_at": world.get("source_evaluated_at"),
+                    "hypotheses_are_not_verified_truth": True,
+                    "execution_authority": "none",
+                }
+            ),
+            "plan": plan,
+            "memory_retrieval": (
+                None if plan is None else plan.get("memory_retrieval")
+            ),
+            "specialist_allocation": allocation,
+            "decision": decision,
+            "owner_verification_evidence": owner_collection,
+            "experience_record": {
+                "status": "NOT_RECORDED",
+                "reason": "verified_outcome_owner_not_connected",
+                "durable_memory_write_performed": False,
+                "requires_verified_outcome": True,
+                "execution_authority": "none",
+            },
+            "capability_boundaries": {
+                "authenticated_worker_identity_connected": False,
+                "warden_governor_capability_grant_connected": False,
+                "canonical_external_memory_owners_connected": False,
+                "local_memory_owners_connected": memory_source == "owners",
+                "owner_collected_verification_connected": (
+                    verification_evidence_source == "owners"
+                ),
+                "cryptographic_receipt_authority_connected": False,
+                "reliability_history_connected": False,
+                "model_inference_performed": False,
+                "execution_dispatch_connected": False,
+                "approval_gate_status": (
+                    "NOT_REACHED"
+                    if decision is None
+                    else (decision.get("approval_gate") or {}).get("state")
+                ),
+                "execution_authority": "none",
+            },
+            "capabilities_used": capabilities_used,
+            "continuation_state": {
+                "task_packet": packet,
+                "world_state": world,
+            },
+            "execution_ready": False,
+            "execution_authority": "none",
+            "execution_performed": False,
+            "tasks_dispatched": False,
+            "tasks_scheduled": False,
+            "memory_write_performed": False,
+            "persistence_performed": False,
+            "external_actions_performed": False,
+            "model_inference_performed": False,
+            "raw_media_persisted": False,
+            "private_chain_of_thought_persisted": False,
+            "specialist_availability_authenticated": False,
+            "evidence_authenticity_verified": False,
+            "approval_granted": False,
+            "policy_mutation": False,
+            "permission_expansion": False,
+            "production_promotion_allowed": False,
+        }
+        digest_payload = {
+            "task_id": packet["task_id"],
+            "generated_at": timestamp,
+            "parent_run_id": parent_run_id,
+            "revision": revision,
+            "status": run_status,
+            "plan_digest": None if plan is None else plan.get("plan_digest"),
+            "decision_digest": (
+                None if decision is None else decision.get("decision_digest")
+            ),
+            "allocation_status": (
+                None if allocation is None else allocation.get("status")
+            ),
+        }
+        run_id = f"athena-run:{_run_digest(digest_payload)[:32]}"
+        record["run_id"] = run_id
+        record["run_lineage"] = [*lineage, run_id][-MAX_LINEAGE:]
+        return record
+
+    option_rows = list(options or [])
+    stages: list[dict[str, Any]] = [
+        _stage("intake", "COMPLETED", task_id=packet["task_id"]),
+        _stage(
+            "perception_fusion",
+            perception_status,
+            observation_count=len(obs_rows),
+            fusion_trace_present=fusion_trace is not None,
+        ),
+        _stage(
+            "world_state_projection",
+            "SUPPLIED" if world is not None else "NOT_SUPPLIED",
+            world_state_state=None if world is None else world.get("state"),
+            conflict_count=(
+                0 if world is None else len(_as_list(world.get("conflicts")))
+            ),
+        ),
+    ]
+
+    if not option_rows:
+        for name in (
+            "memory_retrieval", "option_deliberation", "planning",
+            "specialist_allocation", "metacognitive_review",
+            "independent_verification", "decision", "approval_gate",
+            "experience_record",
+        ):
+            status = (
+                "AWAITING_INPUT" if name == "option_deliberation" else "NOT_PERFORMED"
+            )
+            stages.append(_stage(name, status))
+        attention: list[dict[str, Any]] = [{
+            "priority": 100,
+            "code": "missing_candidate_options",
+            "stage": "option_deliberation",
+            "detail": "candidate_plan_options_required",
+            "requires": "options",
+        }]
+        if world is not None and len(_as_list(world.get("conflicts"))) > 0:
+            attention.append({
+                "priority": 85,
+                "code": "world_state_conflicts_unresolved",
+                "stage": "world_state_projection",
+                "detail": len(_as_list(world.get("conflicts"))),
+            })
+        attention.sort(key=lambda row: (-row["priority"], row["code"]))
+        return finish(
+            run_status="AWAITING_INPUT",
+            stages=stages,
+            next_required_inputs=[{
+                "input": "options",
+                "reason": "candidate_plan_options_required",
+                "previous_run_id": parent_run_id,
+            }],
+            attention=attention,
+        )
+
+    if len(option_rows) > 50:
+        raise ValueError("options_limit_exceeded")
+    specialits = list(available_specialists or [])
+    if len(specialits) > 100:
+        raise ValueError("available_specialists_limit_exceeded")
+    grants = list(granted_capabilities or [])
+    if len(grants) > 50:
+        raise ValueError("granted_capabilities_limit_exceeded")
+
+    plan = build_deliberative_plan(
+        packet,
+        option_rows,
+        world_state=world,
+        available_specialists=specialits,
+        granted_capabilities=grants,
+        authority_mode=authority_mode,
+        approval_present=approval_present,
+        agent_id=agent_id,
+        evaluated_at=timestamp,
+        specialist_source=specialist_source,
+        memory_source=memory_source,
+        memory_tenant_id=memory_tenant_id,
+    )
+    capabilities_used.append("cognitive_planner.build_deliberative_plan")
+    if memory_source == "owners":
+        capabilities_used.append("memory_retrieval.retrieve_memory")
+    if specialist_source == "owners":
+        capabilities_used.append("specialist_resolution.resolve_specialist_disciplines")
+
+    memory_retrieval = plan.get("memory_retrieval")
+    memory_items = (
+        _as_list(memory_retrieval.get("items"))
+        if isinstance(memory_retrieval, Mapping)
+        else []
+    )
+    stages.append(_stage(
+        "memory_retrieval",
+        "COMPLETED" if isinstance(memory_retrieval, Mapping) else "NOT_SUPPLIED",
+        item_count=len(memory_items),
+        rejected_count=(
+            int(memory_retrieval.get("rejected_count", 0) or 0)
+            if isinstance(memory_retrieval, Mapping)
+            else 0
+        ),
+        tenant_id=memory_tenant_id,
+    ))
+    stages.append(_stage(
+        "option_deliberation",
+        "COMPLETED",
+        option_count=len(plan.get("options", [])),
+        plan_state=plan.get("plan_state"),
+    ))
+    stages.append(_stage(
+        "planning",
+        plan.get("plan_state", "UNKNOWN"),
+        plan_ref=plan.get("plan_ref"),
+        plan_digest=plan.get("plan_digest"),
+        selected_option_id=plan.get("selected_option_id"),
+    ))
+
+    allocation = _specialist_allocation(plan)
+    stages.append(_stage(
+        "specialist_allocation",
+        allocation["status"],
+        assignment_count=allocation["assignment_count"],
+        wave_count=allocation["wave_count"],
+        unresolved_specialist_count=allocation["unresolved_specialist_count"],
+    ))
+
+    owner_collection: dict[str, Any] | None = None
+    if verification_evidence_source == "owners":
+        owner_collection = collect_owner_verification_evidence(
+            plan,
+            completion_snapshot=completion_snapshot,
+            evaluated_at=timestamp,
+        )
+        decision = evaluate_plan_decision(
+            plan,
+            verification_evidence_source="owners",
+            owner_verification_evidence=owner_collection,
+            evaluated_at=timestamp,
+        )
+        capabilities_used.extend([
+            "cognitive_decision.collect_owner_verification_evidence",
+            "cognitive_decision.evaluate_plan_decision",
+        ])
+    else:
+        decision = evaluate_plan_decision(
+            plan,
+            verification_evidence=evidence_rows,
+            verification_evidence_source="caller_supplied",
+            evaluated_at=timestamp,
+        )
+        capabilities_used.append("cognitive_decision.evaluate_plan_decision")
+
+    meta = decision.get("metacognitive_review")
+    meta_state = meta.get("review_state") if isinstance(meta, Mapping) else "UNKNOWN"
+    stages.append(_stage("metacognitive_review", str(meta_state)))
+    independent = decision.get("independent_verification")
+    iv_status = (
+        independent.get("status") if isinstance(independent, Mapping) else "UNKNOWN"
+    )
+    stages.append(_stage("independent_verification", str(iv_status)))
+    decision_state = str(decision.get("decision_state", "UNKNOWN"))
+    stages.append(_stage("decision", decision_state))
+    approval = decision.get("approval_gate")
+    approval_state = (
+        approval.get("state") if isinstance(approval, Mapping) else "UNKNOWN"
+    )
+    stages.append(_stage("approval_gate", str(approval_state)))
+    stages.append(_stage(
+        "experience_record",
+        "NOT_RECORDED",
+        reason="verified_outcome_owner_not_connected",
+    ))
+
+    next_required_inputs: list[dict[str, Any]] = []
+    if decision_state == "RETURN_FOR_CORRECTION":
+        run_status = "RETURN_FOR_CORRECTION"
+    elif decision_state == "INDEPENDENT_EVIDENCE_RECORDED_PENDING_APPROVAL":
+        run_status = "PENDING_APPROVAL_REVIEW"
+    else:
+        run_status = "AWAITING_INDEPENDENT_VERIFICATION"
+
+    if plan.get("plan_state") == "HELD":
+        next_required_inputs.append({
+            "input": "revised_options",
+            "reason": "no_eligible_plan_option",
+            "blockers": sorted({
+                str(item) for item in _as_list(plan.get("blockers"))
+            })[:8],
+        })
+    elif run_status == "RETURN_FOR_CORRECTION":
+        next_required_inputs.append({
+            "input": "revised_plan_or_verified_evidence",
+            "reason": "decision_returned_for_correction",
+            "blockers": sorted({
+                str(item) for item in _as_list(decision.get("blockers"))
+            })[:8],
+        })
+    if run_status == "AWAITING_INDEPENDENT_VERIFICATION":
+        targets = _as_list(independent.get("targets")) if isinstance(independent, Mapping) else []
+        target_ids = sorted({
+            str(target.get("target_id"))
+            for target in targets
+            if isinstance(target, Mapping) and target.get("target_id") is not None
+        })
+        if iv_status == "NO_BOUND_TARGET":
+            next_required_inputs.append({
+                "input": "bound_verification_target",
+                "reason": "selected_plan_has_no_bound_verification_target",
+            })
+        elif verification_evidence_source == "caller_supplied":
+            next_required_inputs.append({
+                "input": "verification_evidence",
+                "reason": "bound_verification_targets_await_evidence",
+                "target_ids": target_ids,
+            })
+        else:
+            next_required_inputs.append({
+                "input": "fresh_verified_owner_evidence",
+                "reason": "awaiting_evidence_after_owner_collection",
+                "target_ids": target_ids,
+            })
+
+    attention = []
+    if world is not None:
+        conflicts = len(_as_list(world.get("conflicts")))
+        if conflicts:
+            attention.append({
+                "priority": 85,
+                "code": "world_state_conflicts_unresolved",
+                "stage": "world_state_projection",
+                "detail": conflicts,
+            })
+        if world.get("state") == "UNKNOWN":
+            attention.append({
+                "priority": 70,
+                "code": "world_state_unknown",
+                "stage": "world_state_projection",
+                "detail": "no_supported_world_observations",
+            })
+    elif plan.get("plan_state") == "HELD":
+        attention.append({
+            "priority": 40,
+            "code": "world_state_not_supplied",
+            "stage": "world_state_projection",
+            "detail": "world_state_not_supplied",
+        })
+    if plan.get("plan_state") == "HELD":
+        attention.append({
+            "priority": 90,
+            "code": "plan_held_no_eligible_option",
+            "stage": "planning",
+            "detail": "no_eligible_plan_option",
+            "requires": "revised_options",
+        })
+        for blocker in sorted({str(b) for b in _as_list(plan.get("blockers"))})[:5]:
+            attention.append({
+                "priority": 75,
+                "code": "plan_blocker",
+                "stage": "planning",
+                "detail": blocker[:300],
+            })
+    for discipline in sorted({
+        str(row.get("specialist_discipline"))
+        for row in allocation["assignments"]
+        if row["assignment_status"] == "UNRESOLVED_SPECIALIST"
+        and row.get("specialist_discipline")
+    }):
+        attention.append({
+            "priority": 80,
+            "code": "specialist_unresolved",
+            "stage": "specialist_allocation",
+            "detail": discipline[:300],
+            "requires": "approved_specialist_owner_record_or_discipline_change",
+        })
+    for discipline in sorted({
+        str(row.get("specialist_discipline"))
+        for row in allocation["assignments"]
+        if row["assignment_status"] in {
+            "ASSIGNED_OWNER_RECORD_AGENT_NOT_AUTHENTICATED",
+            "ASSIGNED_CALLER_SUPPLIED_NOT_AUTHENTICATED",
+        }
+        and row.get("specialist_discipline")
+    }):
+        attention.append({
+            "priority": 55,
+            "code": "specialist_identity_unauthenticated",
+            "stage": "specialist_allocation",
+            "detail": discipline[:300],
+            "requires": "authenticated_worker_identity_and_authority_grant",
+        })
+    if isinstance(memory_retrieval, Mapping):
+        for owner in _as_list(memory_retrieval.get("owners")):
+            if not isinstance(owner, Mapping):
+                continue
+            if owner.get("status") not in {"AVAILABLE", "RETRIEVED", "OK"}:
+                attention.append({
+                    "priority": 45,
+                    "code": "memory_owner_unavailable",
+                    "stage": "memory_retrieval",
+                    "detail": f"{owner.get('owner')}:{owner.get('status')}"[:300],
+                })
+        rejected_count = int(memory_retrieval.get("rejected_count", 0) or 0)
+        if rejected_count:
+            attention.append({
+                "priority": 35,
+                "code": "memory_items_rejected",
+                "stage": "memory_retrieval",
+                "detail": rejected_count,
+            })
+    verified_targets = (
+        _as_list(independent.get("targets"))
+        if isinstance(independent, Mapping)
+        else []
+    )
+    failed_target_count = sum(
+        1 for target in verified_targets
+        if isinstance(target, Mapping) and (
+            target.get("status") in {"FAILED", "FAILED_OR_HELD"}
+            or (
+                isinstance(target.get("evidence"), Mapping)
+                and target["evidence"].get("outcome") == "FAILED_OR_HELD"
+            )
+        )
+    )
+    if iv_status in {"FAILED", "FAILED_OR_HELD"} or failed_target_count:
+        attention.append({
+            "priority": 95,
+            "code": "independent_verification_failed_or_held",
+            "stage": "independent_verification",
+            "detail": decision_state,
+        })
+    elif iv_status == "AWAITING_EVIDENCE":
+        attention.append({
+            "priority": 85,
+            "code": "independent_verification_awaiting_evidence",
+            "stage": "independent_verification",
+            "detail": "bound_verification_targets_await_evidence",
+        })
+    elif iv_status == "NO_BOUND_TARGET":
+        attention.append({
+            "priority": 80,
+            "code": "independent_verification_no_bound_target",
+            "stage": "independent_verification",
+            "detail": "selected_plan_has_no_bound_verification_target",
+        })
+    if decision_state == "RETURN_FOR_CORRECTION":
+        attention.append({
+            "priority": 90,
+            "code": "decision_return_for_correction",
+            "stage": "decision",
+            "detail": "independent_verification_failed_or_planned_claims_held",
+        })
+    if decision_state == "INDEPENDENT_EVIDENCE_RECORDED_PENDING_APPROVAL":
+        attention.append({
+            "priority": 50,
+            "code": "approval_gate_required_not_granted",
+            "stage": "approval_gate",
+            "detail": "warden_governor_and_founder_approval_not_connected",
+            "requires": "warden_governor_or_founder_approval",
+        })
+    attention.sort(key=lambda row: (
+        -row["priority"], row["code"], str(row.get("detail", ""))
+    ))
+
+    return finish(
+        run_status=run_status,
+        stages=stages,
+        plan=plan,
+        decision=decision,
+        allocation=allocation,
+        owner_collection=owner_collection,
+        next_required_inputs=next_required_inputs,
+        attention=attention,
+    )
