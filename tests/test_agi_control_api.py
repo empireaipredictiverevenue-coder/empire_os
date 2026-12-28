@@ -526,6 +526,7 @@ def test_live_completion_monitor_provider_drives_read_only_attention_plan():
     app.include_router(
         create_agi_control_router(
             completion_monitor_provider=lambda: snapshot,
+            task_evidence_authorizer=lambda: True,
         )
     )
 
@@ -684,3 +685,38 @@ def test_task_verification_metacognition_fails_closed_without_job_result():
     )
 
     assert response.status_code == 404
+
+
+def test_live_task_evidence_fails_closed_without_trusted_authorizer():
+    task_key, snapshot = _task_verification_snapshot()
+    app = FastAPI()
+    app.include_router(
+        create_agi_control_router(completion_monitor_provider=lambda: snapshot)
+    )
+    response = TestClient(app).get(
+        "/v1/agi-control/metacognition/task-verification/preview",
+        params={"task_key": task_key},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "athena_task_evidence_authorization_not_configured"
+    )
+
+
+def test_live_task_evidence_denies_when_authorizer_rejects():
+    task_key, snapshot = _task_verification_snapshot()
+    app = FastAPI()
+    app.include_router(
+        create_agi_control_router(
+            completion_monitor_provider=lambda: snapshot,
+            task_evidence_authorizer=lambda: False,
+        )
+    )
+    response = TestClient(app).get(
+        "/v1/agi-control/metacognition/task-verification/preview",
+        params={"task_key": task_key},
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"] == (
+        "athena_task_evidence_authorization_denied"
+    )
