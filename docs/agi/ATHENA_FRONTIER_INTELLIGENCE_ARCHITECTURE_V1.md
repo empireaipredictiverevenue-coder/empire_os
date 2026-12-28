@@ -888,3 +888,12 @@ No memory writes, task scheduling, provider calls, agent delegation, external ac
 The control plane now composes the existing attention ranking, metacognitive quality review and cognitive world-state projection through `compose_cognitive_feedback_loop`, exposed at `POST /v1/agi-control/cognitive-feedback/preview`. The contract produces a bounded investigation queue, carries candidate and world-evidence references, surfaces metacognitive issue codes and world-state conflicts/unknowns/requested observations, and marks the measurement plan required before any RSI candidate can be considered.
 
 The composition rejects schema or authority mismatches. It does not infer missing evidence, certify evidence authenticity, schedule tasks, create RSI candidates, execute experiments, persist state or promote changes. RSI generation and execution remain explicitly unauthorised. The output is an investigation proposal only; actual task-output, AgentOS lifecycle, independent verifier and trusted evidence-receipt adapters remain separate integration work.
+
+
+## 34. Existing completion-task monitor adapter
+
+**Status:** Read-only adapter and API preview implemented; live monitor snapshot retrieval remains with the existing completion-task monitor owner.
+
+Added `build_attention_from_completion_monitor` and `POST /v1/agi-control/attention/from-completion-monitor/preview`. The adapter accepts only the existing `empire.completion-task-monitor.v1` OBSERVE contract, enforces its authority flags and a bounded freshness window, and maps its attention-required task rows into the existing ATHENA attention kernel. Priority order is translated monotonically into the kernel's normalized priority signal; blocked states are mapped only from the monitor's explicit state enum. It carries a namespaced monitor reference and source timestamp.
+
+The monitor remains the task-state source of truth. This adapter does not read or write the monitor's files, schedule tasks, dispatch agents, mark tasks complete, or treat checklist state, plan handoffs, or code verification as proof of live or commercial outcomes. Monitor authenticity is not independently verified by this preview endpoint. The next integration step is a read-only, owner-authorized snapshot provider in the existing application composition root; no new scheduler, database, timer or runtime is introduced.
