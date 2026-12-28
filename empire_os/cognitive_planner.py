@@ -37,6 +37,7 @@ from empire_os.agi_control_plane import (
     fuse_multimodal_perception_evidence,
 )
 from empire_os.agi_memory import build_memory_query
+from empire_os.specialist_resolution import resolve_specialist_disciplines
 from empire_os.cognitive_world_state import (
     SCHEMA_VERSION as WORLD_STATE_SCHEMA_VERSION,
     build_cognitive_world_state,
@@ -65,6 +66,7 @@ MAX_OBSERVATIONS = 500
 
 SELECTION_POLICY = "transparent_lexicographic_reversibility_first_not_optimal"
 MISSING_VALUE_POLICY = "unknown_risk_value_and_cost_rank_after_known_values"
+SPECIALIST_SOURCES = ("caller_supplied", "owners")
 TASK_KEY_PATTERN = re.compile(r"task_[0-9a-f]{24}")
 
 
@@ -411,6 +413,84 @@ def _normalise_specialists(
         else:
             declared_unavailable.add(key)
     return resolved, declared_unavailable
+
+
+def _owner_specialist_maps(
+    resolution: Mapping[str, Any],
+) -> tuple[dict[str, dict[str, Any]], set[str], dict[str, str]]:
+    if (
+        not isinstance(resolution, Mapping)
+        or resolution.get("schema_version") != "athena.specialist_resolution.v1"
+    ):
+        raise ValueError("specialist_resolution_schema_mismatch")
+    if (
+        resolution.get("execution_authority") != "none"
+        or resolution.get("specialist_availability_authenticated") is not False
+    ):
+        raise ValueError("specialist_resolution_authority_invalid")
+    entries = resolution.get("specialists")
+    if isinstance(entries, (str, bytes)) or not isinstance(entries, Sequence):
+        raise ValueError("specialist_resolution_entries_invalid")
+    if len(entries) > MAX_SPECIALISTS:
+        raise ValueError("specialist_resolution_limit_exceeded")
+    resolved: dict[str, dict[str, Any]] = {}
+    declared_unavailable: set[str] = set()
+    unresolved_reasons: dict[str, str] = {}
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            raise ValueError("specialist_resolution_entry_invalid")
+        discipline = _text(
+            entry.get("discipline"), "specialist_discipline", max_length=256
+        )
+        key = discipline.casefold()
+        if key in resolved or key in declared_unavailable:
+            raise ValueError("duplicate_specialist_discipline")
+        status = entry.get("resolution_status")
+        if status == "RESOLVED":
+            source = entry.get("resolution_source")
+            if source not in {"skillforge", "agent_tool_execution_plane"}:
+                raise ValueError("specialist_resolution_source_invalid")
+            if (
+                entry.get("owner_record_verified") is not True
+                or entry.get("agent_identity_authenticated") is not False
+                or entry.get("execution_authority") != "none"
+            ):
+                raise ValueError("specialist_resolution_contract_invalid")
+            owner = _text(
+                entry.get("owner"), "specialist_owner", max_length=256
+            )
+            evidence_ref = _text(
+                entry.get("evidence_ref"),
+                "specialist_evidence_ref",
+                max_length=2048,
+            )
+            resolved[key] = {
+                "discipline": discipline,
+                "status": (
+                    "RESOLVED_OWNER_DECLARED_SKILLFORGE"
+                    if source == "skillforge"
+                    else "RESOLVED_OWNER_DECLARED_EXECUTION_PLANE"
+                ),
+                "owner": owner,
+                "evidence_ref": evidence_ref,
+                "authenticated": False,
+                "owner_record_verified": True,
+                "resolution_source": source,
+                "resolution_kind": entry.get("resolution_kind"),
+                "agent_identity_authenticated": False,
+                "execution_authority": "none",
+            }
+        elif status == "NOT_RESOLVED":
+            declared_unavailable.add(key)
+            reason = entry.get("reason")
+            unresolved_reasons[key] = (
+                f"owner_resolution_failed:{reason.strip()}"
+                if isinstance(reason, str) and reason.strip()
+                else "owner_resolution_failed"
+            )
+        else:
+            raise ValueError("specialist_resolution_status_invalid")
+    return resolved, declared_unavailable, unresolved_reasons
 
 
 def _normalise_verification_target(raw: Any) -> dict[str, Any] | None:
@@ -914,6 +994,7 @@ def build_deliberative_plan(
     approval_present: bool = False,
     agent_id: str = "athena",
     evaluated_at: str | None = None,
+    specialist_source: str = "caller_supplied",
 ) -> dict[str, Any]:
     """Evaluate candidate plan options and return an auditable plan preview.
 
@@ -923,9 +1004,27 @@ def build_deliberative_plan(
     """
     task = _validate_task_packet(task_packet)
     world = _validate_world_state(world_state) if world_state is not None else None
-    resolved_specialists, declared_unavailable = _normalise_specialists(
-        available_specialists
+    specialist_source = (
+        _text(
+            specialist_source, "specialist_source", required=False, max_length=32
+        ).lower()
+        or "caller_supplied"
     )
+    if specialist_source not in SPECIALIST_SOURCES:
+        raise ValueError("unsupported_specialist_source")
+    if specialist_source == "caller_supplied":
+        resolved_specialists, declared_unavailable = _normalise_specialists(
+            available_specialists
+        )
+        unresolved_reasons: dict[str, str] = {}
+        owner_resolution = None
+    else:
+        if available_specialists:
+            raise ValueError("ambiguous_specialist_sources")
+        resolved_specialists = {}
+        declared_unavailable = set()
+        unresolved_reasons = {}
+        owner_resolution = None
 
     authority_mode = _text(
         authority_mode, "authority_mode", required=False, max_length=32
@@ -950,6 +1049,31 @@ def build_deliberative_plan(
 
     normalised_options = _normalise_options(options, task=task)
 
+    if specialist_source == "owners":
+        disciplines: list[str] = []
+        seen_disciplines: set[str] = set()
+        for discipline in task["requested_specialist_disciplines"]:
+            key = discipline.casefold()
+            if key not in seen_disciplines:
+                seen_disciplines.add(key)
+                disciplines.append(discipline)
+        for option in normalised_options:
+            for step in option["steps"]:
+                discipline = step["specialist_discipline"]
+                if not discipline:
+                    continue
+                key = discipline.casefold()
+                if key not in seen_disciplines:
+                    seen_disciplines.add(key)
+                    disciplines.append(discipline)
+        if disciplines:
+            owner_resolution = resolve_specialist_disciplines(disciplines)
+            (
+                resolved_specialists,
+                declared_unavailable,
+                unresolved_reasons,
+            ) = _owner_specialist_maps(owner_resolution)
+
     requested_specialists = task["requested_specialist_disciplines"]
     requested_resolution: dict[str, dict[str, Any]] = {}
     for discipline in requested_specialists:
@@ -960,14 +1084,20 @@ def build_deliberative_plan(
             requested_resolution[discipline] = {
                 "discipline": discipline,
                 "status": "NOT_RESOLVED",
-                "reason": (
-                    "declared_unavailable"
-                    if key in declared_unavailable
-                    else "not_registered_with_planner"
+                "reason": unresolved_reasons.get(
+                    key,
+                    (
+                        "declared_unavailable"
+                        if key in declared_unavailable
+                        else "not_registered_with_planner"
+                    ),
                 ),
                 "owner": None,
                 "evidence_ref": None,
                 "authenticated": False,
+                "owner_record_verified": False,
+                "agent_identity_authenticated": False,
+                "execution_authority": "none",
             }
 
     option_results: list[dict[str, Any]] = []
@@ -1034,20 +1164,28 @@ def build_deliberative_plan(
                 step_specialist_resolution[discipline] = {
                     "discipline": discipline,
                     "status": "NOT_RESOLVED",
-                    "reason": (
-                        "declared_unavailable"
-                        if key in declared_unavailable
-                        else "not_registered_with_planner"
+                    "reason": unresolved_reasons.get(
+                        key,
+                        (
+                            "declared_unavailable"
+                            if key in declared_unavailable
+                            else "not_registered_with_planner"
+                        ),
                     ),
                     "owner": None,
                     "evidence_ref": None,
                     "authenticated": False,
+                    "owner_record_verified": False,
+                    "agent_identity_authenticated": False,
+                    "execution_authority": "none",
                 }
                 blockers.append(f"specialist_not_resolved:{discipline}")
 
         for discipline in requested_specialists:
             key = discipline.casefold()
-            if requested_resolution[discipline]["status"] != "RESOLVED_CALLER_SUPPLIED":
+            if not str(requested_resolution[discipline]["status"]).startswith(
+                "RESOLVED"
+            ):
                 blockers.append(f"requested_specialist_not_resolved:{discipline}")
             if key not in {item.casefold() for item in used_disciplines}:
                 blockers.append(f"requested_specialist_not_assigned:{discipline}")
@@ -1169,7 +1307,9 @@ def build_deliberative_plan(
         if world["conflicts"]:
             unknowns.append("world_state_has_unresolved_conflicts")
     for discipline in requested_specialists:
-        if requested_resolution[discipline]["status"] != "RESOLVED_CALLER_SUPPLIED":
+        if not str(requested_resolution[discipline]["status"]).startswith(
+            "RESOLVED"
+        ):
             unknowns.append(f"specialist_availability_not_resolved:{discipline}")
     if selected is None:
         unknowns.append("no_eligible_plan_option")
@@ -1246,6 +1386,28 @@ def build_deliberative_plan(
         "requested_specialist_resolution": requested_resolution,
         "requested_resolved_specialists": sorted(resolved_specialists),
         "declared_unavailable_specialists": sorted(declared_unavailable),
+        "specialist_resolution_source": specialist_source,
+        "specialist_resolution_owner_records_verified": sum(
+            1
+            for row in resolved_specialists.values()
+            if row.get("owner_record_verified") is True
+        ),
+        "specialist_resolution_trace": (
+            None
+            if owner_resolution is None
+            else {
+                "schema_version": owner_resolution["schema_version"],
+                "specialist_count": owner_resolution["specialist_count"],
+                "resolved_count": owner_resolution["resolved_count"],
+                "unresolved_count": owner_resolution["unresolved_count"],
+                "agent_identity_authenticated_count": 0,
+                "specialist_availability_authenticated": False,
+                "owners_composed": list(
+                    owner_resolution["owners_composed"]
+                ),
+                "execution_authority": "none",
+            }
+        ),
         "grounding_evidence_refs": sorted(grounding_refs),
         "task_evidence_state": {
             "evidence_refs": list(task["evidence_refs"]),
@@ -1320,6 +1482,7 @@ def run_cognitive_cycle_preview(
     agent_id: str = "athena",
     evaluated_at: str | None = None,
     source_reliability: Mapping[str, float] | None = None,
+    specialist_source: str = "caller_supplied",
 ) -> dict[str, Any]:
     """Run the bounded headless ATHENA preview cycle without side effects.
 
@@ -1371,6 +1534,7 @@ def run_cognitive_cycle_preview(
         approval_present=approval_present,
         agent_id=agent_id,
         evaluated_at=evaluated_at,
+        specialist_source=specialist_source,
     )
     from empire_os.cognitive_decision import evaluate_plan_decision
 
@@ -1409,6 +1573,9 @@ def run_cognitive_cycle_preview(
         "plan": plan,
         "decision": decision,
         "memory_query": plan["memory_query"],
+        "specialist_resolution_source": plan[
+            "specialist_resolution_source"
+        ],
         "headless": True,
         "execution_ready": False,
         "execution_authority": "none",

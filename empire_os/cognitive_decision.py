@@ -818,17 +818,44 @@ def review_deliberative_plan(
                     unknowns.append(
                         f"specialist_availability_not_authenticated:{discipline}"
                     )
-                unknowns.append(
-                    "specialist_resolution_is_caller_supplied_and_unauthenticated"
-                )
-                add_claim(
-                    "specialists",
-                    "The selected plan relies on external specialist "
-                    f"discipline(s) {sorted(unauthenticated)} whose resolution is "
-                    "not authenticated by an existing specialist registry owner.",
-                    "inference",
-                    0.85,
-                )
+                caller_supplied = [
+                    discipline
+                    for discipline, resolution in specialist_entries
+                    if discipline in unauthenticated
+                    and not (
+                        isinstance(resolution, Mapping)
+                        and resolution.get("owner_record_verified") is True
+                        and resolution.get("resolution_source")
+                        in {"skillforge", "agent_tool_execution_plane"}
+                    )
+                ]
+                if caller_supplied:
+                    unknowns.append(
+                        "specialist_resolution_is_caller_supplied_and_unauthenticated"
+                    )
+                    add_claim(
+                        "specialists",
+                        "The selected plan relies on external specialist "
+                        f"discipline(s) {sorted(unauthenticated)} whose resolution "
+                        "is not authenticated by an existing specialist registry "
+                        "owner.",
+                        "inference",
+                        0.85,
+                    )
+                else:
+                    unknowns.append(
+                        "specialist_resolution_owner_records_verified_but_"
+                        "agent_identity_unauthenticated"
+                    )
+                    add_claim(
+                        "specialists",
+                        "The selected plan relies on external specialist "
+                        f"discipline(s) {sorted(unauthenticated)} with existing "
+                        "owner records verified, but no authenticated runtime "
+                        "agent identity.",
+                        "inference",
+                        0.85,
+                    )
 
         task_criteria = validated["task_acceptance_criteria"]
         selected_unaddressed = validated["selected_unaddressed_criteria"]

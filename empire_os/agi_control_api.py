@@ -27,6 +27,7 @@ from empire_os.cognitive_planner import (
     run_cognitive_cycle_preview,
 )
 from empire_os.cognitive_decision import evaluate_plan_decision
+from empire_os.specialist_resolution import resolve_specialist_disciplines
 from empire_os.agi_memory import build_memory_query, review_memory_item
 from empire_os.agi_orchestrator import build_agi_orchestration_packet
 from empire_os.agi_capabilities import (
@@ -137,6 +138,7 @@ class DeliberativePlanRequest(BaseModel):
     approval_present: bool = False
     agent_id: str = "athena"
     evaluated_at: str | None = None
+    specialist_source: str = "caller_supplied"
 
 
 class CognitiveCycleRequest(BaseModel):
@@ -156,6 +158,11 @@ class CognitiveCycleRequest(BaseModel):
     agent_id: str = "athena"
     evaluated_at: str | None = None
     source_reliability: dict[str, float] | None = None
+    specialist_source: str = "caller_supplied"
+
+
+class SpecialistResolutionRequest(BaseModel):
+    disciplines: list[str] = Field(min_length=1, max_length=100)
 
 
 class PlanDecisionRequest(BaseModel):
@@ -510,6 +517,7 @@ def create_agi_control_router(
                 approval_present=req.approval_present,
                 agent_id=req.agent_id,
                 evaluated_at=req.evaluated_at,
+                specialist_source=req.specialist_source,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -530,7 +538,15 @@ def create_agi_control_router(
                 agent_id=req.agent_id,
                 evaluated_at=req.evaluated_at,
                 source_reliability=req.source_reliability,
+                specialist_source=req.specialist_source,
             )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/specialists/resolve/preview")
+    def specialist_resolution_preview(req: SpecialistResolutionRequest):
+        try:
+            return resolve_specialist_disciplines(req.disciplines)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
