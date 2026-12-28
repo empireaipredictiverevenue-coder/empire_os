@@ -1,7 +1,8 @@
 """OBSERVE-only API for Empire's agentic intelligence control plane."""
 from __future__ import annotations
 
-from typing import Any
+from datetime import datetime, timezone
+from typing import Any, Callable
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -166,6 +167,7 @@ def create_agi_control_router(
     *,
     generation_service: AgiGenerationService | None = None,
     rsi_adapters: RSIAdapters | None = None,
+    completion_monitor_provider: Callable[[], dict[str, Any] | None] | None = None,
 ) -> APIRouter:
     router = APIRouter(
         prefix="/v1/agi-control",
@@ -228,6 +230,37 @@ def create_agi_control_router(
             )
         except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.get("/attention/from-completion-monitor/preview")
+    def cognitive_attention_from_live_completion_monitor(limit: int = 10):
+        if completion_monitor_provider is None:
+            raise HTTPException(
+                status_code=503,
+                detail="athena_completion_monitor_provider_not_configured",
+            )
+        try:
+            snapshot = completion_monitor_provider()
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="athena_completion_monitor_provider_unavailable",
+            ) from exc
+        if snapshot is None:
+            raise HTTPException(
+                status_code=503,
+                detail="athena_completion_monitor_snapshot_unavailable",
+            )
+        try:
+            return build_attention_from_completion_monitor(
+                snapshot,
+                evaluated_at=datetime.now(timezone.utc).isoformat(),
+                limit=limit,
+            )
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="athena_completion_monitor_snapshot_invalid",
+            ) from exc
 
     @router.post("/attention/preview")
     def cognitive_attention_preview(req: CognitiveAttentionRequest):
