@@ -6,7 +6,7 @@ from empire_os.rsi_runtime import (
 )
 
 
-def adapters(*, isolation=True, receipts=True, independent=True, retain=True):
+def adapters(*, isolation=True, receipts=True, independent=True, durable=True):
     counter = {"candidate": 0}
 
     def observe(baseline):
@@ -57,8 +57,8 @@ def adapters(*, isolation=True, receipts=True, independent=True, retain=True):
     def retain(result):
         return {
             "learning_ref": f"learning:{result['cycle_id']}",
-            "durable": retain,
-            "verified": retain,
+            "durable": durable,
+            "verified": durable,
         }
 
     return RSIAdapters(
@@ -136,7 +136,7 @@ def test_runtime_requires_verified_durable_learning_receipt():
     result = run_rsi_lifecycle(
         objective="Improve audio scene understanding",
         baseline_ref="artifact:baseline",
-        adapters=adapters(retain=False),
+        adapters=adapters(durable=False),
     )
     assert result["status"] == "HELD"
     assert "durable_learning_receipt_not_verified" in result["cycles"][0]["blockers"]
