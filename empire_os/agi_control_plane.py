@@ -733,13 +733,14 @@ def review_task_verification_evidence(
         raise ValueError("completion_monitor_schema_mismatch")
     if monitor_snapshot.get("status") != "AVAILABLE" or monitor_snapshot.get("mode") != "OBSERVE":
         raise ValueError("completion_monitor_not_available")
+    checklist = monitor_snapshot.get("checklist")
+    if not isinstance(checklist, Mapping):
+        raise ValueError("completion_monitor_checklist_invalid")
     if (
         monitor_snapshot.get("execution_authority") != "none"
         or monitor_snapshot.get("monitoring_not_dispatch") is not True
         or monitor_snapshot.get("automatic_checklist_mutation_allowed") is not False
-        or monitor_snapshot.get("checklist", {}).get(
-            "checked_done_is_not_independent_production_proof"
-        ) is not True
+        or checklist.get("checked_done_is_not_independent_production_proof") is not True
     ):
         raise ValueError("completion_monitor_authority_contract_invalid")
     if (
@@ -789,7 +790,7 @@ def review_task_verification_evidence(
     job_id = row.get("verification_job_id")
     summary = row.get("verification_result_summary")
     if (
-        not isinstance(item_id, str) or not item_id.startswith("check_")
+        not isinstance(item_id, str) or re.fullmatch(r"check_[0-9a-f]{16}", item_id) is None
         or not isinstance(job_id, str)
         or re.fullmatch(r"coder_job_[0-9a-f]{32}", job_id) is None
         or not isinstance(summary, Mapping)
