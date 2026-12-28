@@ -36,12 +36,16 @@ jobs:
           python -m pytest -q
           tests/test_agi_control_plane.py
           tests/test_agi_control_api.py
+          tests/test_agi_generation.py
+          tests/test_audio_provider_adapters.py
           tests/test_cognitive_fusion.py
           tests/test_cognitive_world_state.py
+          tests/test_llm_gateway_bounded.py
           tests/test_rsi_engine.py
           tests/test_rsi_runtime.py
           tests/test_rsi_api.py
           tests/test_rsi_evaluators.py
+          tests/test_sensevoice_provider_adapters.py
 
   frontend-build:
     name: ATHENA OpenUI production build
@@ -61,5 +65,15 @@ jobs:
           cache-dependency-path: apps/search-command-centre/package-lock.json
       - name: Install locked dependencies
         run: npm ci
+      - name: Lint changed ATHENA frontend files
+        run: >-
+          npm run lint --
+          src/app/api/athena/route-preview/route.ts
+          src/app/athena/athena-workbench.tsx
+          src/app/athena/page.tsx
+          src/app/founder/page.tsx
+          src/lib/athena-api.ts
+          src/lib/athena-openui-library.tsx
+          src/lib/athena-openui-response.ts
       - name: Build production frontend
         run: npm run build
