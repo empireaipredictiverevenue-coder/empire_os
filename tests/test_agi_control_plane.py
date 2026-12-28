@@ -632,3 +632,54 @@ def test_cognitive_feedback_loop_rejects_authority_or_schema_mismatch():
     attention["execution_authority"] = "GUARDED_EXECUTE"
     with pytest.raises(ValueError, match="attention_plan_authority_invalid"):
         compose_cognitive_feedback_loop(attention, review, world)
+
+
+def test_completion_monitor_adapter_maps_existing_task_state_without_claiming_outcomes():
+    from empire_os.agi_control_plane import build_attention_from_completion_monitor
+
+    monitor = {
+        "schema_version": "empire.completion-task-monitor.v1",
+        "status": "AVAILABLE", "mode": "OBSERVE",
+        "generated_at": "2026-12-28T01:00:00Z", "source_age_seconds": 10,
+        "execution_authority": "none", "monitoring_not_dispatch": True,
+        "automatic_checklist_mutation_allowed": False,
+        "checklist": {"checked_done_is_not_independent_production_proof": True},
+        "items": [{
+            "task_key": "task_" + "a" * 24, "section": "ATHENA",
+            "task": "Connect task outcomes", "state": "NEEDS_WIRING_OR_TEST_FIX",
+            "priority_order": 1, "state_age_seconds": 3600,
+            "attention_required": True,
+        }],
+    }
+    result = build_attention_from_completion_monitor(
+        monitor, evaluated_at="2026-12-28T01:01:00Z"
+    )
+    candidate = result["ranked_candidates"][0]
+    assert candidate["candidate_id"] == "task_" + "a" * 24
+    assert candidate["blocked"] is True
+    assert candidate["score_components"]["priority"] > 0
+    assert candidate["evidence_refs"][0].startswith("completion-monitor:")
+    assert result["task_state_is_not_outcome_proof"] is True
+    assert result["checklist_done_is_not_production_proof"] is True
+    assert result["execution_authority"] == "none"
+
+
+def test_completion_monitor_adapter_holds_stale_or_authority_mismatched_snapshots():
+    import pytest
+    from empire_os.agi_control_plane import build_attention_from_completion_monitor
+
+    monitor = {
+        "schema_version": "empire.completion-task-monitor.v1",
+        "status": "AVAILABLE", "mode": "OBSERVE",
+        "generated_at": "2026-12-28T00:00:00Z", "source_age_seconds": 10,
+        "execution_authority": "none", "monitoring_not_dispatch": True,
+        "automatic_checklist_mutation_allowed": False,
+        "checklist": {"checked_done_is_not_independent_production_proof": True},
+        "items": [],
+    }
+    with pytest.raises(ValueError, match="completion_monitor_snapshot_stale_or_future"):
+        build_attention_from_completion_monitor(monitor, evaluated_at="2026-12-28T01:00:00Z")
+    monitor["generated_at"] = "2026-12-28T01:00:00Z"
+    monitor["execution_authority"] = "GUARDED_EXECUTE"
+    with pytest.raises(ValueError, match="completion_monitor_authority_contract_invalid"):
+        build_attention_from_completion_monitor(monitor, evaluated_at="2026-12-28T01:00:01Z")
