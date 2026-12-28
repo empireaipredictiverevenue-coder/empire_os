@@ -141,10 +141,6 @@ def run_rsi_lifecycle(
         )
         candidate_ref = _ref(candidate.get("artifact_ref"), "candidate_artifact_ref")
         candidate_scope = _ref(candidate.get("candidate_scope"), "candidate_scope")
-        if _ref(candidate.get("baseline_ref"), "candidate_baseline_ref") != baseline:
-            raise RSIInputHeld("candidate_baseline_provenance_mismatch")
-        if _ref(candidate.get("observation_ref"), "candidate_observation_ref") != observation_ref:
-            raise RSIInputHeld("candidate_observation_provenance_mismatch")
         if candidate_scope not in {
             "prompt_candidate", "adapter_candidate",
             "configuration_candidate", "evaluation_harness",
@@ -160,6 +156,10 @@ def run_rsi_lifecycle(
                 "production_mutation_performed": False,
                 "execution_authority": "none",
             }
+        if _ref(candidate.get("baseline_ref"), "candidate_baseline_ref") != baseline:
+            raise RSIInputHeld("candidate_baseline_provenance_mismatch")
+        if _ref(candidate.get("observation_ref"), "candidate_observation_ref") != observation_ref:
+            raise RSIInputHeld("candidate_observation_provenance_mismatch")
         if candidate_ref == baseline:
             raise RSIInputHeld("candidate_must_differ_from_baseline")
 
