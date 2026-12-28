@@ -868,3 +868,14 @@ The heuristic uses only explicit owner-supplied signals: priority, deadline urge
 The score is a transparent prioritisation heuristic, not a probability, learned optimal policy or proof of value-of-information. It does not schedule tasks, access memory, write durable state, call providers, delegate agents or perform actions. The endpoint is a preview contract; wiring to AgentOS task lifecycle and live owner-supplied signals remains outstanding and must preserve existing scheduling and approval ownership.
 
 **Verification:** 59 tests passed after the initial kernel increment across test_agi_control_plane.py, test_cognitive_fusion.py, test_cognitive_world_state.py and test_agi_control_api.py before API exposure. API integration tests are added in this increment; final regression results are pending.
+
+
+## 32. Metacognitive quality review
+
+**Status:** Structured review kernel and bounded read-only API implemented; live cognitive-loop wiring remains outstanding.
+
+The existing AGI control plane now exposes `review_cognitive_result` and `POST /v1/agi-control/metacognition/review`. The review checks typed claims (observation, inference, prediction, simulation or hypothesis), claim-to-evidence reference linkage, confidence floors, unresolved contradictions, explicit unknowns and acceptance-criteria coverage. It returns reason codes and concrete next evidence steps.
+
+The review is deliberately epistemic rather than introspective: it does not expose or persist private chain-of-thought, claim to know hidden model states, authenticate evidence, independently verify claims or promote outputs to truth. Even a clean result is only `READY_FOR_INDEPENDENT_REVIEW`; independent verification remains required. Missing evidence, contradictions or unaddressed acceptance criteria produce `HOLD`. Low-confidence claims or declared unknowns produce `REVIEW_REQUIRED`.
+
+No memory writes, task scheduling, provider calls, agent delegation, external actions or production mutations occur. Connecting this reviewer to actual task outputs, world-state and the independent verifier remains outstanding.
