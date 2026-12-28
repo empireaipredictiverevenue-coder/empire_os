@@ -1,0 +1,371 @@
+"""Canonical EmpireDB adapter for ATHENA cognitive-run persistence.
+
+This adapter keeps the same checkpoint, recovery and stage-lease contract as
+``FileCognitiveRunStore`` but stores history through the dedicated
+``empire_athena_runtime`` EmpireDB role (migration 080, HELD until founder
+approval). The local file store remains an explicit development/test adapter.
+"""
+from __future__ import annotations
+
+import json
+from typing import Any, Mapping
+
+from empire_os.cognitive_run_store import (
+    CognitiveRunConflict,
+    CognitiveRunNotFound,
+    CognitiveRunStorageError,
+    CognitiveRunStorageUnavailable,
+    CognitiveRunStoreError,
+    FileCognitiveRunStore,
+    LIST_SCHEMA_VERSION,
+    MAX_CHECKPOINTS_PER_RUN,
+    MAX_RETURNED_RUNS,
+    StageLeaseConflict,
+    StageLeaseNotFound,
+    _lease_id,
+    _lease_version,
+    _record_fingerprint,
+    _run_id,
+    _tenant,
+    _version_number,
+)
+
+
+class EmpireDbCognitiveRunStore(FileCognitiveRunStore):
+    """Canonical EmpireDB persistence adapter for ATHENA cognitive runs."""
+
+    persistence_backend = "empiredb_canonical_persistence"
+    production_persistence = True
+
+    def __init__(self, transport: Any, *, clock: Any | None = None) -> None:
+        if transport is None or not callable(getattr(transport, "execute", None)):
+            raise CognitiveRunStoreError("cognitive_run_persistence_transport_invalid")
+        if clock is not None and not callable(clock):
+            raise CognitiveRunStoreError("clock_invalid")
+        self._transport = transport
+        self._clock = clock
+
+    @classmethod
+    def from_environment(
+        cls,
+        *,
+        env_path: str = "/etc/empire_os.env",
+        clock: Any | None = None,
+    ) -> "EmpireDbCognitiveRunStore":
+        from empire_os.athena_empiredb_transport import (
+            AthenaEmpireDbTransport,
+            AthenaPersistenceUnavailable,
+        )
+
+        try:
+            transport = AthenaEmpireDbTransport.from_environment(env_path)
+        except AthenaPersistenceUnavailable:
+            raise CognitiveRunStorageUnavailable(
+                "cognitive_run_persistence_unavailable"
+            ) from None
+        return cls(transport, clock=clock)
+
+    def _call(self, name: str, params: Mapping[str, Any]) -> Any:
+        from empire_os.athena_empiredb_transport import (
+            AthenaPersistenceRequestError,
+            AthenaPersistenceUnavailable,
+        )
+
+        try:
+            return self._transport.execute(name, params)
+        except AthenaPersistenceUnavailable:
+            raise CognitiveRunStorageUnavailable(
+                "cognitive_run_persistence_unavailable"
+            ) from None
+        except AthenaPersistenceRequestError as exc:
+            reason = exc.reason
+            if reason == "cognitive_run_not_found":
+                raise CognitiveRunNotFound(reason) from None
+            if reason == "stage_lease_not_found":
+                raise StageLeaseNotFound(reason) from None
+            if reason in {
+                "stale_stage_lease_version",
+                "stage_lease_version_conflict",
+            }:
+                raise StageLeaseConflict(reason) from None
+            if reason in {
+                "stale_checkpoint_version",
+                "checkpoint_version_conflict",
+                "checkpoint_previous_digest_mismatch",
+                "checkpoint_task_mismatch",
+                "stage_lease_previous_digest_mismatch",
+            }:
+                raise CognitiveRunConflict(reason) from None
+            if reason in {
+                "checkpoint_version_invalid",
+                "checkpoint_contract_invalid",
+                "checkpoint_chain_start_invalid",
+                "stage_lease_version_invalid",
+                "stage_lease_event_invalid",
+                "stage_lease_chain_start_invalid",
+            }:
+                raise CognitiveRunStoreError(reason) from None
+            raise CognitiveRunStorageError("cognitive_run_persistence_failed") from None
+        except Exception:
+            raise CognitiveRunStorageError("cognitive_run_persistence_failed") from None
+
+    def _reference(self, tenant_id: str, cognitive_run_id: str, version: int) -> str:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        version_number = _version_number(version, "checkpoint_version")
+        return (
+            "empiredb:public.athena_cognitive_run_checkpoints/"
+            f"{tenant}/{run_id}/v{version_number:06d}"
+        )
+
+    def _validate_chain_records(
+        self,
+        records: Any,
+        *,
+        tenant_id: str,
+        cognitive_run_id: str,
+    ) -> list[dict[str, Any]]:
+        if not isinstance(records, list):
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        if not records:
+            raise CognitiveRunNotFound("cognitive_run_not_found")
+        if len(records) > MAX_CHECKPOINTS_PER_RUN:
+            raise CognitiveRunStoreError("checkpoint_retention_limit_exceeded")
+        chain: list[dict[str, Any]] = []
+        for version, raw in enumerate(records, start=1):
+            checkpoint = self._validate_checkpoint(
+                raw,
+                tenant_id=tenant_id,
+                cognitive_run_id=cognitive_run_id,
+                expected_version=version,
+            )
+            if chain:
+                previous = chain[-1]
+                if (
+                    checkpoint["previous_checkpoint_digest"]
+                    != previous["checkpoint_digest"]
+                ):
+                    raise CognitiveRunStoreError("checkpoint_chain_digest_mismatch")
+                if checkpoint["task_id"] != previous["task_id"]:
+                    raise CognitiveRunStoreError("checkpoint_chain_task_mismatch")
+                if (
+                    checkpoint["engine_run_revision"]
+                    < previous["engine_run_revision"]
+                ):
+                    raise CognitiveRunStoreError("checkpoint_chain_revision_regressed")
+                if (
+                    checkpoint["engine_run_revision"]
+                    == previous["engine_run_revision"]
+                ):
+                    if checkpoint["engine_record"] != previous["engine_record"]:
+                        raise CognitiveRunStoreError("checkpoint_same_revision_changed")
+                else:
+                    if (
+                        checkpoint["engine_run_revision"]
+                        != previous["engine_run_revision"] + 1
+                    ):
+                        raise CognitiveRunStoreError("checkpoint_chain_revision_gap")
+                    record = checkpoint["engine_record"]
+                    prior_record = previous["engine_record"]
+                    if record.get("parent_run_id") != prior_record["run_id"]:
+                        raise CognitiveRunStoreError("checkpoint_chain_parent_mismatch")
+                    prior_lineage = prior_record["run_lineage"]
+                    if (
+                        len(record["run_lineage"]) != len(prior_lineage) + 1
+                        or record["run_lineage"][:-1] != prior_lineage
+                    ):
+                        raise CognitiveRunStoreError("checkpoint_chain_lineage_mismatch")
+                prior_stages = previous["stage_history"]
+                if checkpoint["stage_history"][: len(prior_stages)] != prior_stages:
+                    raise CognitiveRunStoreError("checkpoint_stage_history_rewritten")
+            chain.append(checkpoint)
+        return chain
+
+    def _read_chain(
+        self, tenant_id: str, cognitive_run_id: str
+    ) -> list[dict[str, Any]]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        raw = self._call(
+            "read_checkpoints",
+            {"p_tenant_id": tenant, "p_cognitive_run_id": run_id},
+        )
+        return self._validate_chain_records(
+            raw, tenant_id=tenant, cognitive_run_id=run_id
+        )
+
+    def _publish(
+        self,
+        *,
+        tenant_id: str,
+        cognitive_run_id: str,
+        version: int,
+        checkpoint: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        version_number = _version_number(version, "checkpoint_version")
+        payload = json.loads(json.dumps(dict(checkpoint)))
+        raw = self._call(
+            "append_checkpoint",
+            {
+                "p_tenant_id": tenant,
+                "p_cognitive_run_id": run_id,
+                "p_expected_version": version_number - 1,
+                "p_checkpoint": payload,
+            },
+        )
+        if not isinstance(raw, Mapping) or not isinstance(raw.get("created"), bool):
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        created = raw["created"]
+        existing = self._validate_checkpoint(
+            raw.get("checkpoint"),
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            expected_version=version_number,
+        )
+        if created:
+            if (
+                existing["checkpoint_digest"] != checkpoint.get("checkpoint_digest")
+                or existing["submission_digest"] != checkpoint.get("submission_digest")
+            ):
+                raise CognitiveRunStorageError("cognitive_run_persistence_mismatch")
+            return self._result(
+                existing,
+                tenant_id=tenant,
+                cognitive_run_id=run_id,
+                created=True,
+                idempotent_replay=False,
+            )
+        if existing["submission_digest"] == checkpoint.get("submission_digest"):
+            return self._result(
+                existing,
+                tenant_id=tenant,
+                cognitive_run_id=run_id,
+                created=False,
+                idempotent_replay=True,
+            )
+        if (
+            checkpoint.get("request_idempotency_key") is not None
+            and existing.get("request_idempotency_key")
+            == checkpoint.get("request_idempotency_key")
+            and existing["lifecycle_state"] == checkpoint.get("lifecycle_state")
+            and _record_fingerprint(existing["engine_record"])
+            == _record_fingerprint(checkpoint.get("engine_record") or {})
+        ):
+            return self._result(
+                existing,
+                tenant_id=tenant,
+                cognitive_run_id=run_id,
+                created=False,
+                idempotent_replay=True,
+            )
+        raise CognitiveRunConflict("checkpoint_version_conflict")
+
+    def _load_all_lease_events(
+        self, tenant_id: str, cognitive_run_id: str
+    ) -> list[dict[str, Any]]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        self.load_latest(run_id, tenant)
+        raw = self._call(
+            "read_stage_lease_events",
+            {"p_tenant_id": tenant, "p_cognitive_run_id": run_id},
+        )
+        if not isinstance(raw, list):
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        return self._validate_lease_event_chain(
+            raw, tenant_id=tenant, cognitive_run_id=run_id
+        )
+
+    def _persist_lease_event(
+        self,
+        *,
+        tenant_id: str,
+        cognitive_run_id: str,
+        lease_id: str,
+        expected_version: int,
+        event: Mapping[str, Any],
+    ) -> tuple[bool, dict[str, Any]]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        lease = _lease_id(lease_id)
+        version = (
+            _lease_version(expected_version, "expected_lease_version", minimum=0) + 1
+        )
+        _lease_version(version, "lease_version")
+        payload = json.loads(json.dumps(dict(event)))
+        raw = self._call(
+            "append_stage_lease_event",
+            {
+                "p_tenant_id": tenant,
+                "p_cognitive_run_id": run_id,
+                "p_lease_id": lease,
+                "p_expected_version": expected_version,
+                "p_event": payload,
+            },
+        )
+        if not isinstance(raw, Mapping) or not isinstance(raw.get("created"), bool):
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        created = raw["created"]
+        existing = self._validate_lease_event(
+            raw.get("event"),
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            lease_id=lease,
+            expected_version=version,
+        )
+        if existing["event_digest"] != event.get("event_digest"):
+            if created:
+                raise CognitiveRunStorageError("cognitive_run_persistence_mismatch")
+            raise StageLeaseConflict("stage_lease_version_conflict")
+        return created, existing
+
+    def list_runs(self, tenant_id: str) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        raw = self._call(
+            "list_runs",
+            {"p_tenant_id": tenant, "p_limit": MAX_RETURNED_RUNS},
+        )
+        if not isinstance(raw, list):
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        runs: list[dict[str, Any]] = []
+        invalid: list[dict[str, Any]] = []
+        for row in raw[:MAX_RETURNED_RUNS]:
+            if not isinstance(row, Mapping):
+                invalid.append({"run_dir": "unknown", "reason": "run_record_invalid"})
+                continue
+            try:
+                run_id = _run_id(row.get("cognitive_run_id"))
+                latest = self.load_latest(run_id, tenant)
+            except (CognitiveRunStoreError, ValueError, TypeError):
+                invalid.append({
+                    "run_dir": str(row.get("cognitive_run_id") or "unknown")[:128],
+                    "reason": "run_record_invalid",
+                })
+                continue
+            runs.append({
+                "cognitive_run_id": latest["cognitive_run_id"],
+                "task_id": latest["task_id"],
+                "engine_run_id": latest["engine_run_id"],
+                "engine_run_revision": latest["engine_run_revision"],
+                "engine_run_status": latest["engine_run_status"],
+                "lifecycle_state": latest["lifecycle_state"],
+                "checkpoint_version": latest["checkpoint_version"],
+                "recorded_at": latest["recorded_at"],
+                "recovery_required": latest["lifecycle_state"] == "RECOVERY_REQUIRED",
+                "checkpoint_ref": self._reference(
+                    tenant,
+                    latest["cognitive_run_id"],
+                    latest["checkpoint_version"],
+                ),
+            })
+        return {
+            "schema_version": LIST_SCHEMA_VERSION,
+            "tenant_id": tenant,
+            "runs": runs,
+            "invalid_count": len(invalid),
+            "invalid_runs": invalid,
+            "read_only": True,
+            "execution_authority": "none",
+        }

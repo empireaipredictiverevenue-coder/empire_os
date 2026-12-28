@@ -27,6 +27,8 @@ from empire_os.experience_memory import (
     record_run_experience,
 )
 from empire_os.memory_retrieval import retrieve_memory
+import empire_os.cognitive_planner as cognitive_planner_module
+import empire_os.experience_memory as experience_memory
 import empire_os.memory_retrieval as memory_retrieval_module
 from empire_os.model_inference import ModelInferenceService
 
@@ -191,6 +193,9 @@ class TestAcceptanceVerifier:
     """Deterministic test-fixture acceptance verifier; production default is fail-closed."""
 
     source = "test_fixture"
+    test_only = True
+    verifier_id = "test_fixture_acceptance_verifier_v1"
+    acceptance_authority = "test_fixture_acceptance_owner"
 
     def verify_acceptance(self, receipt, *, binding_digest, tenant_id):
         valid = (
@@ -199,17 +204,51 @@ class TestAcceptanceVerifier:
             and receipt.get("accepted") is True
             and receipt.get("execution_authority") == "none"
             and receipt.get("binding_digest") == binding_digest
-            and isinstance(receipt.get("authority_owner"), str)
-            and bool(receipt["authority_owner"].strip())
+            and receipt.get("verifier_id") == self.verifier_id
+            and receipt.get("authority_owner") == self.acceptance_authority
+            and isinstance(receipt.get("receipt_id"), str)
+            and bool(receipt["receipt_id"].strip())
+            and isinstance(receipt.get("task_id"), str)
+            and bool(receipt["task_id"].strip())
+            and isinstance(receipt.get("cognitive_run_id"), str)
+            and bool(receipt["cognitive_run_id"].strip())
+            and isinstance(receipt.get("checkpoint_version"), int)
+            and isinstance(receipt.get("checkpoint_digest"), str)
+            and len(receipt["checkpoint_digest"]) == 64
+            and isinstance(receipt.get("outcome_ref"), str)
+            and isinstance(receipt.get("outcome_status"), str)
             and isinstance(receipt.get("acceptance_ref"), str)
             and bool(receipt["acceptance_ref"].strip())
         )
         return {
             "verified": valid,
             "authority_owner": receipt.get("authority_owner"),
+            "acceptance_authority": self.acceptance_authority,
+            "verifier_id": self.verifier_id,
             "acceptance_ref": receipt.get("acceptance_ref"),
             "source": self.source,
+            "receipt_authenticity_verified": valid,
+            "checked_at": receipt.get("issued_at"),
         }
+
+
+def set_acceptance_context(
+    monkeypatch,
+    *,
+    use_verifier=True,
+    now=EVAL,
+    environment=None,
+):
+    context = {
+        "verifier": TestAcceptanceVerifier() if use_verifier else None,
+        "environment": environment or ("test" if use_verifier else "production"),
+        "now": now,
+    }
+    monkeypatch.setattr(
+        experience_memory,
+        "_resolve_acceptance_context",
+        lambda: context,
+    )
 
 
 def acceptance_receipt_for(
@@ -221,6 +260,7 @@ def acceptance_receipt_for(
 ):
     plan = record.get("plan") or {}
     decision = record.get("decision")
+    durable = record.get("durable_checkpoint") or {}
     binding = acceptance_binding_digest(
         tenant_id=tenant_id,
         task_id=record["task_id"],
@@ -228,14 +268,27 @@ def acceptance_receipt_for(
         outcome_ref=outcome_ref,
         outcome_status=outcome_status,
         decision=decision,
+        cognitive_run_id=durable.get("cognitive_run_id"),
+        checkpoint_version=durable.get("checkpoint_version"),
+        checkpoint_digest=durable.get("checkpoint_digest"),
     )
     return {
         "schema_version": ACCEPTANCE_RECEIPT_SCHEMA,
         "tenant_id": tenant_id,
+        "task_id": record["task_id"],
+        "cognitive_run_id": durable.get("cognitive_run_id"),
+        "checkpoint_version": durable.get("checkpoint_version"),
+        "checkpoint_digest": durable.get("checkpoint_digest"),
+        "outcome_ref": outcome_ref,
+        "outcome_status": outcome_status,
         "accepted": True,
         "authority_owner": "test_fixture_acceptance_owner",
+        "verifier_id": "test_fixture_acceptance_verifier_v1",
+        "receipt_id": f"fixture-receipt:{binding[:24]}",
         "acceptance_ref": f"fixture-acceptance:{binding[:16]}",
         "binding_digest": binding,
+        "issued_at": EVAL,
+        "expires_at": EVAL_LATER,
         "execution_authority": "none",
     }
 
@@ -738,7 +791,8 @@ def test_05_unverified_evidence_cannot_enter_trusted_experience(tmp_path):
     assert "unverified_evidence_cannot_enter_trusted_experience" in blockers
 
 
-def test_06_authoritative_owner_outcome_preserves_provenance_and_acceptance(tmp_path):
+def test_06_authoritative_owner_outcome_preserves_provenance_and_acceptance(tmp_path, monkeypatch):
+    set_acceptance_context(monkeypatch)
     store = FileCognitiveRunStore(repo_root=tmp_path)
     record = owner_verified_record(
         tmp_path,
@@ -773,7 +827,6 @@ def test_06_authoritative_owner_outcome_preserves_provenance_and_acceptance(tmp_
         recorded_at=EVAL,
         model_confidence=0.94,
         run_store=store,
-        acceptance_verifier=verifier,
         acceptance_receipt=receipt,
     )
     experience = result["experience"]
@@ -839,11 +892,16 @@ def test_06_authoritative_owner_outcome_preserves_provenance_and_acceptance(tmp_
     assert persisted["experience_id"] == experience["experience_id"]
     assert persisted["state"] == "ACCEPTED"
     assert sha256(raw).hexdigest()
-    ledger = load_verified_experiences(tmp_path, tenant_id="tenant-a")
+    production_ledger = load_verified_experiences(tmp_path, tenant_id="tenant-a")
+    assert production_ledger["trusted_count"] == 0
+    ledger = load_verified_experiences(
+        tmp_path, tenant_id="tenant-a", allow_test_acceptance=True
+    )
     assert ledger["trusted_count"] == 1
     assert ledger["excluded_count"] == 0
     assert ledger["conflicts"] == []
 
+    set_acceptance_context(monkeypatch, use_verifier=False)
     pending_record = owner_verified_record(
         tmp_path,
         task_id="athena-pending-acceptance-1",
@@ -888,7 +946,6 @@ def test_06_authoritative_owner_outcome_preserves_provenance_and_acceptance(tmp_
         spoof_candidate,
         repo_root=tmp_path,
         recorded_at=EVAL,
-        acceptance_verifier=verifier,
     )
     assert spoof["experience"]["state"] == "REJECTED"
     assert spoof["trusted_for_retrieval"] is False
@@ -932,19 +989,19 @@ def test_06_authoritative_owner_outcome_preserves_provenance_and_acceptance(tmp_
         repo_root=tmp_path,
         recorded_at=EVAL,
         run_store=store,
-        acceptance_verifier=verifier,
         acceptance_receipt=revive_receipt,
     )
     assert revive["experience"]["state"] == "REJECTED"
     assert "rejected_or_contradicted_experience_cannot_be_superseded" in (
         revive["experience"]["blockers"]
     )
-    assert load_verified_experiences(tmp_path, tenant_id="tenant-a")[
-        "trusted_count"
-    ] == 1
+    assert load_verified_experiences(
+        tmp_path, tenant_id="tenant-a", allow_test_acceptance=True
+    )["trusted_count"] == 1
 
 
-def test_07_contradictory_evidence_is_exposed_and_supersession_is_explicit(tmp_path):
+def test_07_contradictory_evidence_is_exposed_and_supersession_is_explicit(tmp_path, monkeypatch):
+    set_acceptance_context(monkeypatch)
     store = FileCognitiveRunStore(repo_root=tmp_path)
     verifier = TestAcceptanceVerifier()
     record = owner_verified_record(
@@ -968,7 +1025,6 @@ def test_07_contradictory_evidence_is_exposed_and_supersession_is_explicit(tmp_p
         repo_root=tmp_path,
         recorded_at=EVAL,
         run_store=store,
-        acceptance_verifier=verifier,
         acceptance_receipt=first_receipt,
     )
     assert first["experience"]["state"] == "ACCEPTED"
@@ -987,7 +1043,6 @@ def test_07_contradictory_evidence_is_exposed_and_supersession_is_explicit(tmp_p
         repo_root=tmp_path,
         recorded_at=EVAL,
         run_store=store,
-        acceptance_verifier=verifier,
         acceptance_receipt=second_receipt,
     )
     assert second["experience"]["state"] == "CONTRADICTED"
@@ -1040,7 +1095,6 @@ def test_07_contradictory_evidence_is_exposed_and_supersession_is_explicit(tmp_p
         repo_root=tmp_path,
         recorded_at=EVAL,
         run_store=store,
-        acceptance_verifier=verifier,
         acceptance_receipt=first_receipt,
     )
     assert first_replay["experience"]["state"] == "ACCEPTED"
@@ -1074,7 +1128,6 @@ def test_07_contradictory_evidence_is_exposed_and_supersession_is_explicit(tmp_p
         repo_root=tmp_path,
         recorded_at=EVAL,
         run_store=store,
-        acceptance_verifier=verifier,
         acceptance_receipt=old_receipt,
     )
     assert old["experience"]["state"] == "ACCEPTED"
@@ -1094,7 +1147,6 @@ def test_07_contradictory_evidence_is_exposed_and_supersession_is_explicit(tmp_p
         repo_root=tmp_path,
         recorded_at=EVAL,
         run_store=store,
-        acceptance_verifier=verifier,
         acceptance_receipt=new_receipt,
     )
     assert new["experience"]["state"] == "ACCEPTED"
@@ -1104,6 +1156,7 @@ def test_07_contradictory_evidence_is_exposed_and_supersession_is_explicit(tmp_p
         repo_root=tmp_path,
         tenant_id="tenant-a",
         retrieved_at=EVAL,
+        allow_test_acceptance=True,
     )
     assert [item["ref"] for item in supersede_query["items"]] == [
         f"experience:{new['experience']['experience_id']}"
@@ -1116,7 +1169,8 @@ def test_07_contradictory_evidence_is_exposed_and_supersession_is_explicit(tmp_p
     )
 
 
-def test_08_cross_tenant_isolation_for_runs_evidence_and_experience(tmp_path):
+def test_08_cross_tenant_isolation_for_runs_evidence_and_experience(tmp_path, monkeypatch):
+    set_acceptance_context(monkeypatch)
     store, first = start_run(tmp_path, tenant_id="tenant-a", key="tenant-run")
     run_id = first["durable_checkpoint"]["cognitive_run_id"]
     assert store.list_runs("tenant-b")["runs"] == []
@@ -1153,7 +1207,6 @@ def test_08_cross_tenant_isolation_for_runs_evidence_and_experience(tmp_path):
         repo_root=tmp_path,
         recorded_at=EVAL,
         run_store=store,
-        acceptance_verifier=verifier,
         acceptance_receipt=receipt_a,
     )
     assert accepted_a["experience"]["state"] == "ACCEPTED"
@@ -1178,7 +1231,6 @@ def test_08_cross_tenant_isolation_for_runs_evidence_and_experience(tmp_path):
         repo_root=tmp_path,
         recorded_at=EVAL,
         run_store=store,
-        acceptance_verifier=verifier,
         acceptance_receipt=receipt_b,
     )
     assert accepted_b["experience"]["state"] == "ACCEPTED"
@@ -1194,10 +1246,11 @@ def test_08_cross_tenant_isolation_for_runs_evidence_and_experience(tmp_path):
             repo_root=tmp_path,
             recorded_at=EVAL,
             run_store=store,
-            acceptance_verifier=verifier,
-            acceptance_receipt=receipt_a,
+                        acceptance_receipt=receipt_a,
         )
-    ledger_b = load_verified_experiences(tmp_path, tenant_id="tenant-b")
+    ledger_b = load_verified_experiences(
+        tmp_path, tenant_id="tenant-b", allow_test_acceptance=True
+    )
     assert ledger_b["trusted_count"] == 1
     ids_b = {
         candidate["metadata"]["experience_id"]
@@ -1235,6 +1288,7 @@ def test_08_cross_tenant_isolation_for_runs_evidence_and_experience(tmp_path):
         repo_root=tmp_path,
         tenant_id="tenant-a",
         retrieved_at=EVAL,
+        allow_test_acceptance=True,
     )
     assert [item["ref"] for item in own_query["items"]] == [
         f"experience:{accepted_a['experience']['experience_id']}"
@@ -1275,7 +1329,16 @@ def test_08_cross_tenant_isolation_for_runs_evidence_and_experience(tmp_path):
 def test_09_memory_continuity_retrieves_accepted_experience_in_separate_run(
     tmp_path, monkeypatch
 ):
+    set_acceptance_context(monkeypatch)
     monkeypatch.setattr(memory_retrieval_module, "REPO_ROOT", tmp_path)
+    real_retrieve = memory_retrieval_module.retrieve_memory
+
+    def fixture_retrieve(*args, **kwargs):
+        kwargs["allow_test_acceptance"] = True
+        return real_retrieve(*args, **kwargs)
+
+    monkeypatch.setattr(memory_retrieval_module, "retrieve_memory", fixture_retrieve)
+    monkeypatch.setattr(cognitive_planner_module, "retrieve_memory", fixture_retrieve)
     store = FileCognitiveRunStore(repo_root=tmp_path)
     verifier = TestAcceptanceVerifier()
     source_record = owner_verified_record(
@@ -1296,7 +1359,6 @@ def test_09_memory_continuity_retrieves_accepted_experience_in_separate_run(
         repo_root=tmp_path,
         recorded_at=EVAL,
         run_store=store,
-        acceptance_verifier=verifier,
         acceptance_receipt=receipt,
     )
     assert accepted["experience"]["state"] == "ACCEPTED"
@@ -1323,6 +1385,7 @@ def test_09_memory_continuity_retrieves_accepted_experience_in_separate_run(
         repo_root=tmp_path,
         tenant_id="tenant-a",
         retrieved_at=EVAL_LATER,
+        allow_test_acceptance=True,
     )
     assert [item["ref"] for item in entity_query["items"]] == [
         f"experience:{experience_id}"

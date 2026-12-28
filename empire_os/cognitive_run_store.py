@@ -25,7 +25,7 @@ persistence owner is claimed to be connected.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import errno
 import json
@@ -34,18 +34,23 @@ from pathlib import Path
 import re
 import tempfile
 from typing import Any, Mapping
+from uuid import uuid4
 
 STORE_SCHEMA_VERSION = "athena.cognitive_run_store.v1"
 CHECKPOINT_SCHEMA_VERSION = "athena.cognitive_checkpoint.v1"
 RESULT_SCHEMA_VERSION = "athena.cognitive_run_checkpoint_result.v1"
 RESUME_SCHEMA_VERSION = "athena.cognitive_run_resume.v1"
 LIST_SCHEMA_VERSION = "athena.cognitive_run_store_list.v1"
+STAGE_LEASE_SCHEMA_VERSION = "athena.cognitive_stage_lease_event.v1"
+STAGE_LEASE_RESULT_SCHEMA_VERSION = "athena.cognitive_stage_lease_result.v1"
+STAGE_LEASE_LIST_SCHEMA_VERSION = "athena.cognitive_stage_lease_list.v1"
 ENGINE_SCHEMA_VERSION = "athena.cognitive_run.v1"
 RUN_ID_PREFIX = "athena-crun:"
 RUN_ID_PATTERN = re.compile(r"^athena-crun:[0-9a-f]{32}$")
 ENGINE_RUN_ID_PATTERN = re.compile(r"^athena-run:[0-9a-f]{32}$")
 VERSION_FILE_PATTERN = re.compile(r"^v(\d{6})\.json$")
 RUN_DIR_PATTERN = re.compile(r"^run_[0-9a-f]{24}$")
+LEASE_ID_PATTERN = re.compile(r"^athena-lease:[0-9a-f]{32}$")
 VOLATILE_FINGERPRINT_KEYS = {
     "generated_at",
     "retrieved_at",
@@ -73,6 +78,16 @@ MAX_RECORD_BYTES = 1024 * 1024
 MAX_CHECKPOINT_BYTES = MAX_RECORD_BYTES + 64 * 1024
 MAX_CHECKPOINTS_PER_RUN = 128
 MAX_RETURNED_RUNS = 200
+MAX_LEASE_EVENTS_PER_LEASE = 200
+MAX_STAGE_LEASES_PER_RUN = 200
+MIN_LEASE_TTL_SECONDS = 30
+MAX_LEASE_TTL_SECONDS = 3600
+STAGE_LEASE_STATES = (
+    "ACTIVE",
+    "COMPLETED",
+    "ABANDONED",
+    "RECOVERY_REQUIRED",
+)
 MAX_STAGE_HISTORY = 2000
 MAX_LIFECYCLE_HISTORY = 512
 MAX_TEXT_LENGTH = 512
@@ -96,6 +111,26 @@ class CognitiveRunRecoveryRequired(CognitiveRunStoreError):
 
 class CognitiveRunRetired(CognitiveRunStoreError):
     """A run has been retired and accepts no more checkpoints."""
+
+
+class CognitiveRunStorageUnavailable(CognitiveRunStoreError):
+    """Canonical persistence owner is not configured or unreachable."""
+
+
+class CognitiveRunStorageError(CognitiveRunStoreError):
+    """Canonical persistence rejected or lost a write."""
+
+
+class StageLeaseConflict(CognitiveRunConflict):
+    """A stage lease is held, expired, completed or needs reconciliation."""
+
+
+class StageLeaseNotFound(CognitiveRunNotFound):
+    """The requested stage lease does not exist."""
+
+
+class StageLeaseExpired(CognitiveRunStoreError):
+    """A stage lease expired; only recovery ownership can reclaim it."""
 
 
 def _text(value: Any, field: str, *, max_length: int = MAX_TEXT_LENGTH) -> str:
@@ -157,6 +192,49 @@ def _version_number(value: Any, field: str, *, minimum: int = 1) -> int:
     ):
         raise CognitiveRunStoreError(f"{field}_invalid")
     return value
+
+
+def _lease_id(value: Any) -> str:
+    text = _text(value, "lease_id", max_length=64)
+    if LEASE_ID_PATTERN.fullmatch(text) is None:
+        raise CognitiveRunStoreError("lease_id_invalid")
+    return text
+
+
+def _lease_version(value: Any, field: str, *, minimum: int = 1) -> int:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or value < minimum
+        or value > MAX_LEASE_EVENTS_PER_LEASE
+    ):
+        raise CognitiveRunStoreError(f"{field}_invalid")
+    return value
+
+
+def _lease_ttl(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise CognitiveRunStoreError("lease_seconds_invalid")
+    if value < MIN_LEASE_TTL_SECONDS or value > MAX_LEASE_TTL_SECONDS:
+        raise CognitiveRunStoreError("lease_seconds_invalid")
+    return value
+
+
+def _shift_timestamp(value: str, seconds: int) -> str:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return (parsed + timedelta(seconds=seconds)).astimezone(timezone.utc).isoformat()
+
+
+def _after(left: str, right: str) -> bool:
+    return datetime.fromisoformat(left.replace("Z", "+00:00")) > datetime.fromisoformat(
+        right.replace("Z", "+00:00")
+    )
+
+
+def _at_or_before(left: str, right: str) -> bool:
+    return datetime.fromisoformat(left.replace("Z", "+00:00")) <= datetime.fromisoformat(
+        right.replace("Z", "+00:00")
+    )
 
 
 def _strip_volatile(value: Any) -> Any:
@@ -233,7 +311,15 @@ def write_immutable_json(path: Path, payload: Mapping[str, Any]) -> bool:
 
 
 class FileCognitiveRunStore:
-    """Tenant-scoped immutable checkpoint store for cognitive runs."""
+    """Tenant-scoped immutable checkpoint store for cognitive runs.
+
+    This is an explicit local development/test adapter, not the canonical
+    production persistence owner. Use ``EmpireDbCognitiveRunStore`` with the
+    dedicated EmpireDB role for production persistence.
+    """
+
+    persistence_backend = "local_file_development_adapter"
+    production_persistence = False
 
     def __init__(
         self,
@@ -609,6 +695,683 @@ class FileCognitiveRunStore:
             chain.append(checkpoint)
         return chain
 
+    def _lease_dir(
+        self,
+        tenant_id: str,
+        cognitive_run_id: str,
+        lease_id: str,
+    ) -> Path:
+        lease = _lease_id(lease_id)
+        token = sha256(lease.encode("utf-8")).hexdigest()[:24]
+        return self._run_dir(tenant_id, cognitive_run_id) / "leases" / f"lease_{token}"
+
+    @staticmethod
+    def _validate_lease_event(
+        payload: Any,
+        *,
+        tenant_id: str,
+        cognitive_run_id: str,
+        lease_id: str,
+        expected_version: int,
+    ) -> dict[str, Any]:
+        if not isinstance(payload, Mapping):
+            raise CognitiveRunStoreError("stage_lease_event_invalid")
+        if payload.get("schema_version") != STAGE_LEASE_SCHEMA_VERSION:
+            raise CognitiveRunStoreError("stage_lease_event_schema_mismatch")
+        if payload.get("tenant_id") != tenant_id:
+            raise CognitiveRunStoreError("stage_lease_tenant_mismatch")
+        if payload.get("cognitive_run_id") != cognitive_run_id:
+            raise CognitiveRunStoreError("stage_lease_run_id_mismatch")
+        if payload.get("lease_id") != lease_id:
+            raise CognitiveRunStoreError("stage_lease_id_mismatch")
+        version = payload.get("lease_version")
+        if (
+            isinstance(version, bool)
+            or not isinstance(version, int)
+            or version != expected_version
+        ):
+            raise CognitiveRunStoreError("stage_lease_version_mismatch")
+        digest = payload.get("event_digest")
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise CognitiveRunStoreError("stage_lease_event_digest_missing")
+        body = {key: value for key, value in payload.items() if key != "event_digest"}
+        if _digest(body) != digest:
+            raise CognitiveRunStoreError("stage_lease_event_digest_mismatch")
+        previous = payload.get("previous_event_digest")
+        if expected_version == 1:
+            if previous is not None:
+                raise CognitiveRunStoreError("stage_lease_chain_start_invalid")
+        elif not isinstance(previous, str) or len(previous) != 64:
+            raise CognitiveRunStoreError("stage_lease_previous_digest_invalid")
+        status = payload.get("status")
+        if status not in STAGE_LEASE_STATES:
+            raise CognitiveRunStoreError("stage_lease_status_invalid")
+        _text(payload.get("stage"), "stage", max_length=64)
+        _text(payload.get("worker_id"), "worker_id", max_length=256)
+        _aware_timestamp(payload.get("recorded_at"), "recorded_at")
+        _aware_timestamp(payload.get("acquired_at"), "acquired_at")
+        stage_digest = payload.get("stage_digest")
+        if not isinstance(stage_digest, str) or len(stage_digest) != 64:
+            raise CognitiveRunStoreError("stage_lease_stage_digest_invalid")
+        _version_number(payload.get("checkpoint_version"), "checkpoint_version")
+        _lease_ttl(payload.get("lease_ttl_seconds"))
+        if payload.get("execution_authority") != "none":
+            raise CognitiveRunStoreError("stage_lease_authority_invalid")
+        expires_at = payload.get("expires_at")
+        if expires_at is not None:
+            _aware_timestamp(expires_at, "expires_at")
+        if status == "ACTIVE":
+            _aware_timestamp(expires_at, "expires_at")
+            _aware_timestamp(payload.get("heartbeat_at"), "heartbeat_at")
+        if status == "COMPLETED":
+            _aware_timestamp(payload.get("completed_at"), "completed_at")
+        recovery_owner = payload.get("recovery_owner")
+        if status in {"ABANDONED", "RECOVERY_REQUIRED"}:
+            _text(recovery_owner, "recovery_owner", max_length=256)
+        elif recovery_owner is not None:
+            _text(recovery_owner, "recovery_owner", max_length=256)
+        return dict(payload)
+
+    def _read_lease_event_file(
+        self,
+        path: Path,
+        *,
+        tenant_id: str,
+        cognitive_run_id: str,
+        lease_id: str,
+        expected_version: int,
+    ) -> dict[str, Any]:
+        if path.is_symlink() or not path.is_file():
+            raise CognitiveRunStoreError("stage_lease_file_invalid")
+        try:
+            if path.stat().st_size > MAX_CHECKPOINT_BYTES:
+                raise CognitiveRunStoreError("stage_lease_event_size_limit_exceeded")
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, ValueError):
+            raise CognitiveRunStoreError("stage_lease_event_invalid") from None
+        return self._validate_lease_event(
+            payload,
+            tenant_id=tenant_id,
+            cognitive_run_id=cognitive_run_id,
+            lease_id=lease_id,
+            expected_version=expected_version,
+        )
+
+    def _validate_lease_event_chain(
+        self,
+        events: list[dict[str, Any]],
+        *,
+        tenant_id: str,
+        cognitive_run_id: str,
+    ) -> list[dict[str, Any]]:
+        grouped: dict[str, list[dict[str, Any]]] = {}
+        for event in events:
+            if not isinstance(event, Mapping):
+                raise CognitiveRunStoreError("stage_lease_event_invalid")
+            lease_id = _lease_id(event.get("lease_id"))
+            grouped.setdefault(lease_id, []).append(dict(event))
+        if len(grouped) > MAX_STAGE_LEASES_PER_RUN:
+            raise CognitiveRunStoreError("stage_lease_retention_limit_exceeded")
+        ordered: list[dict[str, Any]] = []
+        for lease_id in sorted(grouped):
+            chain = sorted(
+                grouped[lease_id],
+                key=lambda row: int(row.get("lease_version", 0)),
+            )
+            versions = [row.get("lease_version") for row in chain]
+            if versions != list(range(1, len(chain) + 1)):
+                raise CognitiveRunStoreError("stage_lease_chain_gap")
+            if len(chain) > MAX_LEASE_EVENTS_PER_LEASE:
+                raise CognitiveRunStoreError("stage_lease_retention_limit_exceeded")
+            validated: list[dict[str, Any]] = []
+            for index, row in enumerate(chain, start=1):
+                event = self._validate_lease_event(
+                    row,
+                    tenant_id=tenant_id,
+                    cognitive_run_id=cognitive_run_id,
+                    lease_id=lease_id,
+                    expected_version=index,
+                )
+                if validated:
+                    previous = validated[-1]
+                    if event["previous_event_digest"] != previous["event_digest"]:
+                        raise CognitiveRunStoreError("stage_lease_chain_digest_mismatch")
+                    if previous["status"] != "ACTIVE":
+                        raise CognitiveRunStoreError("stage_lease_terminal_state_extended")
+                    for field in (
+                        "stage",
+                        "worker_id",
+                        "stage_digest",
+                        "acquired_at",
+                        "checkpoint_version",
+                    ):
+                        if event[field] != previous[field]:
+                            raise CognitiveRunStoreError("stage_lease_chain_field_rewritten")
+                validated.append(event)
+            ordered.extend(validated)
+        return ordered
+
+    def _load_all_lease_events(
+        self, tenant_id: str, cognitive_run_id: str
+    ) -> list[dict[str, Any]]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        if self.base_path.is_symlink():
+            raise CognitiveRunStoreError("run_store_symlink_not_allowed")
+        run_dir = self._run_dir(tenant, run_id)
+        if not run_dir.is_dir():
+            raise CognitiveRunNotFound("cognitive_run_not_found")
+        leases_dir = run_dir / "leases"
+        if leases_dir.is_symlink():
+            raise CognitiveRunStoreError("stage_lease_directory_symlink_not_allowed")
+        if not leases_dir.is_dir():
+            return []
+        events: list[dict[str, Any]] = []
+        for lease_dir in sorted(leases_dir.iterdir(), key=lambda item: item.name):
+            if lease_dir.is_symlink() or not lease_dir.is_dir():
+                if lease_dir.is_symlink():
+                    raise CognitiveRunStoreError("stage_lease_symlink_not_allowed")
+                continue
+            version_files = []
+            for entry in lease_dir.iterdir():
+                if entry.is_symlink():
+                    raise CognitiveRunStoreError("stage_lease_symlink_not_allowed")
+                match = VERSION_FILE_PATTERN.fullmatch(entry.name)
+                if match is not None:
+                    version_files.append(entry)
+            if not version_files:
+                continue
+            version_files.sort(key=lambda item: item.name)
+            try:
+                sample = json.loads(version_files[0].read_text(encoding="utf-8"))
+            except (OSError, UnicodeError, ValueError):
+                raise CognitiveRunStoreError("stage_lease_event_invalid") from None
+            if not isinstance(sample, Mapping):
+                raise CognitiveRunStoreError("stage_lease_event_invalid")
+            lease_id = _lease_id(sample.get("lease_id"))
+            for expected_version, path in enumerate(version_files, start=1):
+                events.append(
+                    self._read_lease_event_file(
+                        path,
+                        tenant_id=tenant,
+                        cognitive_run_id=run_id,
+                        lease_id=lease_id,
+                        expected_version=expected_version,
+                    )
+                )
+        return self._validate_lease_event_chain(
+            events, tenant_id=tenant, cognitive_run_id=run_id
+        )
+
+    def _persist_lease_event(
+        self,
+        *,
+        tenant_id: str,
+        cognitive_run_id: str,
+        lease_id: str,
+        expected_version: int,
+        event: Mapping[str, Any],
+    ) -> tuple[bool, dict[str, Any]]:
+        lease = _lease_id(lease_id)
+        version = _lease_version(expected_version, "expected_lease_version", minimum=0) + 1
+        _lease_version(version, "lease_version")
+        self._validate_lease_event(
+            event,
+            tenant_id=tenant_id,
+            cognitive_run_id=cognitive_run_id,
+            lease_id=lease,
+            expected_version=version,
+        )
+        path = self._lease_dir(tenant_id, cognitive_run_id, lease) / (
+            f"v{version:06d}.json"
+        )
+        created = write_immutable_json(path, event)
+        if created:
+            return True, dict(event)
+        existing = self._read_lease_event_file(
+            path,
+            tenant_id=tenant_id,
+            cognitive_run_id=cognitive_run_id,
+            lease_id=lease,
+            expected_version=version,
+        )
+        if existing["event_digest"] == event.get("event_digest"):
+            return False, existing
+        raise StageLeaseConflict("stage_lease_version_conflict")
+
+    @staticmethod
+    def _latest_lease_events(
+        events: list[dict[str, Any]],
+    ) -> dict[str, dict[str, Any]]:
+        latest: dict[str, dict[str, Any]] = {}
+        for event in events:
+            latest[event["lease_id"]] = event
+        return latest
+
+    @staticmethod
+    def _lease_result(
+        event: Mapping[str, Any], *, created: bool
+    ) -> dict[str, Any]:
+        return {
+            "schema_version": STAGE_LEASE_RESULT_SCHEMA_VERSION,
+            "created": created,
+            "idempotent_replay": not created,
+            "lease": dict(event),
+            "execution_authority": "none",
+        }
+
+    @staticmethod
+    def _stage_reconciled_not_completed(
+        checkpoint: Mapping[str, Any], stage: str, after_time: str
+    ) -> bool:
+        for row in checkpoint.get("lifecycle_history") or []:
+            if not isinstance(row, Mapping):
+                continue
+            if (
+                row.get("event") == "INTERRUPTION_RECONCILED"
+                and row.get("stage") == stage
+                and row.get("resolution") == "CONFIRMED_NOT_COMPLETED"
+                and isinstance(row.get("recorded_at"), str)
+                and _after(row["recorded_at"], after_time)
+            ):
+                return True
+        return False
+
+    @staticmethod
+    def _stage_reconciled_after(
+        checkpoint: Mapping[str, Any], stage: str, after_time: str
+    ) -> bool:
+        for row in checkpoint.get("lifecycle_history") or []:
+            if not isinstance(row, Mapping):
+                continue
+            if (
+                row.get("event") == "INTERRUPTION_RECONCILED"
+                and row.get("stage") == stage
+                and isinstance(row.get("recorded_at"), str)
+                and _after(row["recorded_at"], after_time)
+            ):
+                return True
+        return False
+
+    @staticmethod
+    def _stage_confirmed_completed(
+        checkpoint: Mapping[str, Any], stage: str
+    ) -> bool:
+        for row in checkpoint.get("lifecycle_history") or []:
+            if not isinstance(row, Mapping):
+                continue
+            if (
+                row.get("event") == "INTERRUPTION_RECONCILED"
+                and row.get("stage") == stage
+                and row.get("resolution") == "CONFIRMED_COMPLETED"
+            ):
+                return True
+        return False
+
+    def begin_stage(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        *,
+        stage: str,
+        worker_id: str,
+        lease_seconds: int = 300,
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        """Record a durable stage intent and acquire an exclusive stage lease."""
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        stage_name = _text(stage, "stage", max_length=64)
+        worker = _text(worker_id, "worker_id", max_length=256)
+        ttl = _lease_ttl(lease_seconds)
+        timestamp = self._now(recorded_at)
+        latest = self.load_latest(run_id, tenant)
+        if latest["lifecycle_state"] == "RETIRED":
+            raise CognitiveRunRetired("cognitive_run_retired")
+        if latest["lifecycle_state"] == "RECOVERY_REQUIRED":
+            raise CognitiveRunRecoveryRequired("cognitive_run_recovery_required")
+        stages = latest["engine_record"].get("stages") or []
+        stage_rows = [
+            row for row in stages
+            if isinstance(row, Mapping) and row.get("stage") == stage_name
+        ]
+        if not stage_rows:
+            raise CognitiveRunStoreError("stage_not_found")
+        if all(row.get("status") == "COMPLETED" for row in stage_rows):
+            raise StageLeaseConflict("stage_already_completed")
+        if self._stage_confirmed_completed(latest, stage_name):
+            raise StageLeaseConflict("stage_confirmed_completed")
+        events = self._load_all_lease_events(tenant, run_id)
+        latest_leases = self._latest_lease_events(events)
+        stage_leases = [
+            event for event in latest_leases.values()
+            if event["stage"] == stage_name
+        ]
+        for event in stage_leases:
+            if event["status"] == "COMPLETED":
+                raise StageLeaseConflict("stage_already_completed")
+            if event["status"] == "ACTIVE":
+                if _at_or_before(event["expires_at"], timestamp):
+                    raise StageLeaseConflict("stage_lease_expired_requires_recovery")
+                raise StageLeaseConflict("stage_lease_conflict")
+            if event["status"] in {"ABANDONED", "RECOVERY_REQUIRED"}:
+                if not self._stage_reconciled_not_completed(
+                    latest, stage_name, event["recorded_at"]
+                ):
+                    raise StageLeaseConflict("stage_recovery_required")
+        lease_id = f"athena-lease:{uuid4().hex}"
+        stage_row = stage_rows[-1]
+        stage_digest = _digest({
+            "stage": stage_name,
+            "status": stage_row.get("status"),
+            "engine_run_revision": latest["engine_run_revision"],
+            "checkpoint_version": latest["checkpoint_version"],
+        })
+        event: dict[str, Any] = {
+            "schema_version": STAGE_LEASE_SCHEMA_VERSION,
+            "tenant_id": tenant,
+            "cognitive_run_id": run_id,
+            "lease_id": lease_id,
+            "lease_version": 1,
+            "previous_event_digest": None,
+            "stage": stage_name,
+            "stage_digest": stage_digest,
+            "worker_id": worker,
+            "status": "ACTIVE",
+            "checkpoint_version": latest["checkpoint_version"],
+            "acquired_at": timestamp,
+            "recorded_at": timestamp,
+            "heartbeat_at": timestamp,
+            "expires_at": _shift_timestamp(timestamp, ttl),
+            "lease_ttl_seconds": ttl,
+            "execution_authority": "none",
+        }
+        event["event_digest"] = _digest(event)
+        created, stored = self._persist_lease_event(
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            lease_id=lease_id,
+            expected_version=0,
+            event=event,
+        )
+        return self._lease_result(stored, created=created)
+
+    def _owned_active_lease(
+        self,
+        *,
+        cognitive_run_id: str,
+        tenant_id: str,
+        lease_id: str,
+        worker_id: str,
+        expected_lease_version: int,
+    ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        lease = _lease_id(lease_id)
+        worker = _text(worker_id, "worker_id", max_length=256)
+        expected = _lease_version(expected_lease_version, "expected_lease_version")
+        latest = self.load_latest(run_id, tenant)
+        events = self._load_all_lease_events(tenant, run_id)
+        chain = [event for event in events if event["lease_id"] == lease]
+        if not chain:
+            raise StageLeaseNotFound("stage_lease_not_found")
+        current = chain[-1]
+        if current["lease_version"] != expected:
+            raise StageLeaseConflict("stale_stage_lease_version")
+        if current["status"] != "ACTIVE":
+            raise StageLeaseConflict("stage_lease_not_active")
+        if current["worker_id"] != worker:
+            raise StageLeaseConflict("stage_lease_owner_mismatch")
+        return latest, current, chain
+
+    def heartbeat_stage(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        lease_id: str,
+        *,
+        worker_id: str,
+        expected_lease_version: int,
+        lease_seconds: int = 300,
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        lease = _lease_id(lease_id)
+        worker = _text(worker_id, "worker_id", max_length=256)
+        ttl = _lease_ttl(lease_seconds)
+        timestamp = self._now(recorded_at)
+        latest, current, _ = self._owned_active_lease(
+            cognitive_run_id=run_id,
+            tenant_id=tenant,
+            lease_id=lease,
+            worker_id=worker,
+            expected_lease_version=expected_lease_version,
+        )
+        if latest["lifecycle_state"] in {"RETIRED", "RECOVERY_REQUIRED"}:
+            raise StageLeaseConflict("stage_lease_run_unavailable")
+        if _at_or_before(current["expires_at"], timestamp):
+            raise StageLeaseExpired("stage_lease_expired")
+        new_expiry = _shift_timestamp(timestamp, ttl)
+        if _after(current["expires_at"], new_expiry):
+            new_expiry = current["expires_at"]
+        event: dict[str, Any] = {
+            "schema_version": STAGE_LEASE_SCHEMA_VERSION,
+            "tenant_id": tenant,
+            "cognitive_run_id": run_id,
+            "lease_id": lease,
+            "lease_version": current["lease_version"] + 1,
+            "previous_event_digest": current["event_digest"],
+            "stage": current["stage"],
+            "stage_digest": current["stage_digest"],
+            "worker_id": worker,
+            "status": "ACTIVE",
+            "checkpoint_version": current["checkpoint_version"],
+            "acquired_at": current["acquired_at"],
+            "recorded_at": timestamp,
+            "heartbeat_at": timestamp,
+            "expires_at": new_expiry,
+            "lease_ttl_seconds": ttl,
+            "execution_authority": "none",
+        }
+        event["event_digest"] = _digest(event)
+        created, stored = self._persist_lease_event(
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            lease_id=lease,
+            expected_version=current["lease_version"],
+            event=event,
+        )
+        return self._lease_result(stored, created=created)
+
+    def complete_stage(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        lease_id: str,
+        *,
+        worker_id: str,
+        expected_lease_version: int,
+        outcome_ref: str | None = None,
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        lease = _lease_id(lease_id)
+        worker = _text(worker_id, "worker_id", max_length=256)
+        timestamp = self._now(recorded_at)
+        outcome = (
+            _text(outcome_ref, "outcome_ref", max_length=512)
+            if outcome_ref is not None
+            else None
+        )
+        latest, current, _ = self._owned_active_lease(
+            cognitive_run_id=run_id,
+            tenant_id=tenant,
+            lease_id=lease,
+            worker_id=worker,
+            expected_lease_version=expected_lease_version,
+        )
+        if latest["lifecycle_state"] in {"RETIRED", "RECOVERY_REQUIRED"}:
+            raise StageLeaseConflict("stage_lease_run_unavailable")
+        if _at_or_before(current["expires_at"], timestamp):
+            raise StageLeaseExpired("stage_lease_expired")
+        event: dict[str, Any] = {
+            "schema_version": STAGE_LEASE_SCHEMA_VERSION,
+            "tenant_id": tenant,
+            "cognitive_run_id": run_id,
+            "lease_id": lease,
+            "lease_version": current["lease_version"] + 1,
+            "previous_event_digest": current["event_digest"],
+            "stage": current["stage"],
+            "stage_digest": current["stage_digest"],
+            "worker_id": worker,
+            "status": "COMPLETED",
+            "checkpoint_version": current["checkpoint_version"],
+            "acquired_at": current["acquired_at"],
+            "recorded_at": timestamp,
+            "heartbeat_at": timestamp,
+            "completed_at": timestamp,
+            "expires_at": current["expires_at"],
+            "lease_ttl_seconds": current["lease_ttl_seconds"],
+            "outcome_ref": outcome,
+            "execution_authority": "none",
+        }
+        event["event_digest"] = _digest(event)
+        created, stored = self._persist_lease_event(
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            lease_id=lease,
+            expected_version=current["lease_version"],
+            event=event,
+        )
+        return self._lease_result(stored, created=created)
+
+    def reclaim_expired_stage(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        lease_id: str,
+        *,
+        recovery_owner: str,
+        expected_lease_version: int,
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        """Assign recovery ownership for an expired active stage lease."""
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        lease = _lease_id(lease_id)
+        owner = _text(recovery_owner, "recovery_owner", max_length=256)
+        timestamp = self._now(recorded_at)
+        latest = self.load_latest(run_id, tenant)
+        if latest["lifecycle_state"] == "RETIRED":
+            raise CognitiveRunRetired("cognitive_run_retired")
+        events = self._load_all_lease_events(tenant, run_id)
+        chain = [event for event in events if event["lease_id"] == lease]
+        if not chain:
+            raise StageLeaseNotFound("stage_lease_not_found")
+        current = chain[-1]
+        expected = _lease_version(expected_lease_version, "expected_lease_version")
+        if current["lease_version"] != expected:
+            raise StageLeaseConflict("stale_stage_lease_version")
+        if current["status"] != "ACTIVE":
+            raise StageLeaseConflict("stage_lease_not_active")
+        if _after(current["expires_at"], timestamp):
+            raise StageLeaseConflict("stage_lease_not_expired")
+        event: dict[str, Any] = {
+            "schema_version": STAGE_LEASE_SCHEMA_VERSION,
+            "tenant_id": tenant,
+            "cognitive_run_id": run_id,
+            "lease_id": lease,
+            "lease_version": current["lease_version"] + 1,
+            "previous_event_digest": current["event_digest"],
+            "stage": current["stage"],
+            "stage_digest": current["stage_digest"],
+            "worker_id": current["worker_id"],
+            "status": "RECOVERY_REQUIRED",
+            "checkpoint_version": current["checkpoint_version"],
+            "acquired_at": current["acquired_at"],
+            "recorded_at": timestamp,
+            "heartbeat_at": current.get("heartbeat_at"),
+            "expires_at": current["expires_at"],
+            "lease_ttl_seconds": current["lease_ttl_seconds"],
+            "recovery_owner": owner,
+            "reason": "stage_lease_expired",
+            "execution_authority": "none",
+        }
+        event["event_digest"] = _digest(event)
+        created, stored = self._persist_lease_event(
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            lease_id=lease,
+            expected_version=current["lease_version"],
+            event=event,
+        )
+        transition = self.mark_interrupted(
+            run_id,
+            tenant,
+            latest["checkpoint_version"],
+            stage=current["stage"],
+            reason="stage_lease_expired",
+            recovery_owner=owner,
+            recorded_at=timestamp,
+        )
+        result = self._lease_result(stored, created=created)
+        result["run_checkpoint"] = transition["checkpoint"]
+        result["run_lifecycle_state"] = "RECOVERY_REQUIRED"
+        return result
+
+    def list_stage_leases(
+        self,
+        tenant_id: str,
+        cognitive_run_id: str | None = None,
+        *,
+        now: str | None = None,
+    ) -> dict[str, Any]:
+        tenant = _tenant(tenant_id)
+        checked_at = self._now(now)
+        run_ids: list[str] = []
+        if cognitive_run_id is not None:
+            run_id = _run_id(cognitive_run_id)
+            self.load_latest(run_id, tenant)
+            run_ids = [run_id]
+        else:
+            listed = self.list_runs(tenant)
+            run_ids = [row["cognitive_run_id"] for row in listed["runs"]]
+        leases: list[dict[str, Any]] = []
+        for run_id in run_ids:
+            events = self._load_all_lease_events(tenant, run_id)
+            latest_checkpoint = self.load_latest(run_id, tenant)
+            for event in self._latest_lease_events(events).values():
+                expired = (
+                    event["status"] == "ACTIVE"
+                    and _at_or_before(event["expires_at"], checked_at)
+                )
+                reconciled = self._stage_reconciled_after(
+                    latest_checkpoint, event["stage"], event["recorded_at"]
+                )
+                leases.append({
+                    **dict(event),
+                    "expired": expired,
+                    "reconciled": reconciled,
+                    "abandoned": (
+                        expired
+                        or event["status"] in {"ABANDONED", "RECOVERY_REQUIRED"}
+                    )
+                    and not reconciled,
+                    "recovery_owner": event.get("recovery_owner"),
+                })
+        leases.sort(key=lambda row: (row["cognitive_run_id"], row["lease_id"]))
+        return {
+            "schema_version": STAGE_LEASE_LIST_SCHEMA_VERSION,
+            "tenant_id": tenant,
+            "checked_at": checked_at,
+            "leases": leases,
+            "abandoned_count": sum(1 for row in leases if row["abandoned"]),
+            "read_only": True,
+            "execution_authority": "none",
+        }
+
     def _result(
         self,
         checkpoint: Mapping[str, Any],
@@ -959,6 +1722,7 @@ class FileCognitiveRunStore:
         *,
         stage: str,
         reason: str = "process_interrupted",
+        recovery_owner: str | None = None,
         recorded_at: str | None = None,
     ) -> dict[str, Any]:
         tenant = _tenant(tenant_id)
@@ -966,6 +1730,11 @@ class FileCognitiveRunStore:
         expected = _version_number(expected_version, "expected_version", minimum=1)
         stage_name = _text(stage, "stage", max_length=64)
         reason_text = _text(reason, "reason", max_length=256)
+        owner = (
+            _text(recovery_owner, "recovery_owner", max_length=256)
+            if recovery_owner is not None
+            else None
+        )
         timestamp = self._now(recorded_at)
         chain = self._read_chain(tenant, run_id)
         latest = chain[-1]
@@ -989,6 +1758,7 @@ class FileCognitiveRunStore:
             "interrupted_stage": stage_name,
             "stage_completion_known": False,
             "reason": reason_text,
+            "recovery_owner": owner,
             "recorded_at": timestamp,
             "requires_evidence_for_resolution": True,
             "previous_lifecycle_state": latest["lifecycle_state"],

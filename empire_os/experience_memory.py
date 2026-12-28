@@ -13,6 +13,10 @@ represented as integrated.
 
 Promotion rules:
 
+- Acceptance context (verifier, environment and clock) is resolved only from the
+  trusted authority boundary in ``athena_acceptance_authority``; callers cannot
+  supply a verifier, test environment or checkpoint binding. Test-only accepted
+  records are excluded from production retrieval by default.
 - A candidate is always evaluated deterministically and every outcome (accepted,
   rejected, contradicted, incomplete) is auditable.
 - Only an existing-owner verification decision (owner-collected independent
@@ -37,7 +41,10 @@ import json
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from empire_os.cognitive_run_store import write_immutable_json
+from empire_os.athena_acceptance_authority import resolve_acceptance_context
+from empire_os.cognitive_run_store import FileCognitiveRunStore, write_immutable_json
+
+_resolve_acceptance_context = resolve_acceptance_context
 
 SCHEMA_VERSION = "athena.experience_record.v1"
 LEDGER_SCHEMA_VERSION = "athena.experience_ledger.v1"
@@ -131,6 +138,12 @@ def _now(value: str | None) -> str:
     return parsed.astimezone(timezone.utc).isoformat()
 
 
+def _after(left: str, right: str) -> bool:
+    return datetime.fromisoformat(left.replace("Z", "+00:00")) > datetime.fromisoformat(
+        right.replace("Z", "+00:00")
+    )
+
+
 def _root(repo_root: str | Path | None, ledger_root: str | Path | None) -> Path:
     if ledger_root is not None:
         return Path(ledger_root)
@@ -181,6 +194,9 @@ def acceptance_binding_digest(
     outcome_ref: str,
     outcome_status: str,
     decision: Mapping[str, Any] | None,
+    cognitive_run_id: str | None = None,
+    checkpoint_version: int | None = None,
+    checkpoint_digest: str | None = None,
 ) -> str:
     """Digest bound by an authoritative acceptance receipt."""
     return _digest({
@@ -192,6 +208,9 @@ def acceptance_binding_digest(
         "decision_digest": (
             _digest(decision) if isinstance(decision, Mapping) else None
         ),
+        "cognitive_run_id": cognitive_run_id,
+        "checkpoint_version": checkpoint_version,
+        "checkpoint_digest": checkpoint_digest,
     })
 
 
@@ -365,13 +384,19 @@ def _evaluate_authoritative_acceptance(
     acceptance_verifier: Any | None,
     acceptance_receipt: Mapping[str, Any] | None,
     checkpoint_binding: Mapping[str, Any] | None,
+    acceptance_environment: str = "production",
+    acceptance_now: str | None = None,
 ) -> dict[str, Any]:
-    """Verify a durable-run binding and an authoritative acceptance receipt.
-
-    Without a verified durable checkpoint binding and a configured acceptance
-    verifier that validates a tenant/binding-bound receipt, promotion stays
-    pending or is rejected; it is never silently trusted.
-    """
+    """Verify a run-bound checkpoint lineage and acceptance receipt."""
+    binding_fields: dict[str, Any] = {}
+    if isinstance(checkpoint_binding, Mapping) and (
+        checkpoint_binding.get("verified") is True
+    ):
+        binding_fields = {
+            "cognitive_run_id": checkpoint_binding.get("cognitive_run_id"),
+            "checkpoint_version": checkpoint_binding.get("checkpoint_version"),
+            "checkpoint_digest": checkpoint_binding.get("checkpoint_digest"),
+        }
     binding = acceptance_binding_digest(
         tenant_id=tenant_id,
         task_id=task_id,
@@ -379,6 +404,7 @@ def _evaluate_authoritative_acceptance(
         outcome_ref=outcome_ref,
         outcome_status=outcome_status,
         decision=decision,
+        **binding_fields,
     )
     base = {
         "status": "REJECTED",
@@ -389,9 +415,20 @@ def _evaluate_authoritative_acceptance(
         "accepted_by": None,
         "acceptance_authentication_source": None,
         "acceptance_receipt_digest": None,
+        "receipt_id": None,
+        "verifier_id": None,
+        "authority_owner": None,
     }
     if not isinstance(checkpoint_binding, Mapping) or (
         checkpoint_binding.get("verified") is not True
+        or checkpoint_binding.get("tenant_id") != tenant_id
+        or not isinstance(checkpoint_binding.get("cognitive_run_id"), str)
+        or not checkpoint_binding["cognitive_run_id"].strip()
+        or isinstance(checkpoint_binding.get("checkpoint_version"), bool)
+        or not isinstance(checkpoint_binding.get("checkpoint_version"), int)
+        or checkpoint_binding["checkpoint_version"] < 1
+        or not isinstance(checkpoint_binding.get("checkpoint_digest"), str)
+        or len(checkpoint_binding["checkpoint_digest"]) != 64
     ):
         return {
             **base,
@@ -419,14 +456,52 @@ def _evaluate_authoritative_acceptance(
             "acceptance_ref",
             max_length=512,
         )
+        verifier_id = _text(
+            acceptance_receipt.get("verifier_id"),
+            "acceptance_verifier_id",
+            max_length=256,
+        )
+        receipt_id = _text(
+            acceptance_receipt.get("receipt_id"),
+            "acceptance_receipt_id",
+            max_length=256,
+        )
+        issued_at = _now(acceptance_receipt.get("issued_at"))
+        expires_at = _now(acceptance_receipt.get("expires_at"))
+        checked_at = _now(acceptance_now)
     except ValueError:
         return {
             **base,
             "blockers": ["authoritative_acceptance_receipt_invalid"],
         }
+    if not _after(expires_at, issued_at) or not (_after(checked_at, issued_at) or checked_at == issued_at) or not (_after(expires_at, checked_at)):
+        return {
+            **base,
+            "blockers": ["authoritative_acceptance_receipt_outside_validity_window"],
+            "receipt_id": receipt_id,
+            "verifier_id": verifier_id,
+            "authority_owner": receipt_owner,
+        }
+    binding = acceptance_binding_digest(
+        tenant_id=tenant_id,
+        task_id=task_id,
+        plan_digest=plan_digest,
+        outcome_ref=outcome_ref,
+        outcome_status=outcome_status,
+        decision=decision,
+        cognitive_run_id=checkpoint_binding["cognitive_run_id"],
+        checkpoint_version=checkpoint_binding["checkpoint_version"],
+        checkpoint_digest=checkpoint_binding["checkpoint_digest"],
+    )
     if (
         acceptance_receipt.get("schema_version") != ACCEPTANCE_RECEIPT_SCHEMA
         or acceptance_receipt.get("tenant_id") != tenant_id
+        or acceptance_receipt.get("task_id") != task_id
+        or acceptance_receipt.get("cognitive_run_id") != checkpoint_binding["cognitive_run_id"]
+        or acceptance_receipt.get("checkpoint_version") != checkpoint_binding["checkpoint_version"]
+        or acceptance_receipt.get("checkpoint_digest") != checkpoint_binding["checkpoint_digest"]
+        or acceptance_receipt.get("outcome_ref") != outcome_ref
+        or acceptance_receipt.get("outcome_status") != outcome_status
         or acceptance_receipt.get("accepted") is not True
         or acceptance_receipt.get("execution_authority") != "none"
         or acceptance_receipt.get("synthetic") is True
@@ -434,22 +509,65 @@ def _evaluate_authoritative_acceptance(
     ):
         return {
             **base,
+            "binding_digest": binding,
             "blockers": ["authoritative_acceptance_receipt_invalid"],
+            "receipt_id": receipt_id,
+            "verifier_id": verifier_id,
+            "authority_owner": receipt_owner,
         }
     if acceptance_verifier is None:
         return {
             **base,
             "status": "PENDING",
+            "binding_digest": binding,
             "blockers": ["authoritative_acceptance_owner_not_configured"],
             "acceptance_ref": receipt_ref,
             "accepted_by": receipt_owner,
+            "receipt_id": receipt_id,
+            "verifier_id": verifier_id,
+            "authority_owner": receipt_owner,
+        }
+    configured_verifier_id = getattr(acceptance_verifier, "verifier_id", None)
+    configured_authority = getattr(acceptance_verifier, "acceptance_authority", None)
+    verifier_source = getattr(acceptance_verifier, "source", None)
+    test_only = bool(getattr(acceptance_verifier, "test_only", False))
+    if not isinstance(configured_verifier_id, str) or not configured_verifier_id.strip():
+        configured_verifier_id = None
+    if not isinstance(configured_authority, str) or not configured_authority.strip():
+        configured_authority = None
+    if configured_verifier_id != verifier_id or configured_authority != receipt_owner:
+        return {
+            **base,
+            "binding_digest": binding,
+            "blockers": ["authoritative_acceptance_verifier_identity_mismatch"],
+            "receipt_id": receipt_id,
+            "verifier_id": verifier_id,
+            "authority_owner": receipt_owner,
+        }
+    if (
+        acceptance_environment != "test"
+        and (
+            test_only
+            or str(verifier_source or "").lower().startswith(("test", "fixture"))
+        )
+    ):
+        return {
+            **base,
+            "binding_digest": binding,
+            "blockers": ["test_acceptance_verifier_not_production"],
+            "receipt_id": receipt_id,
+            "verifier_id": verifier_id,
+            "authority_owner": receipt_owner,
         }
     method = getattr(acceptance_verifier, "verify_acceptance", None)
     verify = method if callable(method) else acceptance_verifier
     if not callable(verify):
         return {
             **base,
+            "binding_digest": binding,
             "blockers": ["authoritative_acceptance_verifier_invalid"],
+            "receipt_id": receipt_id,
+            "verifier_id": verifier_id,
         }
     try:
         verified = verify(
@@ -461,19 +579,29 @@ def _evaluate_authoritative_acceptance(
         return {
             **base,
             "status": "PENDING",
+            "binding_digest": binding,
             "blockers": ["authoritative_acceptance_verification_unavailable"],
             "acceptance_ref": receipt_ref,
             "accepted_by": receipt_owner,
+            "receipt_id": receipt_id,
+            "verifier_id": verifier_id,
+            "authority_owner": receipt_owner,
         }
     if not isinstance(verified, Mapping):
         return {
             **base,
+            "binding_digest": binding,
             "blockers": ["authoritative_acceptance_verification_invalid"],
+            "receipt_id": receipt_id,
+            "verifier_id": verifier_id,
         }
     if verified.get("verified") is not True:
         return {
             **base,
+            "binding_digest": binding,
             "blockers": ["authoritative_acceptance_verification_failed"],
+            "receipt_id": receipt_id,
+            "verifier_id": verifier_id,
         }
     try:
         verified_owner = _text(
@@ -491,15 +619,50 @@ def _evaluate_authoritative_acceptance(
             "acceptance_authentication_source",
             max_length=128,
         )
+        verified_verifier = _text(
+            verified.get("verifier_id"),
+            "acceptance_verifier_id",
+            max_length=256,
+        )
+        verified_authority = _text(
+            verified.get("acceptance_authority"),
+            "acceptance_authority",
+            max_length=256,
+        )
+        verified_checked_at = _now(verified.get("checked_at"))
     except ValueError:
         return {
             **base,
+            "binding_digest": binding,
             "blockers": ["authoritative_acceptance_verification_invalid"],
+            "receipt_id": receipt_id,
+            "verifier_id": verifier_id,
         }
-    if verified_owner != receipt_owner or verified_ref != receipt_ref:
+    if (
+        verified_owner != receipt_owner
+        or verified_ref != receipt_ref
+        or verified_verifier != verifier_id
+        or verified_authority != receipt_owner
+        or verified.get("receipt_authenticity_verified") is not True
+        or not (_after(verified_checked_at, issued_at) or verified_checked_at == issued_at)
+        or not _after(expires_at, verified_checked_at)
+    ):
         return {
             **base,
+            "binding_digest": binding,
             "blockers": ["authoritative_acceptance_verification_mismatch"],
+            "receipt_id": receipt_id,
+            "verifier_id": verifier_id,
+            "authority_owner": receipt_owner,
+        }
+    if acceptance_environment != "test" and source.lower().startswith(("test", "fixture")):
+        return {
+            **base,
+            "binding_digest": binding,
+            "blockers": ["test_acceptance_verifier_not_production"],
+            "receipt_id": receipt_id,
+            "verifier_id": verifier_id,
+            "authority_owner": receipt_owner,
         }
     return {
         **base,
@@ -509,6 +672,9 @@ def _evaluate_authoritative_acceptance(
         "accepted_by": verified_owner,
         "acceptance_authentication_source": source,
         "acceptance_receipt_digest": _digest(acceptance_receipt),
+        "receipt_id": receipt_id,
+        "verifier_id": verifier_id,
+        "authority_owner": verified_authority,
     }
 
 
@@ -568,6 +734,8 @@ def _base_review(
     acceptance_verifier: Any | None = None,
     acceptance_receipt: Mapping[str, Any] | None = None,
     checkpoint_binding: Mapping[str, Any] | None = None,
+    acceptance_environment: str = "production",
+    acceptance_now: str | None = None,
 ) -> dict[str, Any]:
     if not isinstance(candidate, Mapping):
         raise ValueError("experience_candidate_invalid")
@@ -664,6 +832,8 @@ def _base_review(
             acceptance_verifier=acceptance_verifier,
             acceptance_receipt=acceptance_receipt,
             checkpoint_binding=checkpoint_binding,
+            acceptance_environment=acceptance_environment,
+            acceptance_now=acceptance_now,
         )
         if acceptance_result["status"] == "ACCEPTED":
             state = "ACCEPTED"
@@ -676,6 +846,40 @@ def _base_review(
             blockers = sorted(set(acceptance_result["blockers"]))
 
     conflict_with: list[str] = []
+    if state == "ACCEPTED" and isinstance(acceptance_result, Mapping):
+        receipt_digest = acceptance_result.get("acceptance_receipt_digest")
+        receipt_id = acceptance_result.get("receipt_id")
+        candidate_content = _content_from_candidate(candidate)
+        for row in existing_records:
+            acceptance_row = row.get("acceptance")
+            if not isinstance(acceptance_row, Mapping):
+                continue
+            if (
+                row.get("state") != "ACCEPTED"
+                or acceptance_row.get("acceptance_authenticated") is not True
+            ):
+                continue
+            same_receipt = (
+                receipt_digest is not None
+                and acceptance_row.get("acceptance_receipt_digest") == receipt_digest
+            ) or (
+                receipt_id is not None
+                and acceptance_row.get("acceptance_receipt_id") == receipt_id
+            )
+            if not same_receipt:
+                continue
+            if (
+                row.get("tenant_id") == tenant_id
+                and row.get("scope_key") == scope_key
+                and row.get("state") == "ACCEPTED"
+                and _content_digest(row) == candidate_content
+                and row.get("supersedes") == supersedes
+            ):
+                continue
+            state = "REJECTED"
+            blockers = ["acceptance_receipt_replay_detected"]
+            conflict_with = [str(row.get("experience_id"))]
+            break
     if supersedes is not None and state != "REJECTED":
         target = next(
             (
@@ -793,6 +997,8 @@ def _base_review(
     if state == "ACCEPTED" and acceptance_authenticated:
         acceptance_block = {
             "acceptance_status": "ACCEPTED_FOR_LEARNING_CORPUS",
+            "acceptance_environment": acceptance_environment,
+            "test_only": acceptance_environment == "test",
             "basis": "authoritative_acceptance_verifier_verified_receipt",
             "decision_state": acceptance["decision_state"],
             "decision_digest": acceptance["decision_digest"],
@@ -808,6 +1014,8 @@ def _base_review(
             "acceptance_receipt_digest": acceptance_result.get(
                 "acceptance_receipt_digest"
             ),
+            "acceptance_receipt_id": acceptance_result.get("receipt_id"),
+            "acceptance_verifier_id": acceptance_result.get("verifier_id"),
             "acceptance_binding_digest": acceptance_result.get("binding_digest"),
             "execution_approval_granted": False,
             "learning_use_only": True,
@@ -816,6 +1024,8 @@ def _base_review(
     elif state == "VERIFIED_PENDING_ACCEPTANCE":
         acceptance_block = {
             "acceptance_status": "PENDING_AUTHORITATIVE_ACCEPTANCE",
+            "acceptance_environment": acceptance_environment,
+            "test_only": acceptance_environment == "test",
             "basis": "owner_verified_evidence_awaiting_authoritative_acceptance",
             "decision_state": acceptance["decision_state"],
             "decision_digest": acceptance["decision_digest"],
@@ -829,6 +1039,8 @@ def _base_review(
             "acceptance_receipt_digest": acceptance_result.get(
                 "acceptance_receipt_digest"
             ),
+            "acceptance_receipt_id": acceptance_result.get("receipt_id"),
+            "acceptance_verifier_id": acceptance_result.get("verifier_id"),
             "acceptance_binding_digest": acceptance_result.get("binding_digest"),
             "execution_approval_granted": False,
             "learning_use_only": True,
@@ -837,6 +1049,8 @@ def _base_review(
     else:
         acceptance_block = {
             "acceptance_status": f"NOT_ACCEPTED:{state}",
+            "acceptance_environment": acceptance_environment,
+            "test_only": acceptance_environment == "test",
             "basis": "trusted_learning_promotion_gate",
             "decision_state": acceptance["decision_state"],
             "decision_digest": acceptance["decision_digest"],
@@ -848,6 +1062,8 @@ def _base_review(
             "acceptance_ref": None,
             "accepted_by": None,
             "acceptance_receipt_digest": None,
+            "acceptance_receipt_id": acceptance_result.get("receipt_id") if acceptance_result else None,
+            "acceptance_verifier_id": acceptance_result.get("verifier_id") if acceptance_result else None,
             "acceptance_binding_digest": acceptance_result.get("binding_digest") if acceptance_result else None,
             "execution_approval_granted": False,
             "learning_use_only": True,
@@ -1051,6 +1267,12 @@ def _validate_record(
             raise ValueError("experience_record_acceptance_invalid")
         if acceptance.get("acceptance_authenticated") is not True:
             raise ValueError("experience_record_acceptance_unauthenticated")
+        if acceptance.get("acceptance_environment") not in {"production", "test"}:
+            raise ValueError("experience_record_acceptance_invalid")
+        if acceptance.get("test_only") is not (
+            acceptance.get("acceptance_environment") == "test"
+        ):
+            raise ValueError("experience_record_acceptance_invalid")
         if not all(
             isinstance(acceptance.get(field), str)
             and acceptance.get(field).strip()
@@ -1059,6 +1281,8 @@ def _validate_record(
                 "acceptance_ref",
                 "accepted_by",
                 "acceptance_receipt_digest",
+                "acceptance_receipt_id",
+                "acceptance_verifier_id",
             )
         ):
             raise ValueError("experience_record_acceptance_invalid")
@@ -1210,11 +1434,18 @@ def _candidate_for_retrieval(
     *,
     analysis: Mapping[str, Any],
     tenant_id: str,
+    allow_test_acceptance: bool = False,
 ) -> dict[str, Any]:
     experience_id = record["experience_id"]
     state = record["state"]
+    acceptance = record.get("acceptance") or {}
     blockers: list[str] = []
     if state == "ACCEPTED":
+        if (
+            acceptance.get("test_only") is True
+            or acceptance.get("acceptance_environment") != "production"
+        ) and not allow_test_acceptance:
+            blockers.append("test_only_acceptance_excluded_from_trusted_retrieval")
         if experience_id in analysis["superseded_by"]:
             blockers.append(
                 f"superseded_by:{analysis['superseded_by'][experience_id]}"
@@ -1274,6 +1505,7 @@ def load_verified_experiences(
     *,
     ledger_root: str | Path | None = None,
     tenant_id: str | None = None,
+    allow_test_acceptance: bool = False,
 ) -> dict[str, Any]:
     """Read the tenant-scoped verified-experience ledger without writing."""
     base = {
@@ -1312,7 +1544,12 @@ def load_verified_experiences(
         }
     analysis = _analyze_records(records, tenant_id=tenant)
     candidates = [
-        _candidate_for_retrieval(record, analysis=analysis, tenant_id=tenant)
+        _candidate_for_retrieval(
+            record,
+            analysis=analysis,
+            tenant_id=tenant,
+            allow_test_acceptance=bool(allow_test_acceptance),
+        )
         for record in records
     ]
     trusted_count = sum(
@@ -1334,19 +1571,25 @@ def load_verified_experiences(
     }
 
 
-def record_experience_candidate(
+def _record_experience_candidate_internal(
     candidate: Mapping[str, Any],
     *,
     repo_root: str | Path | None = None,
     ledger_root: str | Path | None = None,
     recorded_at: str | None = None,
-    acceptance_verifier: Any | None = None,
     acceptance_receipt: Mapping[str, Any] | None = None,
-    _checkpoint_binding: Mapping[str, Any] | None = None,
+    checkpoint_binding: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Evaluate, audit and persist one immutable experience record."""
     if not isinstance(candidate, Mapping):
         raise ValueError("experience_candidate_invalid")
+    context = _resolve_acceptance_context()
+    if not isinstance(context, Mapping):
+        raise ValueError("acceptance_context_invalid")
+    acceptance_environment = context.get("environment", "production")
+    if acceptance_environment not in {"production", "test"}:
+        raise ValueError("acceptance_environment_invalid")
+    acceptance_verifier = context.get("verifier")
+    acceptance_now = context.get("now")
     tenant_id = _text(candidate.get("tenant_id"), "tenant_id", max_length=256)
     timestamp = _now(recorded_at)
     root = _root(repo_root, ledger_root)
@@ -1359,7 +1602,9 @@ def record_experience_candidate(
         recorded_at=timestamp,
         acceptance_verifier=acceptance_verifier,
         acceptance_receipt=acceptance_receipt,
-        checkpoint_binding=_checkpoint_binding,
+        checkpoint_binding=checkpoint_binding,
+        acceptance_environment=acceptance_environment,
+        acceptance_now=acceptance_now,
     )
     expected_id = record["experience_id"]
     tenant_dir = _tenant_dir(root, tenant_id)
@@ -1397,6 +1642,30 @@ def record_experience_candidate(
     }
 
 
+def record_experience_candidate(
+    candidate: Mapping[str, Any],
+    *,
+    repo_root: str | Path | None = None,
+    ledger_root: str | Path | None = None,
+    recorded_at: str | None = None,
+    acceptance_receipt: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Evaluate, audit and persist one immutable experience record.
+
+    Callers cannot supply a verifier, acceptance environment, clock or
+    checkpoint binding. Without a verified durable run binding the record is
+    rejected and cannot reach ACCEPTED.
+    """
+    return _record_experience_candidate_internal(
+        candidate,
+        repo_root=repo_root,
+        ledger_root=ledger_root,
+        recorded_at=recorded_at,
+        acceptance_receipt=acceptance_receipt,
+        checkpoint_binding=None,
+    )
+
+
 def record_run_experience(
     engine_record: Mapping[str, Any],
     *,
@@ -1415,10 +1684,13 @@ def record_run_experience(
     synthetic: bool = False,
     evidence_refs: Sequence[str] | None = None,
     run_store: Any | None = None,
-    acceptance_verifier: Any | None = None,
     acceptance_receipt: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Bind a verified cognitive run outcome to the governed experience ledger."""
+    """Bind a verified cognitive run outcome to the governed experience ledger.
+
+    Acceptance verifier, environment and clock come only from the trusted
+    acceptance-context resolver; they are not caller inputs.
+    """
     if not isinstance(engine_record, Mapping):
         raise ValueError("engine_record_invalid")
     if engine_record.get("schema_version") != ENGINE_SCHEMA_VERSION:
@@ -1429,6 +1701,8 @@ def record_run_experience(
     durable = engine_record.get("durable_checkpoint")
     if not isinstance(durable, Mapping) or run_store is None:
         raise ValueError("durable_checkpoint_provenance_required")
+    if not isinstance(run_store, FileCognitiveRunStore):
+        raise ValueError("durable_checkpoint_store_invalid")
     durable_run_id = _text(
         durable.get("cognitive_run_id"),
         "cognitive_run_id",
@@ -1459,11 +1733,18 @@ def record_run_experience(
     if not isinstance(checkpoint, Mapping):
         raise ValueError("experience_checkpoint_provenance_invalid")
     if (
-        checkpoint.get("tenant_id") != tenant
+        checkpoint.get("schema_version") != "athena.cognitive_checkpoint.v1"
+        or checkpoint.get("tenant_id") != tenant
         or checkpoint.get("cognitive_run_id") != durable_run_id
         or checkpoint.get("checkpoint_version") != durable_version
         or checkpoint.get("checkpoint_digest") != durable_digest
     ):
+        raise ValueError("experience_checkpoint_provenance_invalid")
+    checkpoint_body = {
+        key: value for key, value in checkpoint.items()
+        if key != "checkpoint_digest"
+    }
+    if _digest(checkpoint_body) != durable_digest:
         raise ValueError("experience_checkpoint_provenance_invalid")
     stored_record = checkpoint.get("engine_record")
     if not isinstance(stored_record, Mapping):
@@ -1566,12 +1847,11 @@ def record_run_experience(
         "supersedes": supersedes,
         "synthetic": synthetic,
     }
-    return record_experience_candidate(
+    return _record_experience_candidate_internal(
         candidate,
         repo_root=repo_root,
         ledger_root=ledger_root,
         recorded_at=recorded_at,
-        acceptance_verifier=acceptance_verifier,
         acceptance_receipt=acceptance_receipt,
-        _checkpoint_binding=checkpoint_binding,
+        checkpoint_binding=checkpoint_binding,
     )

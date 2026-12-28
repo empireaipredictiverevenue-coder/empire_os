@@ -369,8 +369,13 @@ def retrieve_memory(
     repo_root: str | Path | None = None,
     tenant_id: str | None = None,
     retrieved_at: str | None = None,
+    allow_test_acceptance: bool = False,
 ) -> dict[str, Any]:
-    """Retrieve validated memory items from existing owners, read-only."""
+    """Retrieve validated memory items from existing owners, read-only.
+
+    Test-only acceptance records are excluded by default. ``allow_test_acceptance``
+    is an explicit labeled test/dev switch and is never set by production callers.
+    """
     validated = _validate_query(query)
     scope_tenant = (
         None
@@ -493,6 +498,7 @@ def retrieve_memory(
         experience_state = load_verified_experiences(
             root,
             tenant_id=scope_tenant,
+            allow_test_acceptance=bool(allow_test_acceptance),
         )
     except (ImportError, OSError, ValueError, TypeError):
         experience_state = {
@@ -544,6 +550,7 @@ def retrieve_memory(
         "task_id": validated["task_id"],
         "tenant_id": scope_tenant,
         "tenant_filter_applied": scope_tenant is not None,
+        "test_acceptance_included": bool(allow_test_acceptance),
         "memory_query": {
             "schema_version": QUERY_SCHEMA_VERSION,
             "task_id": validated["task_id"],
