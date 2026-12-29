@@ -12,14 +12,17 @@ def test_latest_source_run_keeps_canonical_prospects_without_niche(tmp_path):
     rows = [
         {
             "ts": "2026-09-23T19:50:23+0000",
+            "run_id": "legacy-fixture-run-1",
             "msg": "crawler_run_start",
             "source": "recc_solar",
             "dry_run": False,
-            "canonical_store": "supabase",
+            "canonical_store": "canonical_data_gateway",
+            "canonical_backend": "empiredb",
             "max_candidates": 20,
         },
         {
             "ts": "2026-09-23T19:50:24+0000",
+            "run_id": "legacy-fixture-run-1",
             "msg": "prospect_acquired",
             "source": "recc_solar",
             "name": "Example Solar Ltd",
@@ -31,10 +34,13 @@ def test_latest_source_run_keeps_canonical_prospects_without_niche(tmp_path):
         },
         {
             "ts": "2026-09-23T19:50:30+0000",
+            "run_id": "legacy-fixture-run-1",
             "msg": "crawler_run_done",
             "candidates": 1,
             "accepted": 1,
             "errors": 0,
+            "sources_ok": 1,
+            "sources_err": 0,
         },
     ]
     log_path.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
@@ -46,6 +52,8 @@ def test_latest_source_run_keeps_canonical_prospects_without_niche(tmp_path):
     )
 
     assert proof["available"] is True
+    assert proof["run_identity_verified"] is True
+    assert proof["run_id"] == "legacy-fixture-run-1"
     assert proof["candidate_count"] == 1
     assert proof["candidates"][0]["name"] == "Example Solar Ltd"
     assert proof["candidates"][0]["niche"] == "solar"
