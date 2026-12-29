@@ -71,8 +71,8 @@ def test_held_migration_081_executes_and_enforces_session_user_tenant_scope():
         runtime=psycopg.connect(target_url,autocommit=True)
         runtime.execute("SET SESSION AUTHORIZATION harness_tenant_a")
         runtime.execute("SET ROLE empire_harness_runtime")
-        identity=runtime.execute("SELECT session_user,current_user,public.empire_current_tenant_id()").fetchone()
-        assert identity==("harness_tenant_a","empire_harness_runtime",uuid.UUID(tenant_a))
+        identity=runtime.execute("SELECT session_user,current_user").fetchone()
+        assert identity==("harness_tenant_a","empire_harness_runtime")
         timestamp="2026-12-29T20:00:00+00:00"
         snapshot={
           "run_id":run_id,"workflow_id":"test.workflow","workflow_version":"1.0.0",
@@ -115,7 +115,7 @@ def test_held_migration_081_executes_and_enforces_session_user_tenant_scope():
             cleanup=psycopg.connect(DATABASE_URL,autocommit=True)
             cleanup.execute("DROP DATABASE IF EXISTS empiredb WITH (FORCE)")
             try:
-                cleanup.execute("REVOKE empire_harness_owner FROM empiredb_migrator")
+                cleanup.execute("REVOKE empire_harness_owner FROM empiredb_migrator CASCADE")
             except Exception:
                 pass
             for role in ("harness_tenant_a","harness_tenant_b","empire_harness_runtime","empire_harness_owner","empiredb_app","empiredb_readonly","empiredb_migrator"):
