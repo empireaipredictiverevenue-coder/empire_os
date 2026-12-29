@@ -106,7 +106,9 @@ def test_gtm_harness_is_composed_into_existing_agent_map():
                      "copywriting-agent"):
         assert "gtm-engineering" in mapping["assignments"][agent_id]["harnesses"]
 
-\n\ndef test_workflow_run_snapshot_round_trip_preserves_inputs_and_approval_state():
+
+
+def test_workflow_run_snapshot_round_trip_preserves_inputs_and_approval_state():
     workflow = sample_workflow()
     run = WorkflowRun(workflow, "run-round-trip", {"question": "test"})
     run.start()
