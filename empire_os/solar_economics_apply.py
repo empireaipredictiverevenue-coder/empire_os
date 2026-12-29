@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Mapping
 
+from empire_os.canonical_data_gateway import DataGatewayUnavailable
 from empire_os.market_pricing import SOLAR_OPPORTUNITY_MAP_PRICES
 from empire_os.sb import request_json
 from empire_os.solar_economics_policy import catalog_economics_basis
@@ -16,18 +17,29 @@ from empire_os.solar_economics_policy import catalog_economics_basis
 Request = Callable[..., Any]
 
 
+def _rpc(request: Request, name: str, payload: Mapping[str, Any]) -> Any:
+    path = f"/rest/v1/rpc/{name}"
+    result = request("POST", path, payload=payload)
+    if result is None:
+        raise DataGatewayUnavailable(
+            f"canonical RPC unavailable: {name}; "
+            "an unavailable backend must not be treated as an empty result"
+        )
+    return result
+
+
 def _catalog_rows(
     request: Request,
     product_code: str,
 ) -> list[dict[str, Any]]:
-    rows = request(
-        "POST",
-        "/rest/v1/rpc/get_commercial_product_catalog",
-        payload={
+    rows = _rpc(
+        request,
+        "get_commercial_product_catalog",
+        {
             "p_product_code": product_code,
             "p_limit": 1,
         },
-    ) or []
+    )
     if isinstance(rows, Mapping):
         rows = [rows]
     return [dict(row) for row in rows if isinstance(row, Mapping)]
@@ -61,10 +73,10 @@ def apply_market_economics(
             "actual_revenue": False,
         }
 
-    proposed = request(
-        "POST",
-        "/rest/v1/rpc/propose_commercial_product_version",
-        payload={
+    proposed = _rpc(
+        request,
+        "propose_commercial_product_version",
+        {
             "p_product_code": basis["product_code"],
             "p_billing_model": basis["billing_model"],
             "p_currency": basis["currency"],
@@ -78,16 +90,20 @@ def apply_market_economics(
             "p_effective_until": None,
             "p_actor": "founder-approved-solar-economics",
         },
-    ) or {}
+    )
+    if not isinstance(proposed, Mapping):
+        raise ValueError("catalog proposal returned an invalid response shape")
     version_id = str(proposed.get("version_id") or "").strip()
     if not version_id:
         raise RuntimeError("catalog proposal returned no version_id")
 
-    verified = request(
-        "POST",
-        "/rest/v1/rpc/auto_verify_commercial_product_version",
-        payload={"p_version_id": version_id},
-    ) or {}
+    verified = _rpc(
+        request,
+        "auto_verify_commercial_product_version",
+        {"p_version_id": version_id},
+    )
+    if not isinstance(verified, Mapping):
+        raise ValueError("catalog verifier returned an invalid response shape")
 
     return {
         "country_code": country_code,
