@@ -119,7 +119,7 @@ GRANT EXECUTE ON FUNCTION public.empire_current_tenant_id() TO empire_harness_ru
 CREATE OR REPLACE FUNCTION public.empire_harness_save_workflow_run(
   p_tenant_id uuid,p_run_id text,p_workflow_id text,p_workflow_version text,
   p_state text,p_snapshot jsonb,p_expected_updated_at timestamptz
-) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=''
+) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=''
 AS $fn$
 DECLARE
   v_revision integer;
@@ -179,7 +179,7 @@ $fn$;
 
 CREATE OR REPLACE FUNCTION public.empire_harness_load_workflow_run(
   p_tenant_id uuid,p_run_id text
-) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
+) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$
 DECLARE v_row public.empire_workflow_runs%ROWTYPE;
 BEGIN
@@ -198,7 +198,7 @@ $fn$;
 
 CREATE OR REPLACE FUNCTION public.empire_harness_read_workflow_run_history(
   p_tenant_id uuid,p_run_id text
-) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=''
+) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $fn$
 BEGIN
   IF p_tenant_id IS NULL OR p_tenant_id IS DISTINCT FROM public.empire_current_tenant_id() THEN
