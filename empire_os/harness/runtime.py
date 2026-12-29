@@ -3,8 +3,69 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import datetime, timezone
 from enum import Enum
+import math
 from typing import Any, Mapping
 from .contracts import validate_workflow
+
+_EPISTEMIC_STATUSES = {"observed", "inferred", "hypothesis", "contradicted"}
+
+
+def _validate_evidence_fields(item: Mapping[str, Any]) -> None:
+    required_text = ("source_ref", "source_type", "authority", "observation")
+    if not isinstance(item, Mapping) or any(
+        not isinstance(item.get(field), str) or not item[field].strip()
+        for field in required_text
+    ):
+        raise ValueError("evidence requires source_ref, source_type, authority and observation")
+    if item.get("epistemic_status") not in _EPISTEMIC_STATUSES:
+        raise ValueError("evidence epistemic_status is invalid")
+    confidence = item.get("confidence")
+    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not math.isfinite(confidence) or not 0 <= confidence <= 1:
+        raise ValueError("evidence confidence must be a finite number between 0 and 1")
+    limitations = item.get("limitations")
+    if not isinstance(limitations, list) or any(not isinstance(value, str) or not value.strip() for value in limitations):
+        raise ValueError("evidence limitations must be a list of non-empty strings")
+    retrieved_at = item.get("retrieved_at")
+    if not isinstance(retrieved_at, str) or not retrieved_at.strip():
+        raise ValueError("evidence retrieved_at is required")
+    try:
+        datetime.fromisoformat(retrieved_at.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("evidence retrieved_at must be an ISO-8601 timestamp") from exc
+
+
+def _evidence_provenance(run: "WorkflowRun", step_id: str) -> dict[str, str]:
+    return {
+        "run_id": run.run_id,
+        "workflow_id": run.workflow["id"],
+        "workflow_version": run.workflow["version"],
+        "step_id": step_id,
+        "agent_id": run.workflow["owner_agent"],
+        "recorded_at": run._now(),
+    }
+
+
+def _validate_stored_evidence(item: Mapping[str, Any], run: "WorkflowRun", step_id: str) -> None:
+    _validate_evidence_fields(item)
+    provenance = item.get("provenance")
+    if not isinstance(provenance, Mapping):
+        raise ValueError("stored evidence provenance is required")
+    expected = {
+        "run_id": run.run_id,
+        "workflow_id": run.workflow["id"],
+        "workflow_version": run.workflow["version"],
+        "step_id": step_id,
+        "agent_id": run.workflow["owner_agent"],
+    }
+    if any(provenance.get(key) != value for key, value in expected.items()):
+        raise ValueError("stored evidence provenance does not match its workflow context")
+    recorded_at = provenance.get("recorded_at")
+    if not isinstance(recorded_at, str):
+        raise ValueError("stored evidence recorded_at is required")
+    try:
+        datetime.fromisoformat(recorded_at.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("stored evidence recorded_at must be an ISO-8601 timestamp") from exc
 
 
 class WorkflowStateError(RuntimeError):
@@ -92,7 +153,14 @@ class WorkflowRun:
             raise WorkflowStateError("current step has not been started")
         if output is not None and not isinstance(output, Mapping):
             raise TypeError("output must be a mapping or None")
-        proof = [dict(item) for item in (evidence or [])]
+        proof = []
+        for item in evidence or []:
+            if not isinstance(item, Mapping):
+                raise TypeError("each evidence item must be a mapping")
+            record = dict(item)
+            _validate_evidence_fields(record)
+            record["provenance"] = _evidence_provenance(self, step["id"])
+            proof.append(record)
         if step.get("evidence_required", True) and not proof:
             raise WorkflowStateError(f"step {step['id']} requires evidence")
         self.evidence[step["id"]] = proof
@@ -184,6 +252,12 @@ class WorkflowRun:
             for items in evidence.values()
         ):
             raise ValueError("snapshot evidence must exist only for completed steps as lists of objects")
+        for step_id, items in evidence.items():
+            step = next(item for item in steps if item["id"] == step_id)
+            if step.get("evidence_required", True) and not items:
+                raise ValueError("completed step is missing required evidence")
+            for evidence_item in items:
+                _validate_stored_evidence(evidence_item, run, step_id)
         if not isinstance(outputs, dict) or set(outputs) != completed_steps or any(
             not isinstance(value, Mapping) for value in outputs.values()
         ):
