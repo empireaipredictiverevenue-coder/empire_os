@@ -45,6 +45,12 @@ canonical tenant table, namespace, migration conventions, retention policy
 and RLS policy before any migration is approved or applied. The adapter does
 not execute this DDL.
 
+## Evidence snapshot semantics
+
+Workflow snapshots retain evidence references and structured observations rather than treating arbitrary blobs as proof. Each completed-step evidence item must carry a stable `source_ref`, `source_type`, retrieval timestamp, authority, observation, epistemic status, confidence in the inclusive 0–1 range and explicit limitations. The runtime stamps run/workflow/version/step/declared-owner provenance and validates that provenance on restore. Required evidence must exist for each completed step; evidence cannot be attached to incomplete or future steps.
+
+These fields establish lineage and record integrity only. They do not grant source access or prove consent, lawful basis, source authenticity or current permission. Before any evidence source is retrieved or used, the canonical data-access gateway must enforce authenticated tenant scope, purpose limitation, consent/authority, retention and revocation. The current adapter and state machine do not implement that policy service. Do not activate workflows requiring protected or personal data until EmpireDB supplies and verifies the authorization contract and RLS integration.
+
 ## Isolation and consistency
 
 - Every read and write is scoped by both `tenant_id` and `run_id`.
