@@ -91,17 +91,19 @@
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
     },
     "business-agent": {
-      "primary_workflow": "business-operations",
+      "primary_workflow": "gtm-customer-lifecycle",
       "harnesses": [
-        "business-ai-transformation"
+        "business-ai-transformation",
+        "gtm-engineering"
       ],
       "review_status": "provisional",
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
     },
     "growth-agent": {
-      "primary_workflow": "business-operations",
+      "primary_workflow": "gtm-opportunity-design",
       "harnesses": [
-        "business-ai-transformation"
+        "business-ai-transformation",
+        "gtm-engineering"
       ],
       "review_status": "provisional",
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
@@ -125,7 +127,8 @@
     "copywriting-agent": {
       "primary_workflow": "marketing-growth-cycle",
       "harnesses": [
-        "marketing-behavioural-intelligence"
+        "marketing-behavioural-intelligence",
+        "gtm-engineering"
       ],
       "review_status": "provisional",
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
@@ -141,7 +144,8 @@
     "predictive-agent": {
       "primary_workflow": "predictive-analysis",
       "harnesses": [
-        "predictive-financial-intelligence"
+        "predictive-financial-intelligence",
+        "gtm-engineering"
       ],
       "review_status": "provisional",
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
@@ -155,17 +159,19 @@
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
     },
     "funnel-agent": {
-      "primary_workflow": "marketing-growth-cycle",
+      "primary_workflow": "gtm-funnel-diagnostics",
       "harnesses": [
-        "marketing-behavioural-intelligence"
+        "marketing-behavioural-intelligence",
+        "gtm-engineering"
       ],
       "review_status": "provisional",
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
     },
     "conversion-agent": {
-      "primary_workflow": "marketing-growth-cycle",
+      "primary_workflow": "gtm-experiment-engineering",
       "harnesses": [
-        "marketing-behavioural-intelligence"
+        "marketing-behavioural-intelligence",
+        "gtm-engineering"
       ],
       "review_status": "provisional",
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
@@ -173,7 +179,8 @@
     "traffic-agent": {
       "primary_workflow": "marketing-growth-cycle",
       "harnesses": [
-        "marketing-behavioural-intelligence"
+        "marketing-behavioural-intelligence",
+        "gtm-engineering"
       ],
       "review_status": "provisional",
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
@@ -221,7 +228,8 @@
     "sales-agent": {
       "primary_workflow": "sales-conversion",
       "harnesses": [
-        "sales-commercial-operations"
+        "sales-commercial-operations",
+        "gtm-engineering"
       ],
       "review_status": "provisional",
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
@@ -229,7 +237,8 @@
     "marketing-agent": {
       "primary_workflow": "marketing-growth-cycle",
       "harnesses": [
-        "marketing-behavioural-intelligence"
+        "marketing-behavioural-intelligence",
+        "gtm-engineering"
       ],
       "review_status": "provisional",
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
@@ -539,9 +548,10 @@
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
     },
     "finance-agent": {
-      "primary_workflow": "predictive-analysis",
+      "primary_workflow": "gtm-unit-economics-review",
       "harnesses": [
-        "predictive-financial-intelligence"
+        "predictive-financial-intelligence",
+        "gtm-engineering"
       ],
       "review_status": "provisional",
       "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
