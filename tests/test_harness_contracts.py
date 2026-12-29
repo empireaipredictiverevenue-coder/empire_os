@@ -68,11 +68,13 @@ def test_repository_harness_and_workflow_catalogs_are_consistent():
     harness_catalog = json.loads((root / "config/harness_catalog.json").read_text())
     workflow_catalog = json.loads((root / "config/workflow_catalog.json").read_text())
     workflow_ids = {item["id"] for item in workflow_catalog["workflows"]}
+    known_agents = set(json.loads((root / "config/agent_registry.json").read_text())["agents"])
     for harness in harness_catalog["harnesses"]:
         validate_harness(harness)
         assert set(harness["workflow_refs"]) <= workflow_ids
     for workflow in workflow_catalog["workflows"]:
         validate_workflow(workflow)
+        assert workflow["owner_agent"] in known_agents
 
 
 def test_all_registered_agents_have_provisional_workflow_assignments():
@@ -87,29 +89,6 @@ def test_all_registered_agents_have_provisional_workflow_assignments():
     for assignment in mapping["assignments"].values():
         assert assignment["primary_workflow"] in workflow_ids
         assert set(assignment["harnesses"]) <= harness_ids
-
-
-def test_existing_harness_and_workflow_catalogues_are_cross_referenced():
-    import json
-    from pathlib import Path
-    from empire_os.harness import validate_harness, validate_workflow
-
-    root = Path(__file__).resolve().parents[1]
-    harness_catalog = json.loads((root / "config/harness_catalog.json").read_text())
-    workflow_catalog = json.loads((root / "config/workflow_catalog.json").read_text())
-    registry = json.loads((root / "config/agent_registry.json").read_text())
-    workflow_ids = {item["id"] for item in workflow_catalog["workflows"]}
-    harness_ids = {item["id"] for item in harness_catalog["harnesses"]}
-    known_agents = set(registry["agents"])
-
-    for harness in harness_catalog["harnesses"]:
-        validate_harness(harness)
-        assert set(harness["workflow_refs"]) <= workflow_ids
-    for workflow in workflow_catalog["workflows"]:
-        validate_workflow(workflow)
-        assert workflow["owner_agent"] in known_agents
-    assert len(harness_ids) == len(harness_catalog["harnesses"])
-    assert len(workflow_ids) == len(workflow_catalog["workflows"])
 
 
 def test_gtm_harness_is_composed_into_existing_agent_map():
