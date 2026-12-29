@@ -171,7 +171,7 @@ class WorkflowRun:
             "workflow_version": self.workflow["version"], "inputs": deepcopy(self.inputs),
             "state": self.state.value, "step_index": self.step_index, "step_states": deepcopy(self.step_states),
             "approvals": deepcopy(self.approvals), "evidence": deepcopy(self.evidence),
-            "outputs": deepcopy(self.outputs), "failure: deepcopy(self.failure), "created_at": self.created_at,
+            "outputs": deepcopy(self.outputs), "failure": deepcopy(self.failure), "created_at": self.created_at,
             "updated_at": self.updated_at}
 
 
