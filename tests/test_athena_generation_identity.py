@@ -115,6 +115,7 @@ def test_authentik_subject_requires_exact_live_canonical_tenant_membership(signi
     [
         {"iss": "https://attacker.example/"},
         {"aud": "another-service"},
+        {"aud": [AUDIENCE, "another-service"]},
         {"scope": "openid profile"},
         {"sub": ""},
         {"exp": int(time.time()) - 60},
