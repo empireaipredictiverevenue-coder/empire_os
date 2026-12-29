@@ -58,6 +58,7 @@ jobs:
           tests/test_completion_reconciliation.py
           tests/test_completion_task_monitor.py
           tests/test_agi_generation.py
+          tests/test_athena_generation_identity.py
           tests/test_audio_provider_adapters.py
           tests/test_cognitive_fusion.py
           tests/test_cognitive_world_state.py
