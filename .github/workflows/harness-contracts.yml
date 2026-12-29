@@ -65,6 +65,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install test runner and PostgreSQL driver
-        run: python -m pip install --upgrade pip pytest 'psycopg[binary]>=3.2,<4'
+        run: python -m pip install --upgrade pip pytest fastapi 'psycopg[binary]>=3.2,<4'
       - name: Run harness contract and PostgreSQL integration tests
         run: python -m pytest -q tests/test_harness_contracts.py tests/test_harness_postgres_integration.py tests/test_harness_empiredb_persistence.py tests/test_harness_empiredb_migration.py tests/test_founder_source_intelligence_api.py tests/test_solar_market_intelligence_workflow.py
