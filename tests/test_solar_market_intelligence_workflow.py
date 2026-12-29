@@ -53,9 +53,13 @@ def source_snapshot(_country, *, repo_root):
             "source": "recc_solar",
             "started_at": "2026-12-29T20:00:00+00:00",
             "dry_run": False,
-            "canonical_store": "empiredb",
+            "canonical_store": "canonical_data_gateway",
+            "canonical_backend": "empiredb",
             "candidate_count": 1,
-            "candidates": [{"name": "Example Solar Ltd"}],
+            "observed_event_count": 1,
+            "created_count": 1,
+            "matched_count": 0,
+            "candidates": [{"event": "prospect_acquired", "decision": "created", "name": "Example Solar Ltd"}],
             "run_result": {"candidates": 1, "accepted": 1, "errors": 0},
         },
         "source_provenance": [
@@ -66,6 +70,7 @@ def source_snapshot(_country, *, repo_root):
         "truth": {
             "verified_source_proof": True,
             "canonical_write_observed": True,
+            "canonical_match_observed": False,
             "commercial_outcome_observed": False,
             "recognized_revenue_observed": False,
         },
