@@ -11,6 +11,7 @@ from typing import Any, Callable, Protocol
 
 from empire_os.canonical_data_gateway import (
     CanonicalDataGateway,
+    DataGatewayUnavailable,
     gateway_from_environment,
 )
 from empire_os.runtime_env import load_runtime_env
@@ -44,23 +45,27 @@ class PricingRepository(Protocol):
 
 def _rows(value: object) -> list[dict[str, Any]]:
     if value is None:
-        return []
+        raise DataGatewayUnavailable(
+            "canonical market-pricing catalog read returned no response"
+        )
     if isinstance(value, Mapping):
         return [dict(value)]
     if isinstance(value, Sequence) and not isinstance(
         value, (str, bytes, bytearray)
     ):
-        return [
-            dict(item)
-            for item in value
-            if isinstance(item, Mapping)
-        ]
+        if any(not isinstance(item, Mapping) for item in value):
+            raise TypeError(
+                "market pricing catalog RPC returned an invalid row"
+            )
+        return [dict(item) for item in value]
     raise TypeError("market pricing catalog RPC returned unsupported value")
 
 
 def _mapping(value: object, *, operation: str) -> dict[str, Any]:
     if value is None:
-        return {}
+        raise DataGatewayUnavailable(
+            f"canonical market-pricing RPC returned no response: {operation}"
+        )
     if isinstance(value, Mapping):
         return dict(value)
     if (

@@ -23,6 +23,7 @@ from empire_os.buyer_discovery import (
     build_candidate_review_plan,
 )
 from empire_os.buyer_probe_worker import rejection_reason
+from empire_os.canonical_data_gateway import DataGatewayUnavailable
 from empire_os.market_pricing import SOLAR_OPPORTUNITY_MAP_PRICES
 from empire_os.sb import request_json
 
@@ -159,10 +160,18 @@ def _get(
         for key, value in params.items()
         if value is not None
     })
-    rows = request("GET", f"{path}?{query}") or []
-    if not isinstance(rows, list):
-        raise ValueError(f"{path} projection must be a list")
-    return [row for row in rows if isinstance(row, dict)]
+    rows = request("GET", f"{path}?{query}")
+    if rows is None:
+        raise DataGatewayUnavailable(
+            f"canonical data unavailable while reading {path}; "
+            "an unavailable backend must not be treated as an empty result"
+        )
+    if (
+        not isinstance(rows, list)
+        or any(not isinstance(row, dict) for row in rows)
+    ):
+        raise ValueError(f"{path} projection contains an invalid row")
+    return rows
 
 
 def fetch_candidate_rows(
