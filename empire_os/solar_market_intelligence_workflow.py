@@ -309,6 +309,7 @@ class SolarMarketIntelligenceWorkflow:
                     context.get("policy_decision", {}).get("allowed") is True
                     and context.get("policy_decision", {}).get("purpose") == "solar_market_intelligence"
                     and context.get("policy_decision", {}).get("tenant_id") is not None
+                    and bool(context.get("policy_decision", {}).get("policy_ref"))
                 ),
                 "commercial_outcome_not_inferred": (
                     truth.get("commercial_outcome_observed") is False
