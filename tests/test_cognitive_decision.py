@@ -10,6 +10,7 @@ from empire_os.agi_control_plane import (
     review_task_verification_evidence,
 )
 from empire_os.cognitive_decision import (
+    collect_owner_verification_evidence,
     evaluate_plan_decision,
     review_deliberative_plan,
 )
@@ -695,6 +696,94 @@ def test_decision_handles_gate_evidence_and_awaiting_promptfoo():
             ],
             evaluated_at=EVAL,
         )
+
+
+def test_agentos_candidate_readback_is_visible_but_never_satisfies_verification(monkeypatch):
+    target = {
+        **REPO_TARGET,
+        "agentos_work_id": "work_123",
+        "base_branch": "integration",
+    }
+    plan = clean_plan(verification_target=target)
+    normalised = plan["selected_plan"]["steps"][0]["verification_target"]
+    assert normalised["agentos_work_id"] == "work_123"
+    assert normalised["base_branch"] == "integration"
+
+    fake_readback = {
+        "schema_version": "empire.athena.agentos_candidate_evidence.v1",
+        "status": "UNAUTHENTICATED_CANDIDATE_READBACK",
+        "source_owner": "AgentOS.DepartmentWorkQueue",
+        "candidate": {"candidate_gate_reported_passed": True},
+        "trust": {
+            "candidate_gate_authenticity_verified": False,
+            "worker_identity_verified": False,
+            "warden_authorization_verified": False,
+            "founder_release_verified": False,
+        },
+        "execution_authority": "none",
+    }
+    calls = {}
+
+    def readback(repo_root, **kwargs):
+        calls["repo_root"] = repo_root
+        calls.update(kwargs)
+        return fake_readback
+
+    monkeypatch.setattr(
+        "empire_os.cognitive_decision.read_agentos_completed_work_evidence",
+        readback,
+    )
+    collection = collect_owner_verification_evidence(
+        plan,
+        tenant_id="tenant-alpha",
+        evaluated_at=EVAL,
+    )
+    assert calls["work_id"] == "work_123"
+    assert calls["expected_tenant_id"] == "tenant-alpha"
+    assert calls["expected_proposal_branch"] == "proposal/athena-test"
+    assert calls["expected_base_branch"] == "integration"
+    assert calls["expected_allowed_paths"] == [
+        "empire_os/cognitive_planner.py"
+    ]
+    assert calls["expected_required_tests"] == [
+        "tests/test_cognitive_planner.py"
+    ]
+    assert collection["readback_count"] == 1
+    assert collection["unavailable_count"] == 0
+    assert collection["candidate_readbacks"] == [fake_readback]
+    target_row = collection["targets"][0]
+    assert target_row["collection_status"] == "READ_BACK_UNAUTHENTICATED"
+    assert target_row["owner_record_authenticated"] is False
+    assert target_row["candidate_gate_authenticity_verified"] is False
+
+    decision = evaluate_plan_decision(
+        plan,
+        verification_evidence_source="owners",
+        owner_verification_evidence=collection,
+        evaluated_at=EVAL,
+    )
+    assert decision["decision_state"] == "AWAITING_INDEPENDENT_VERIFICATION"
+    assert decision["independent_verification"]["status"] == "AWAITING_EVIDENCE"
+    assert decision["approval_gate"]["state"] == "REQUIRED_NOT_GRANTED"
+    assert decision["execution_ready"] is False
+    assert decision["execution_authority"] == "none"
+
+
+def test_agentos_candidate_readback_requires_trusted_tenant_context():
+    plan = clean_plan(
+        verification_target={
+            **REPO_TARGET,
+            "agentos_work_id": "work_123",
+            "base_branch": "integration",
+        }
+    )
+    collection = collect_owner_verification_evidence(plan, evaluated_at=EVAL)
+    assert collection["readback_count"] == 0
+    assert collection["unavailable_count"] == 1
+    assert collection["candidate_readbacks"] == []
+    assert collection["targets"][0]["reason"] == (
+        "trusted_tenant_context_unavailable"
+    )
 
 
 def test_decision_binds_completion_task_evidence_from_existing_owner():
