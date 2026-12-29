@@ -155,6 +155,91 @@ def test_held_migration_081_executes_and_enforces_session_user_tenant_scope(monk
         history = store_a.history_for_current_tenant(run.run_id, workflow)
         assert len(history) == 2 and [event["revision"] for event in history] == [1, 2]
 
+        # Exercise the real Solar workflow adapter against the tenant-bound
+        # EmpireDB store. The WARDEN decision is a test fixture, not a live
+        # policy integration or production authorization.
+        from empire_os.solar_market_intelligence_workflow import SolarMarketIntelligenceWorkflow
+
+        source_run_id = "solar-source-" + uuid.uuid4().hex
+        def solar_source_snapshot(country, *, repo_root):
+            return {
+                "schema_version": "empire.founder_source_intelligence.v1",
+                "mode": "OBSERVE",
+                "country_code": country,
+                "market_anchor_count": 1,
+                "source_plan": {"selected_source": "recc_solar"},
+                "latest_proof": {
+                    "available": True,
+                    "run_id": source_run_id,
+                    "run_identity_verified": True,
+                    "completed": True,
+                    "source": "recc_solar",
+                    "started_at": "2026-12-29T20:00:00+00:00",
+                    "dry_run": False,
+                    "canonical_store": "canonical_data_gateway",
+                    "canonical_backend": "empiredb",
+                    "candidate_count": 1,
+                    "observed_event_count": 1,
+                    "created_count": 1,
+                    "matched_count": 0,
+                    "candidates": [{"event": "prospect_acquired", "decision": "created"}],
+                    "run_result": {
+                        "candidates": 1, "accepted": 1, "errors": 0,
+                        "sources_ok": 1, "sources_err": 0,
+                    },
+                },
+                "source_provenance": [
+                    {"source_ref": "internal://source-plan", "source_type": "source_registry", "authority": "EmpireOS"},
+                    {"source_ref": "internal://market-registry", "source_type": "market_registry", "authority": "EmpireOS"},
+                    {"source_ref": "internal://crawler-log", "source_type": "crawler_log", "authority": "EmpireOS"},
+                ],
+                "truth": {
+                    "verified_source_proof": True,
+                    "canonical_write_observed": True,
+                    "canonical_match_observed": False,
+                    "commercial_outcome_observed": False,
+                    "recognized_revenue_observed": False,
+                },
+                "execution_authority": "none",
+                "actual_revenue": False,
+                "outbound_sent": False,
+                "payment_mutation": False,
+            }
+
+        def test_warden_decision(**kwargs):
+            return {
+                "allowed": True,
+                "tenant_id": kwargs["tenant_id"],
+                "purpose": kwargs["purpose"],
+                "authority": "WARDEN",
+                "policy_ref": "test://warden/solar-market-intelligence",
+                "decision_id": "test-decision-" + uuid.uuid4().hex,
+            }
+
+        solar = SolarMarketIntelligenceWorkflow(
+            repo_root=Path(__file__).resolve().parents[1],
+            workflow_loader=lambda _workflow_id: workflow,
+            source_snapshot=solar_source_snapshot,
+            store_factory=lambda: store_a,
+            policy_authorizer=test_warden_decision,
+        )
+        solar_result = solar.run(
+            country="GB", run_id="solar-e2e-" + uuid.uuid4().hex
+        )
+        solar_run_id = solar_result["run"]["run_id"]
+        assert solar_result["run"]["state"] == "completed"
+        assert solar_result["summary"]["validation_passed"] is True
+        assert solar_result["summary"]["run_identity_verified"] is True
+        assert solar_result["summary"]["canonical_write_observed"] is True
+        assert solar_result["recognized_revenue"] is False
+        assert solar_result["outbound_sent"] is False
+        assert solar_result["payment_mutation"] is False
+        solar_restored = store_a.load_for_current_tenant(solar_run_id, workflow)
+        assert solar_restored is not None and solar_restored.state.value == "completed"
+        solar_history = store_a.history_for_current_tenant(solar_run_id, workflow)
+        assert len(solar_history) == 11
+        assert solar_history[-1]["state"] == "completed"
+
         store_b_dsn = tenant_dsn("harness_tenant_b")
         monkeypatch.setenv("EMPIRE_HARNESS_DSN", store_b_dsn)
         store_b = EmpireDbWorkflowRunStore.from_environment()
