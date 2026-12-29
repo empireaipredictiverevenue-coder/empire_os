@@ -75,6 +75,7 @@ def test_workflow_completion_rejects_evidence_without_source_lineage():
     ("confidence", True, "confidence must be a finite number"),
     ("confidence", 1.5, "confidence must be a finite number"),
     ("epistemic_status", "guess", "epistemic_status is invalid"),
+    ("epistemic_status", [], "epistemic_status is invalid"),
     ("retrieved_at", "not-a-date", "retrieved_at must be an ISO-8601 timestamp"),
     ("limitations", [""], "limitations must be a list of non-empty strings"),
 ])
