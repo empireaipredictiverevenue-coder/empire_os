@@ -371,7 +371,7 @@
       "id": "experiment-cycle",
       "version": "1.0.0",
       "status": "proposed",
-      "owner_agent": "research-agent",
+      "owner_agent": "deep-research",
       "objective": "Run a controlled, reproducible research experiment.",
       "risk": "high",
       "inputs": [
@@ -993,7 +993,7 @@
       "id": "replication-review",
       "version": "1.0.0",
       "status": "proposed",
-      "owner_agent": "research-agent",
+      "owner_agent": "deep-research",
       "objective": "Verify a reported research result independently.",
       "risk": "medium",
       "inputs": [
@@ -1165,7 +1165,7 @@
       "id": "simulation-review",
       "version": "1.0.0",
       "status": "proposed",
-      "owner_agent": "research-agent",
+      "owner_agent": "deep-research",
       "objective": "Review simulation assumptions, boundaries and results.",
       "risk": "medium",
       "inputs": [
