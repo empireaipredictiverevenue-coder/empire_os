@@ -122,8 +122,10 @@ class WorkflowRun:
         """
         if not isinstance(snapshot, Mapping):
             raise ValueError("snapshot must be a mapping")
-        run = cls(workflow, str(snapshot.get("run_id", "")),
-                  snapshot.get("inputs", {}))
+        snapshot_run_id = snapshot.get("run_id")
+        if not isinstance(snapshot_run_id, str) or not snapshot_run_id.strip():
+            raise ValueError("snapshot run_id is required")
+        run = cls(workflow, snapshot_run_id, snapshot.get("inputs", {}))
         if snapshot.get("workflow_id") != run.workflow["id"]:
             raise ValueError("snapshot workflow_id does not match workflow")
         if snapshot.get("workflow_version") != run.workflow["version"]:
@@ -142,7 +144,8 @@ class WorkflowRun:
         if not isinstance(step_index, int) or isinstance(step_index, bool) or not 0 <= step_index <= len(steps):
             raise ValueError("snapshot step_index is outside the workflow")
         if not isinstance(step_states, dict) or set(step_states) != step_ids or any(
-            value not in {"pending", "running", "completed", "failed"} for value in step_states.values()
+            not isinstance(value, str) or value not in {"pending", "running", "completed", "failed"}
+            for value in step_states.values()
         ):
             raise ValueError("snapshot step_states do not match workflow steps")
         if any(step_states[steps[index]["id"]] != "completed" for index in range(step_index)):
