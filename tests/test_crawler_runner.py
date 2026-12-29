@@ -377,3 +377,36 @@ def test_log_serializes_native_uuid(capsys, tmp_path, monkeypatch):
     output = capsys.readouterr().out
     assert str(value) in output
     assert str(value) in log_path.read_text()
+
+
+
+def test_run_source_safe_records_incomplete_recc_source_as_error(monkeypatch):
+    from empire_os.lead_sources.recc_solar import ReccSourceIncomplete
+
+    def incomplete_run(metro=None):
+        raise ReccSourceIncomplete(attempted=4, fetched=3, failed=1)
+        yield
+
+    src = SimpleNamespace(
+        name="recc_solar",
+        tier="real",
+        requires=[],
+        run_fn=incomplete_run,
+    )
+    events = []
+    monkeypatch.setattr(
+        "empire_os.crawler_runner.log",
+        lambda level, msg, **kwargs: events.append((level, msg, kwargs)),
+    )
+    result = run_source_safe(src, None, False)
+    assert result == (0, 0, 1)
+    assert any(
+        level == "ERROR" and msg == "source_crashed"
+        and fields["source"] == "recc_solar"
+        and "partial candidates withheld" in fields["error"]
+        for level, msg, fields in events
+    )
+    assert any(
+        msg == "source_run_done" and fields["errors"] == 1
+        for _, msg, fields in events
+    )
