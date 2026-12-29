@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+from empire_os import crawler_runner
 from empire_os.crawler_runner import ingest_candidate, run_source_safe
 from empire_os.lead_sources import LeadCandidate
 
@@ -410,3 +411,15 @@ def test_run_source_safe_records_incomplete_recc_source_as_error(monkeypatch):
         msg == "source_run_done" and fields["errors"] == 1
         for _, msg, fields in events
     )
+
+
+def test_crawler_run_backend_provenance_uses_canonical_runtime_env(monkeypatch):
+    monkeypatch.setattr(
+        crawler_runner,
+        "load_runtime_env",
+        lambda _path: {"EMPIRE_DATA_BACKEND": "empiredb"},
+    )
+    assert crawler_runner._canonical_backend_for_run() == "empiredb"
+
+    monkeypatch.setattr(crawler_runner, "load_runtime_env", lambda _path: {})
+    assert crawler_runner._canonical_backend_for_run() == "empiredb"
