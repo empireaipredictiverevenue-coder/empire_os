@@ -25,6 +25,7 @@ import signal
 import sys
 import time
 import traceback
+import uuid
 from pathlib import Path
 
 from empire_os.candidate_quality import (
@@ -57,6 +58,7 @@ LOG_PATH = Path(
 )
 
 MAX_RUN_SEC = int(os.environ.get("CRAWLER_TIMEOUT", "1800"))
+CURRENT_RUN_ID: str | None = None
 
 
 def _die_on_hang(signum, frame):
@@ -76,6 +78,8 @@ def log(level, msg, **fields):
         "msg": msg,
         **fields,
     }
+    if CURRENT_RUN_ID:
+        event["run_id"] = CURRENT_RUN_ID
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     with LOG_PATH.open("a") as fh:
         fh.write(json.dumps(event, default=str) + "\n")
@@ -394,6 +398,8 @@ def main():
     if args.metro and args.country:
         parser.error("--metro and --country are mutually exclusive")
 
+    global CURRENT_RUN_ID
+    CURRENT_RUN_ID = uuid.uuid4().hex
     signal.signal(signal.SIGALRM, _die_on_hang)
     signal.alarm(MAX_RUN_SEC)
     canonical_backend = _canonical_backend_for_run()
