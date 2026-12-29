@@ -24,6 +24,12 @@ on:
     branches: ["**"]
     paths:
       - "empire_os/harness/**"
+      - "empire_os/founder_source_intelligence_api.py"
+      - "empire_os/solar_market_intelligence_workflow.py"
+      - "empire_os/crawler_runner.py"
+      - "tests/test_founder_source_intelligence_api.py"
+      - "tests/test_solar_market_intelligence_workflow.py"
+      - "tests/test_crawler_runner.py"
       - "config/harness_catalog.json"
       - "config/platform_architecture.json"
       - "config/workflow_catalog.json"
