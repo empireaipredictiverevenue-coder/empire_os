@@ -165,3 +165,15 @@ def test_missing_map_backlog_fails_closed_when_review_read_is_unavailable():
         auto.materialize_missing_solar_map_backlog(
             request=lambda method, path, payload=None, prefer=None: None,
         )
+
+
+
+def test_solar_map_automation_reports_malformed_canonical_prospect_row():
+    result = auto.materialize_solar_maps_for_review_outcomes(
+        [{"prospect_id": PID, "status": "proposed"}],
+        request=lambda method, path, payload=None, prefer=None: [None],
+    )
+
+    assert result["error_count"] == 1
+    assert result["skipped_count"] == 0
+    assert result["errors"][0]["error"].startswith("ValueError")
