@@ -39,6 +39,10 @@ Every workflow declares stable ID/version, objective, existing accountable agent
 
 Lifecycle: draft → validated → approved → active → deprecated. A valid schema does not prove runtime deployment.
 
+## Runtime activation gate
+
+The deterministic workflow state machine permits state transitions only when the exact workflow version is explicitly marked `active`. Proposed, verified-but-not-active, and retired workflows cannot start or progress. This status gate is not a substitute for owner verification, canonical tenant/purpose authorization, policy approval, or durable EmpireDB persistence.
+
 ## Evidence and evaluation
 Material outputs should retain source IDs, retrieval time, authority, supporting observation, fact-versus-inference labels, confidence, limitations, independent validation and agent/harness/workflow/model/tool versions.
 
