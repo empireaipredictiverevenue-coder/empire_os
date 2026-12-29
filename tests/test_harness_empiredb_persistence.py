@@ -12,9 +12,10 @@ def workflow():
       "acceptance_criteria":["Valid snapshot restored"],"failure_policy":{"retry_limit":0,"escalate_after":0}}
 
 class FakeTransport:
-    def __init__(self): self.calls=[]; self.snapshot=None; self.revision=0; self.events=[]
+    def __init__(self): self.calls=[]; self.snapshot=None; self.revision=0; self.events=[]; self.current_tenant=str(uuid.uuid4())
     def execute(self,operation,params):
         self.calls.append((operation,dict(params)))
+        if operation=="current_tenant": return self.current_tenant
         if operation=="save_run":
             snap=params["p_snapshot"]; expected=params["p_expected_updated_at"]
             if expected is None:
@@ -43,6 +44,15 @@ def test_store_round_trip_and_append_only_history():
     history=store.history(tenant,run.run_id,wf)
     assert [x["revision"] for x in history]==[1,2]
     assert [x["state"] for x in history]==["pending","running"]
+
+def test_store_derives_tenant_from_authenticated_database_session():
+    transport=FakeTransport()
+    store=EmpireDbWorkflowRunStore(transport)
+    run=WorkflowRun(workflow(),"run-session-tenant")
+    assert store.save_for_current_tenant(run)==1
+    assert transport.calls[0][0]=="current_tenant"
+    assert transport.calls[1][1]["p_tenant_id"]==transport.current_tenant
+
 
 def test_store_rejects_non_uuid_tenant_before_transport():
     transport=FakeTransport()
@@ -76,7 +86,7 @@ class FakeConnection:
     def cursor(self): return self.cursor_instance
 
 def test_transport_has_only_bounded_rpc_operations():
-    assert set(_OPERATIONS)=={"save_run","load_run","read_run_history"}
+    assert set(_OPERATIONS)=={"current_tenant","save_run","load_run","read_run_history"}
     with pytest.raises(EmpireHarnessPersistenceRequestError,match="unsupported"):
         EmpireHarnessEmpireDbTransport("postgresql://tenant").execute("arbitrary_sql",{})
 
