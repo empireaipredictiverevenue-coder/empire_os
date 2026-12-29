@@ -61,6 +61,43 @@ def test_external_step_blocks_until_approval():
     assert run.state.value == "completed"
 
 
+def test_workflow_completion_rejects_evidence_without_source_lineage():
+    run = WorkflowRun(sample_workflow(), "run-no-lineage")
+    run.start()
+    run.begin_step()
+    incomplete = sample_evidence("source-1")
+    incomplete.pop("authority")
+    with pytest.raises(ValueError, match="source_ref, source_type, authority and observation"):
+        run.complete_step(evidence=[incomplete])
+
+
+def test_workflow_snapshot_rejects_evidence_provenance_tampering():
+    workflow = sample_workflow()
+    run = WorkflowRun(workflow, "run-evidence-provenance")
+    run.start()
+    run.begin_step()
+    run.complete_step(evidence=[sample_evidence("source-1")])
+    snapshot = run.snapshot()
+    snapshot["evidence"]["research"][0]["provenance"]["step_id"] = "publish"
+    with pytest.raises(ValueError, match="provenance does not match"):
+        WorkflowRun.from_snapshot(workflow, snapshot)
+
+
+def test_workflow_completion_stamps_immutable_execution_provenance():
+    run = WorkflowRun(sample_workflow(), "run-evidence-stamp")
+    run.start()
+    run.begin_step()
+    record = sample_evidence("source-1")
+    record["provenance"] = {"run_id": "forged"}
+    run.complete_step(evidence=[record])
+    provenance = run.evidence["research"][0]["provenance"]
+    assert provenance["run_id"] == "run-evidence-stamp"
+    assert provenance["workflow_id"] == "test.workflow"
+    assert provenance["workflow_version"] == "1.0.0"
+    assert provenance["step_id"] == "research"
+    assert provenance["agent_id"] == "test-agent"
+    assert provenance["recorded_at"]
+
 def test_metric_evaluation_fails_on_missing_or_out_of_range_values():
     result = evaluate_metrics({"accuracy": 0.91, "latency_ms": 900},
         {"accuracy": {"min": 0.9}, "latency_ms": {"max": 500}})
