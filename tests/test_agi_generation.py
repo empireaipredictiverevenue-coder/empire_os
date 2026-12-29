@@ -40,7 +40,7 @@ def build_service(*, authorize_result=None, auth_result=None, generated=None):
 
     def record_audit(event):
         events.append(("audit", dict(event)))
-        return True
+        return {"receipt_id": "audit-receipt-1", "durable": True}
 
     def authorize(_principal, action, resource):
         events.append(("authorized", action, resource))
@@ -66,7 +66,7 @@ def build_service(*, authorize_result=None, auth_result=None, generated=None):
 
     def settle(reservation, cost, usage):
         events.append(("settled", cost))
-        return True
+        return {"receipt_id": "budget-settlement-1", "settled": True, "durable": True}
 
     def release(reservation, reason):
         events.append(("released", reason))
@@ -139,6 +139,8 @@ def test_generation_settles_budget_after_bounded_gateway_receipt():
     assert result["execution_performed"] is True
     assert result["external_actions_performed"] is False
     assert result["model_id"] == "approved-model"
+    assert result["authorization_audit_receipt_id"] == "audit-receipt-1"
+    assert result["budget_settlement_receipt_id"] == "budget-settlement-1"
     assert any(isinstance(event, tuple) and event[0] == "settled" for event in events)
     call = next(event[1] for event in events if isinstance(event, tuple) and event[0] == "generated")
     assert call["max_input_bytes"] == 4096
@@ -146,6 +148,7 @@ def test_generation_settles_budget_after_bounded_gateway_receipt():
     assert call["expected_model_id"] == "approved-model"
     assert call["max_output_tokens"] == 512
     assert call["allowed_model_ids"] == frozenset({"approved-model"})
+    assert call["authorization_audit_receipt_id"] == "audit-receipt-1"
 
 
 def test_generation_rejects_cost_over_reservation_but_consumes_attempt_budget():
@@ -275,3 +278,37 @@ def test_failed_provider_attempt_consumes_worst_case_reservation():
         service.generate(AgiGenerationRequest(prompt="Render status"), None)
     assert ("settled", 0.02) in events
     assert not any(isinstance(event, tuple) and event[0] == "released" for event in events)
+
+def test_generation_rejects_audit_callback_without_durable_receipt():
+    service, events = build_service()
+    service.record_audit = lambda _event: False
+    with pytest.raises(AgiGenerationError) as error:
+        service.generate(AgiGenerationRequest(prompt="Render status"), None)
+    assert error.value.code == "generation_audit_receipt_unverified"
+    assert not any(isinstance(event, tuple) and event[0] == "generated" for event in events)
+    assert any(isinstance(event, tuple) and event[0] == "released" for event in events)
+
+
+def test_generation_never_retries_ambiguous_budget_settlement():
+    service, events = build_service()
+
+    def ambiguous_settlement(_reservation, _cost, _usage):
+        events.append(("settlement_attempt", 1))
+        raise TimeoutError("ledger response lost after possible commit")
+
+    service.settle_budget = ambiguous_settlement
+    with pytest.raises(AgiGenerationError) as error:
+        service.generate(AgiGenerationRequest(prompt="Render status"), None)
+    assert error.value.code == "generation_budget_settlement_uncertain"
+    assert sum(1 for event in events if isinstance(event, tuple) and event[0] == "settlement_attempt") == 1
+    assert not any(isinstance(event, tuple) and event[0] == "released" for event in events)
+
+
+def test_generation_rejects_budget_settlement_without_durable_receipt():
+    service, events = build_service()
+    service.settle_budget = lambda *_args: {"settled": True, "durable": False}
+    with pytest.raises(AgiGenerationError) as error:
+        service.generate(AgiGenerationRequest(prompt="Render status"), None)
+    assert error.value.code == "generation_budget_settlement_unverified"
+    assert not any(isinstance(event, tuple) and event[0] == "released" for event in events)
+
