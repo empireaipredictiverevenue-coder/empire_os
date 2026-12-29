@@ -1,4 +1,4 @@
-""""Composable, governed harness contracts and workflow persistence adapters.
+"""Composable, governed harness contracts and workflow persistence adapters.
 
 Persistence adapters are injected by the owning data platform; this package
 never creates a database connection or provisions schema implicitly.

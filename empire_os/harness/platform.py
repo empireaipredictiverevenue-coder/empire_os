@@ -53,6 +53,8 @@ REQUIRED_ENTERPRISE_CONTROLS = {
 
 
 def _unique_ids(items: list[Mapping[str, Any]], label: str) -> set[str]:
+    if any(not isinstance(item, Mapping) for item in items):
+        raise ContractError(f"{label} entries must be objects")
     ids = [item.get("id") for item in items]
     if any(not isinstance(value, str) or not value.strip() for value in ids):
         raise ContractError(f"{label} entries require non-empty ids")
