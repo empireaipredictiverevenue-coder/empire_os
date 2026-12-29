@@ -1,7 +1,13 @@
 import inspect
 
+import pytest
+
 import empire_os.market_pricing as pricing
-from empire_os.market_pricing_repository import MarketPricingRepository
+from empire_os.canonical_data_gateway import DataGatewayUnavailable
+from empire_os.market_pricing_repository import (
+    MarketPricingRepository,
+    RequestMarketPricingRepository,
+)
 
 
 class FakeGateway:
@@ -57,3 +63,26 @@ def test_market_pricing_business_module_has_no_vendor_transport_dependency():
     assert "/rest/v1/" not in source
     assert "SUPABASE_" not in source
     assert "urllib" not in source
+
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["catalog_rows", "register_product_identity", "propose_product_version"],
+)
+def test_request_market_pricing_repository_rejects_unavailable_rpc(operation):
+    repository = RequestMarketPricingRepository(
+        lambda method, path, payload=None: None,
+    )
+
+    with pytest.raises(DataGatewayUnavailable):
+        if operation == "catalog_rows":
+            repository.catalog_rows("solar_opportunity_map_gb")
+        elif operation == "register_product_identity":
+            repository.register_product_identity({
+                "p_product_code": "solar_opportunity_map_gb",
+            })
+        else:
+            repository.propose_product_version({
+                "p_product_code": "solar_opportunity_map_gb",
+            })
