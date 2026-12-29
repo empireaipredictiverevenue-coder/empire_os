@@ -58,7 +58,7 @@ def test_latest_source_run_keeps_canonical_prospects_without_niche(tmp_path):
     }
 
 
-def _write_run(root, *, canonical_backend="empiredb", canonical_store="canonical_data_gateway", dry_run=False, errors=0, complete=True, event="prospect_acquired", decision="created", reported_candidates=1):
+def _write_run(root, *, canonical_backend="empiredb", canonical_store="canonical_data_gateway", dry_run=False, errors=0, complete=True, event="prospect_acquired", decision="created", reported_candidates=1, accepted=1):
     log_path = root / "runtime" / "feedback" / "crawler_runs.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     rows = [
@@ -72,7 +72,7 @@ def _write_run(root, *, canonical_backend="empiredb", canonical_store="canonical
     ]
     if complete:
         rows.append({"ts": "2026-12-29T20:00:02+00:00", "msg": "crawler_run_done",
-                     "candidates": reported_candidates, "accepted": 1, "errors": errors,
+                     "candidates": reported_candidates, "accepted": accepted, "errors": errors,
                      "sources_ok": 1, "sources_err": 0})
     log_path.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
 
@@ -128,6 +128,19 @@ def test_solar_truth_does_not_confuse_run_candidate_count_with_logged_events(tmp
     assert snapshot["latest_proof"]["candidate_count"] == 4
     assert snapshot["latest_proof"]["observed_event_count"] == 1
     assert snapshot["truth"]["verified_source_proof"] is True
+
+
+def test_canonical_write_requires_accepted_count_to_cover_create_events(tmp_path):
+    _write_run(
+        tmp_path,
+        canonical_backend="empiredb",
+        dry_run=False,
+        errors=0,
+        accepted=0,
+    )
+    snapshot = build_solar_source_intelligence_snapshot("GB", repo_root=tmp_path)
+    assert snapshot["truth"]["verified_source_proof"] is True
+    assert snapshot["truth"]["canonical_write_observed"] is False
 
 
 def test_solar_truth_flags_reject_errors_dry_run_and_unknown_dry_run(tmp_path):
