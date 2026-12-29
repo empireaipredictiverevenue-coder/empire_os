@@ -55,6 +55,26 @@ class EmpireDbWorkflowRunStore:
         except Exception:
             raise EmpireDbWorkflowRunStoreUnavailable("canonical workflow persistence unavailable") from None
 
+    def current_tenant_id(self) -> str:
+        raw=self._call("current_tenant",{})
+        try:
+            tenant=str(uuid.UUID(str(raw)))
+        except (ValueError,TypeError,AttributeError) as exc:
+            raise EmpireDbWorkflowRunStoreError("database tenant identity is unavailable") from exc
+        return tenant
+
+    def save_for_current_tenant(self, run: WorkflowRun,
+                                expected_updated_at: str | None = None) -> int:
+        return self.save(self.current_tenant_id(),run,expected_updated_at)
+
+    def load_for_current_tenant(self, run_id: str,
+                                workflow: Mapping[str,Any]) -> WorkflowRun | None:
+        return self.load(self.current_tenant_id(),run_id,workflow)
+
+    def history_for_current_tenant(self, run_id: str,
+                                   workflow: Mapping[str,Any]) -> list[dict[str,Any]]:
+        return self.history(self.current_tenant_id(),run_id,workflow)
+
     def save(self, tenant_id: str, run: WorkflowRun,
              expected_updated_at: str | None = None) -> int:
         tenant=self._tenant(tenant_id)
