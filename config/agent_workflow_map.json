@@ -3,7 +3,7 @@
   "status": "provisional",
   "source_registry": "config/agent_registry.json",
   "source_registry_snapshot_date": "2026-07-13",
-  "review_policy": "No assignment is activated until the agent owner confirms responsibility, harness fit, tool scopes and workflow compatibility.",
+  "review_policy": "No assignment is activated until the agent owner confirms responsibility and harness fit, canonical AgentOS identity and capability are independently verified, tenant/task scope is bound to authenticated evidence, the exact workflow version is owner-approved, and the required WARDEN decision is verified. Container inventory, declared role, process health and queue DONE status alone are insufficient.",
   "coverage": {
     "registered_agents": 67,
     "mapped_agents": 67,
