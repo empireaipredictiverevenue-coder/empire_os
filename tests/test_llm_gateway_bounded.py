@@ -185,3 +185,31 @@ def test_bounded_chat_requires_authorization_audit_receipt_before_provider_call(
             policy_decision_id=values["policy_decision_id"],
         )
     assert client.calls == []
+
+
+def test_bounded_chat_reports_gateway_receipt_write_failure():
+    gateway, client, _route_calls = build_gateway()
+    gateway._receipt = lambda **_kwargs: (_ for _ in ()).throw(OSError("disk unavailable"))
+    receipt, values = preflight(gateway)
+    result = gateway.chat_bounded(
+        prompt=values["prompt"],
+        system_prompt=values["system_prompt"],
+        tenant_id=values["tenant_id"],
+        subject=values["subject"],
+        max_input_bytes=values["max_input_bytes"],
+        max_output_tokens=values["max_output_tokens"],
+        max_cost_usd=receipt["max_cost_usd"],
+        route_receipt_id=receipt["route_receipt_id"],
+        expected_model_id=receipt["model_id"],
+        expected_provider=receipt["provider"],
+        allowed_model_ids=values["allowed_model_ids"],
+        allowed_providers=values["allowed_providers"],
+        reservation_id="budget-1",
+        authorization_audit_receipt_id="audit-receipt-1",
+        request_id=values["request_id"],
+        policy_decision_id=values["policy_decision_id"],
+    )
+    assert len(client.calls) == 1
+    assert result["execution_attempted"] is True
+    assert result["ok"] is False
+    assert result["error_code"] == "bounded_gateway_receipt_write_failed"
