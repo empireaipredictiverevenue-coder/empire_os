@@ -229,7 +229,7 @@ def test_postgres_workflow_store_rejects_run_id_reuse_for_another_workflow():
     connection = FakeWorkflowDbConnection(rowcount=0)
     store = PostgresWorkflowRunStore(lambda: connection)
 
-    with pytest.raises(WorkflowRunPersistenceError, match="different workflow/version"):
+    with pytest.raises(WorkflowRunPersistenceError, match="stale workflow update"):
         store.save("tenant-a", run)
     assert connection.rolled_back and connection.closed
 
@@ -239,3 +239,30 @@ def test_postgres_workflow_store_rejects_unsafe_table_identifier():
 
     with pytest.raises(ValueError, match="safe SQL identifier"):
         PostgresWorkflowRunStore(lambda: None, "runs; DROP TABLE si_tenant")
+
+
+def test_postgres_workflow_store_updates_only_with_expected_timestamp():
+    from empire_os.harness import PostgresWorkflowRunStore
+
+    run = WorkflowRun(sample_workflow(), "persist-5")
+    connection = FakeWorkflowDbConnection(rowcount=1)
+    expected = "2026-12-29T12:00:00+00:00"
+    store = PostgresWorkflowRunStore(lambda: connection)
+
+    store.save("tenant-a", run, expected_updated_at=expected)
+
+    assert "stored.updated_at = %s::timestamptz" in connection.fake_cursor.sql
+    assert connection.fake_cursor.params[-1] == expected
+    assert connection.committed and not connection.rolled_back
+
+
+def test_postgres_workflow_store_initial_insert_does_not_claim_existing_version():
+    from empire_os.harness import PostgresWorkflowRunStore, WorkflowRunPersistenceError
+
+    run = WorkflowRun(sample_workflow(), "persist-6")
+    connection = FakeWorkflowDbConnection(rowcount=0)
+    store = PostgresWorkflowRunStore(lambda: connection)
+
+    with pytest.raises(WorkflowRunPersistenceError, match="stale workflow update"):
+        store.save("tenant-a", run)
+    assert connection.rolled_back
