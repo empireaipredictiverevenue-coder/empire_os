@@ -284,7 +284,6 @@ class SolarMarketIntelligenceWorkflow:
             candidates = proof.get("candidates") or []
             truth = snapshot.get("truth") or {}
             run_result = proof.get("run_result") or {}
-            accepted = run_result.get("accepted")
             candidate_count = proof.get("candidate_count")
             errors = run_result.get("errors")
             created_count = proof.get("created_count", 0)
@@ -308,6 +307,15 @@ class SolarMarketIntelligenceWorkflow:
                 ),
                 "observed_event_count_matches_event_rows": (
                     proof.get("observed_event_count") == len(candidates)
+                ),
+                "created_and_matched_counts_do_not_exceed_observed_events": (
+                    isinstance(created_count, int)
+                    and not isinstance(created_count, bool)
+                    and isinstance(matched_count, int)
+                    and not isinstance(matched_count, bool)
+                    and created_count >= 0
+                    and matched_count >= 0
+                    and created_count + matched_count <= proof.get("observed_event_count", -1)
                 ),
                 "verified_source_proof_requires_completed_clean_run": (
                     truth.get("verified_source_proof") is not True
