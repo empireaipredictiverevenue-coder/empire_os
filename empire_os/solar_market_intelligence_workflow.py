@@ -170,15 +170,25 @@ class SolarMarketIntelligenceWorkflow:
                 "Was an EmpireDB write explicitly recorded, or is the backend unknown/legacy?",
                 "Which market, buyer, commercial and revenue claims remain unsupported?",
             ]
+            policy = context.get("policy_decision") or {}
             return (
                 {"research_questions": questions, "scope": country},
-                [_evidence(
-                    f"internal://workflow-input/{run.run_id}",
-                    "workflow_input",
-                    "founder_scoped_request",
-                    f"Solar source-evidence review scoped to country {country}.",
-                    limitations=["Scope definition is not market evidence."],
-                )],
+                [
+                    _evidence(
+                        f"internal://workflow-input/{run.run_id}",
+                        "workflow_input",
+                        "founder_scoped_request",
+                        f"Solar source-evidence review scoped to country {country}.",
+                        limitations=["Scope definition is not market evidence."],
+                    ),
+                    _evidence(
+                        str(policy.get("policy_ref") or "internal://missing-policy-reference"),
+                        "governance_policy_decision",
+                        "WARDEN policy gateway",
+                        "Tenant-bound purpose authorization allowed the read-only Solar market-intelligence workflow.",
+                        limitations=["Authorization does not grant external contact, commercial approval or payment authority."],
+                    ),
+                ],
             )
 
         if step_id == "gather":
@@ -348,6 +358,7 @@ class SolarMarketIntelligenceWorkflow:
                 "canonical_write_observed": analysis.get("canonical_write_observed") is True,
                 "market_anchor_count": snapshot.get("market_anchor_count"),
                 "validation_passed": validation.get("passed") is True,
+                "policy_ref": (context.get("policy_decision") or {}).get("policy_ref"),
                 "limitations": [
                     "Observed source candidates are not verified buyers or confirmed buyer intent.",
                     "Market anchors are not market size or demand estimates.",
