@@ -127,3 +127,37 @@ def test_solar_snapshot_rejects_invalid_country_code():
     import pytest
     with pytest.raises(ValueError, match="two-letter"):
         build_solar_source_intelligence_snapshot("GBR")
+
+
+def test_founder_solar_router_fails_closed_without_authenticator(tmp_path):
+    from fastapi import HTTPException
+    from types import SimpleNamespace
+    from empire_os.founder_source_intelligence_api import create_founder_source_intelligence_router
+
+    router = create_founder_source_intelligence_router(tmp_path)
+    endpoint = next(route.endpoint for route in router.routes if route.path.endswith("/solar"))
+    with pytest.raises(HTTPException) as exc:
+        endpoint(SimpleNamespace(), "GB")
+    assert exc.value.status_code == 503
+    assert exc.value.detail == "founder_auth_not_configured"
+
+
+def test_founder_solar_router_requires_positive_founder_authorization(tmp_path):
+    from fastapi import HTTPException
+    from types import SimpleNamespace
+    from empire_os.founder_source_intelligence_api import create_founder_source_intelligence_router
+
+    denied = create_founder_source_intelligence_router(tmp_path, authorizer=lambda _request: False)
+    denied_endpoint = next(route.endpoint for route in denied.routes if route.path.endswith("/solar"))
+    with pytest.raises(HTTPException) as exc:
+        denied_endpoint(SimpleNamespace(), "GB")
+    assert exc.value.status_code == 401
+
+    allowed = create_founder_source_intelligence_router(
+        tmp_path,
+        authorizer=lambda _request: True,
+    )
+    allowed_endpoint = next(route.endpoint for route in allowed.routes if route.path.endswith("/solar"))
+    result = allowed_endpoint(SimpleNamespace(), "GB")
+    assert result["mode"] == "OBSERVE"
+    assert result["execution_authority"] == "none"
