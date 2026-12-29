@@ -488,3 +488,21 @@ The branch tree contains no dedicated generation rate-limiter or distributed quo
 - These are integration contracts and ownership gaps, not approval to create parallel platforms or activate migrations. Any missing canonical owner must be escalated as an explicit architecture dependency rather than silently substituted.
 
 No runtime wiring, database migration, policy grant, provider call, spend, merge or deployment was performed in this recovery increment.
+
+
+## Additional candidate-owner verification — 29 December 2026
+
+A further read-back checked adjacent ATHENA, Founder, persistence, RSI and commercial modules to avoid overlooking a narrower existing owner:
+
+| Candidate | Verified implementation boundary | Generation-control conclusion |
+|---|---|---|
+| `empire_os/athena_acceptance_authority.py` | Production resolver returns no verifier, no trusted acceptance context and the explicit reason `authoritative_acceptance_owner_not_configured`. | Fail-closed acceptance placeholder; it is not a generation policy decision point or durable authorization receipt owner. |
+| `empire_os/founder_execution_ledger_api.py` | Read-only Founder API over the master execution ledger and existing completion snapshots; returned contracts explicitly set `execution_authority=none`. | Operational visibility only; not an authorization audit sink, budget ledger or mutation authority. |
+| `empire_os/empire_cognitive_run_store.py` and `athena_empiredb_transport.py` | Dedicated, allowlisted EmpireDB RPC transport for tenant-keyed cognitive-run checkpoints and stage-lease events; migration 080 remains held. | Cognitive lifecycle persistence only. It explicitly has no commercial authority and must not be repurposed as a financial reservation or policy-decision store. |
+| `empire_os/rsi_evidence_receipts.py` / `rsi_runtime.py` | Verifies signed, time-bounded, evaluator-bound evidence for a constrained recursive-self-improvement cycle and candidate scope. | RSI promotion evidence only; it does not authorize user generation, provider data processing or tenant spend. |
+| `empire_os/commercial_usage_metering.py` | Creates evidence-first billable observations; machine usage remains blocked until a canonical completion-receipt reader is injected. | Usage observation and billing readiness only; no pre-execution inference reservation, atomic settlement or generation authorization. |
+| `empire_os/saas_usage_billing.py` | Computes an evidence-only usage billing preview from observed usage and commercial terms. | Post-observation commercial preview, not an inference quota or budget reservation lifecycle. |
+
+These checks do not establish that no suitable owner exists in every external service or uninspected repository. They establish that the inspected branch components above do not satisfy ATHENA generation's required contracts. The previous integration decision remains unchanged: preserve these owners, keep generation disabled, and retrieve the actual canonical WARDEN, distributed rate-limit, tenant USD ledger, durable authorization-audit and AI data-processing-policy owners before wiring.
+
+No runtime, schema, migration, permission, credential, provider, deployment or execution changes were made in this increment.
