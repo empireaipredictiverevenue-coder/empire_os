@@ -25,7 +25,9 @@ BEGIN
   END IF;
   SELECT * INTO v_function FROM pg_catalog.pg_proc
    WHERE oid=to_regprocedure('public.empire_current_tenant_id()');
-  IF NOT FOUND OR NOT v_function.prosecdef OR v_function.provolatile <> 's' THEN
+  IF NOT FOUND OR NOT v_function.prosecdef OR v_function.provolatile <> 's'
+     OR pg_catalog.pg_get_userbyid(v_function.proowner) <> 'empiredb_migrator'
+     OR pg_catalog.pg_get_functiondef(v_function.oid) NOT LIKE '%session_user%' THEN
     RAISE EXCEPTION 'EMPIREDB_081_UNTRUSTED_TENANT_RESOLVER';
   END IF;
   IF NOT EXISTS (
@@ -71,6 +73,7 @@ $guard$;
 GRANT empire_harness_owner TO empiredb_migrator;
 SET LOCAL ROLE empire_harness_owner;
 GRANT USAGE ON SCHEMA public TO empire_harness_owner,empire_harness_runtime;
+GRANT CREATE ON SCHEMA public TO empire_harness_owner;
 GRANT EXECUTE ON FUNCTION public.empire_current_tenant_id() TO empire_harness_owner;
 
 CREATE TABLE public.empire_workflow_runs (
@@ -250,4 +253,5 @@ COMMENT ON TABLE public.empire_workflow_runs IS
   'Tenant-bound current state for governed workflow runs; session_user tenant binding is enforced by EmpireDB.';
 COMMENT ON TABLE public.empire_workflow_run_events IS
   'Append-only tenant-bound workflow snapshot history for audit and recovery.';
+REVOKE CREATE ON SCHEMA public FROM empire_harness_owner;
 COMMIT;
