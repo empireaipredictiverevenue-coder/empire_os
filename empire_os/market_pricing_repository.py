@@ -53,11 +53,11 @@ def _rows(value: object) -> list[dict[str, Any]]:
     if isinstance(value, Sequence) and not isinstance(
         value, (str, bytes, bytearray)
     ):
-        return [
-            dict(item)
-            for item in value
-            if isinstance(item, Mapping)
-        ]
+        if any(not isinstance(item, Mapping) for item in value):
+            raise TypeError(
+                "market pricing catalog RPC returned an invalid row"
+            )
+        return [dict(item) for item in value]
     raise TypeError("market pricing catalog RPC returned unsupported value")
 
 
