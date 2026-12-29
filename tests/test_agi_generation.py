@@ -312,3 +312,18 @@ def test_generation_rejects_budget_settlement_without_durable_receipt():
     assert error.value.code == "generation_budget_settlement_unverified"
     assert not any(isinstance(event, tuple) and event[0] == "released" for event in events)
 
+
+
+def test_generation_maps_identity_dependency_outage_to_service_unavailable():
+    from empire_os.agi_generation import AgiGenerationIdentityUnavailable
+
+    service, events = build_service()
+    service.authenticate = lambda _request: (_ for _ in ()).throw(
+        AgiGenerationIdentityUnavailable("membership_reader_unavailable")
+    )
+    with pytest.raises(AgiGenerationError) as error:
+        service.generate(AgiGenerationRequest(prompt="Render status"), None)
+    assert error.value.status_code == 503
+    assert error.value.code == "athena_generation_identity_unavailable"
+    assert not any(isinstance(event, tuple) and event[0] == "reserved" for event in events)
+    assert not any(isinstance(event, tuple) and event[0] == "generated" for event in events)
