@@ -9,9 +9,9 @@
   },
   "implementation_status": "proposed",
   "shared_platform": {
-    "id": "empireos-universal-intelligence-foundation",
+    "id": "predictive-cloud-fabric",
     "status": "proposed",
-    "purpose": "One reusable intelligence, memory, world-modelling, reasoning, evaluation and governed execution foundation shared by SMB and Enterprise products and all vertical portfolios.",
+    "purpose": "The shared intelligence and execution capabilities of the existing Predictive Cloud Fabric, running on the EmpireOS kernel and serving Predictive Revenue Fabric and product/vertical profiles. This is a composition contract, not a new platform.",
     "foundation_substrates": [
       {
         "id": "business-world-model",
@@ -155,6 +155,85 @@
       "Tenant identity and data permissions are derived from authenticated canonical context, not agent-supplied inputs.",
       "Cross-tenant learning requires lawful authority, minimisation and explicit governance; customer data is not automatically training data.",
       "Failures, unavailable sources and unknown states fail closed rather than becoming empty or positive evidence."
+    ],
+    "existing_assets": [
+      {
+        "id": "predictive-cloud-fabric-architecture",
+        "path": "docs/architecture/PREDICTIVE_CLOUD_FABRIC_V1.md",
+        "status": "founder_approved_architecture"
+      },
+      {
+        "id": "predictive-cloud-fabric-runtime-contract",
+        "path": "empire_os/predictive_cloud_fabric.py",
+        "status": "code_present_runtime_contract"
+      },
+      {
+        "id": "account-buyer-digital-twin",
+        "path": "empire_os/account_digital_twin.py",
+        "status": "code_present_read_model",
+        "limitation": "Account/buyer intelligence twin; not yet evidenced as a complete organisation-wide business world model."
+      },
+      {
+        "id": "market-scenario-digital-twin",
+        "path": "empire_os/digital_twin.py",
+        "status": "code_present_simulation_only",
+        "limitation": "Deterministic market scenario simulator; not a universal action-conditioned world model."
+      },
+      {
+        "id": "predictive-intelligence",
+        "path": "empire_os/predictive_intelligence.py",
+        "status": "code_present_verified_cohort_design",
+        "limitation": "Product-specific verified-cohort prediction; broader domain coverage and current calibration require separate verification."
+      },
+      {
+        "id": "economic-memory",
+        "path": "empire_os/economic_memory.py",
+        "status": "code_present_evidence_gated",
+        "limitation": "Economic and execution memory; not evidence of complete universal long-term memory."
+      },
+      {
+        "id": "cortex-learning-loop",
+        "path": "empire_os/cortex_learning_loop.py",
+        "status": "code_present_evidence_gated",
+        "limitation": "Produces bounded learning review packets; does not mutate model weights."
+      },
+      {
+        "id": "smb-business-agent",
+        "path": "empire_os/agents/business_agent.py",
+        "status": "legacy_limited",
+        "limitation": "Current code reads lead/lane/funnel metrics, surfaces one decision and logs it; it is not the approved autonomous SMB platform."
+      },
+      {
+        "id": "enterprise-controls",
+        "path": "empire_os/enterprise_controls.py",
+        "status": "specialist_components_present",
+        "limitation": "Enterprise-specific controls exist; no complete federated enterprise intelligence runtime is established by this inventory."
+      },
+      {
+        "id": "enterprise-private-deployment",
+        "path": "empire_os/predictive_revenue_private_deployment.py",
+        "status": "specialist_components_present",
+        "limitation": "Private deployment capability is product-specific; it does not establish full enterprise platform completion."
+      },
+      {
+        "id": "tenant-isolation",
+        "path": "empire_os/tenant_isolation.py",
+        "status": "specialist_components_present",
+        "limitation": "Must be reconciled with canonical EmpireDB identity and RLS before any new workflow activation."
+      },
+      {
+        "id": "data-cloud-tenant-security",
+        "path": "empire_os/data_cloud_tenant_security.py",
+        "status": "specialist_components_present",
+        "limitation": "Existing security component; end-to-end gateway and policy integration remain to be verified."
+      }
+    ],
+    "architecture_gaps": [
+      "No complete organisation-wide SMB world model is established by the current Business Agent implementation.",
+      "Account/buyer and market scenario twins exist, but a unified action-conditioned world model across business, market, assets and operations is not yet verified.",
+      "Specialist graph components exist, but a universal cross-domain knowledge graph contract and runtime are not yet established.",
+      "The existing Enterprise components do not by themselves establish federated multi-entity intelligence, organisation-wide orchestration or verified enterprise deployment.",
+      "The 12 frontier systems are approved architecture requirements; their end-to-end implementations and evaluations remain to be verified."
     ]
   },
   "product_profiles": [
@@ -162,7 +241,7 @@
       "id": "smb-autonomous-business",
       "title": "SMB Autonomous Business Platform",
       "status": "proposed",
-      "shared_platform_id": "empireos-universal-intelligence-foundation",
+      "shared_platform_id": "predictive-cloud-fabric",
       "intended_operator": "SMB Business Agent",
       "agent_binding": {
         "agent_id": "business-agent",
@@ -235,7 +314,7 @@
       "id": "enterprise-intelligence-platform",
       "title": "Enterprise Intelligence and Operating Platform",
       "status": "proposed",
-      "shared_platform_id": "empireos-universal-intelligence-foundation",
+      "shared_platform_id": "predictive-cloud-fabric",
       "intended_operator": "Enterprise Intelligence and Operations Layer",
       "agent_binding": {
         "agent_id": null,
@@ -320,7 +399,7 @@
         "smb-autonomous-business",
         "enterprise-intelligence-platform"
       ],
-      "shared_platform_id": "empireos-universal-intelligence-foundation",
+      "shared_platform_id": "predictive-cloud-fabric",
       "frontier_capability_refs": [
         "constitutional-kernel",
         "epistemic-integrity-system",
@@ -398,5 +477,12 @@
     "AutoResearch runs in isolated bounded environments with reproducible baselines, holdouts and approval-controlled promotion.",
     "Observability, idempotency, recovery, backup/restore and failure handling are verified.",
     "Founder approval is obtained for any production activation, migration, deployment, spending, publication or external execution."
-  ]
+  ],
+  "canonical_stack": {
+    "kernel": "EmpireOS",
+    "platform_substrate": "Predictive Cloud Fabric",
+    "economic_decision_layer": "Predictive Revenue Fabric",
+    "canonical_architecture_ref": "docs/architecture/PREDICTIVE_CLOUD_FABRIC_V1.md",
+    "rule": "Extend the approved canonical stack; do not create a competing platform, data fabric, intelligence fabric or economic fabric."
+  }
 }

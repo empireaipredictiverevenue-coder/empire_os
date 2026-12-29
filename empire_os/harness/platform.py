@@ -74,8 +74,8 @@ def validate_platform_architecture(
         raise ContractError("platform architecture must be an object")
     required = (
         "schema_version", "architecture_id", "owner", "founder_approval",
-        "implementation_status", "shared_platform", "product_profiles",
-        "vertical_portfolios", "activation_gates",
+        "implementation_status", "canonical_stack", "shared_platform",
+        "product_profiles", "vertical_portfolios", "activation_gates",
     )
     missing = [field for field in required if field not in architecture]
     if missing:
@@ -90,9 +90,26 @@ def validate_platform_architecture(
     if architecture["implementation_status"] != "proposed":
         raise ContractError("architecture contract must not claim platform implementation is live")
 
+    stack = architecture["canonical_stack"]
+    if not isinstance(stack, Mapping) or (
+        stack.get("kernel") != "EmpireOS"
+        or stack.get("platform_substrate") != "Predictive Cloud Fabric"
+        or stack.get("economic_decision_layer") != "Predictive Revenue Fabric"
+        or stack.get("canonical_architecture_ref") != "docs/architecture/PREDICTIVE_CLOUD_FABRIC_V1.md"
+    ):
+        raise ContractError("platform composition must preserve the approved EmpireOS / Predictive Cloud / Predictive Revenue stack")
+
     shared = architecture["shared_platform"]
     if not isinstance(shared, Mapping) or shared.get("status") != "proposed":
         raise ContractError("shared platform must remain proposed until runtime verification")
+    if shared.get("id") != "predictive-cloud-fabric":
+        raise ContractError("shared platform must extend the canonical Predictive Cloud Fabric, not create a parallel platform")
+    existing_assets = shared.get("existing_assets")
+    if not isinstance(existing_assets, list) or not existing_assets:
+        raise ContractError("existing_assets inventory is required to enforce reuse-before-build")
+    _unique_ids(existing_assets, "existing_assets")
+    if not shared.get("architecture_gaps"):
+        raise ContractError("architecture_gaps must identify incomplete capabilities without claiming completion")
     foundations = shared.get("foundation_substrates")
     if not isinstance(foundations, list) or not foundations:
         raise ContractError("shared platform foundation_substrates must be non-empty")

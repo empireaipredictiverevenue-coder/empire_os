@@ -499,6 +499,9 @@ def test_platform_architecture_preserves_approved_frontier_and_product_compositi
     )
 
     assert result["implementation_status"] == "proposed"
+    assert result["canonical_stack"]["platform_substrate"] == "Predictive Cloud Fabric"
+    assert result["shared_platform"]["id"] == "predictive-cloud-fabric"
+    assert len(result["shared_platform"]["existing_assets"]) >= 10
     assert len(result["shared_platform"]["frontier_systems"]) == 12
     assert result["shared_platform"]["reality_states"] == [
         "observed", "predicted", "simulated", "target"
@@ -577,4 +580,16 @@ def test_platform_architecture_never_claims_unverified_runtime_activation():
     broken = deepcopy(architecture)
     broken["implementation_status"] = "active"
     with pytest.raises(ContractError, match="must not claim platform implementation is live"):
+        validate_platform_architecture(broken)
+
+
+def test_platform_architecture_rejects_parallel_platform_identity():
+    from copy import deepcopy
+    from empire_os.harness.platform import validate_platform_architecture
+
+    root = Path(__file__).resolve().parents[1]
+    architecture = json.loads((root / "config/platform_architecture.json").read_text())
+    broken = deepcopy(architecture)
+    broken["shared_platform"]["id"] = "new-independent-platform"
+    with pytest.raises(ContractError, match="canonical Predictive Cloud Fabric"):
         validate_platform_architecture(broken)

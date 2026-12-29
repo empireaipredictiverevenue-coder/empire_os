@@ -88,16 +88,25 @@ The canonical implementation lives in the existing `empire_os/harness` package. 
 
 ## Shared SMB and Enterprise platform contract
 
-The founder-approved product architecture is captured in
-`config/platform_architecture.json`. It defines one shared intelligence
-foundation, the SMB Autonomous Business product profile, the Enterprise
-Intelligence and Operating Platform profile, and vertical portfolios such as
-Solar. SMB and Enterprise inherit the same 12 approved frontier systems and
+The founder-approved product composition contract is captured in
+`config/platform_architecture.json`. It extends the existing canonical stack:
+EmpireOS remains the kernel, Predictive Cloud Fabric remains the multi-tenant
+intelligence/execution substrate, and Predictive Revenue Fabric remains the
+economic decision layer. This is not a new platform. It defines the SMB
+Autonomous Business product profile, the Enterprise Intelligence and Operating
+Platform profile, and vertical portfolios such as Solar. SMB and Enterprise inherit the same 12 approved frontier systems and
 the same world-model, digital-twin, knowledge-graph, memory, evidence,
 prediction, simulation, AutoResearch, execution and evaluation substrates.
 Enterprise adds federated multi-entity operation, delegated authority,
 RBAC/ABAC, policy enforcement, data residency, private/hybrid deployment and
 enterprise resilience; it is not a separate intelligence engine.
+
+The contract inventories existing assets—including Account/Buyer Digital Twin,
+market-scenario Digital Twin, Predictive Intelligence, Economic Memory, Cortex,
+tenant-security components and the legacy Business Agent—and records their
+known limitations so they are reused rather than duplicated. It explicitly
+identifies the remaining organisation-wide SMB world-model, universal
+knowledge-graph and federated Enterprise integration gaps.
 
 The contract also locks the four distinct reality states
 (`observed`, `predicted`, `simulated`, `target`) and the universal node
