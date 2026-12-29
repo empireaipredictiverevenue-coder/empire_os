@@ -10,6 +10,7 @@ from pathlib import Path
 import urllib.parse
 from typing import Any, Mapping, Sequence
 
+from empire_os.canonical_data_gateway import DataGatewayUnavailable
 from empire_os.sb import request_json
 from empire_os.solar_fulfilment_observation import (
     materialize_with_resource_observation,
@@ -19,6 +20,21 @@ from empire_os.solar_opportunity_map import (
     build_solar_opportunity_map,
     write_solar_opportunity_map,
 )
+
+
+def _read_rows(request, path: str) -> list[dict[str, Any]]:
+    rows = request("GET", path)
+    if rows is None:
+        raise DataGatewayUnavailable(
+            f"canonical data unavailable while reading {path}; "
+            "an unavailable backend must not be treated as an empty result"
+        )
+    if (
+        not isinstance(rows, list)
+        or any(not isinstance(row, Mapping) for row in rows)
+    ):
+        raise ValueError(f"{path} projection contains an invalid row")
+    return [dict(row) for row in rows]
 
 
 def materialize_solar_maps_for_review_outcomes(
@@ -40,17 +56,12 @@ def materialize_solar_maps_for_review_outcomes(
     errors = []
     for prospect_id in proposed_ids:
         try:
-            prospects = request(
-                "GET",
+            prospects = _read_rows(
+                request,
                 "/rest/v1/prospects?"
                 f"select=id,business_name,niche,website&id=eq.{prospect_id}&limit=1",
-            ) or []
-            prospect = (
-                prospects[0]
-                if isinstance(prospects, list) and prospects
-                and isinstance(prospects[0], Mapping)
-                else None
             )
+            prospect = prospects[0] if prospects else None
             if not isinstance(prospect, Mapping):
                 skipped.append({
                     "prospect_id": prospect_id,
@@ -133,14 +144,13 @@ def materialize_missing_solar_map_backlog(
         "order": "proposed_at.desc",
         "limit": bounded,
     })
-    reviews = request(
-        "GET",
+    reviews = _read_rows(
+        request,
         f"/rest/v1/buyer_candidate_reviews?{query}",
-    ) or []
+    )
     reviews = [
         row for row in reviews
-        if isinstance(row, Mapping)
-        and str(row.get("prospect_id") or "").strip()
+        if str(row.get("prospect_id") or "").strip()
     ]
 
     candidates = []
