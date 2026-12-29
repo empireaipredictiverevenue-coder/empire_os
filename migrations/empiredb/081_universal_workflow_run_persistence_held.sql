@@ -4,7 +4,7 @@
 -- empire_tenant_role_bindings (migration 018). The database compares every
 -- supplied tenant UUID with empire_current_tenant_id(). Caller GUCs and SET
 -- ROLE cannot change session_user. DBA role membership is provisioned
--- separately; this migration grants no LOGIN, role membership or credentials.
+-- separately; this migration grants no LOGIN, no tenant-login membership in the runtime role, and no credentials. It grants only the owner role to the migration role so the migration can create isolated SECURITY DEFINER RPCs.
 -- No outbound, payment, commercial approval or revenue-recognition authority.
 BEGIN;
 SET LOCAL ROLE empiredb_migrator;
