@@ -123,7 +123,7 @@ class WorkflowRun:
         step = self.current_step
         if step is None:
             raise WorkflowStateError("workflow has no remaining steps")
-        if step["side_effect"] in {"external", "destructive"}:
+        if step.get("requires_approval", False):
             approval = self.approvals.get(step["id"])
             if not approval or not approval.get("approved"):
                 self.state = RunState.WAITING_APPROVAL
@@ -234,7 +234,7 @@ class WorkflowRun:
             step = next(item for item in steps if item["id"] == step_id)
             if steps.index(step) > step_index:
                 raise ValueError("snapshot contains approval for a future step")
-            if step["side_effect"] not in {"external", "destructive"}:
+            if not step.get("requires_approval", False):
                 raise ValueError("snapshot approval exists for a step without an approval gate")
             if not isinstance(approval, Mapping) or approval.get("approved") is not True or any(
                 not isinstance(approval.get(field), str) or not approval[field].strip()
@@ -290,7 +290,7 @@ class WorkflowRun:
             raise ValueError("pending snapshot cannot contain progressed steps")
         if state == RunState.WAITING_APPROVAL:
             current = steps[step_index] if step_index < len(steps) else None
-            if current is None or current["side_effect"] not in {"external", "destructive"} or step_states[current["id"]] != "pending" or current["id"] in approvals:
+            if current is None or not current.get("requires_approval", False) or step_states[current["id"]] != "pending" or current["id"] in approvals:
                 raise ValueError("waiting-approval snapshot does not match a blocked approval step")
         if state == RunState.FAILED:
             current = steps[step_index] if step_index < len(steps) else None
