@@ -1135,6 +1135,7 @@ class LLMGateway:
         allowed_model_ids: set[str] | frozenset[str],
         allowed_providers: set[str] | frozenset[str],
         reservation_id: str,
+        authorization_audit_receipt_id: str,
         request_id: str,
         policy_decision_id: str,
     ) -> dict[str, Any]:
@@ -1157,6 +1158,8 @@ class LLMGateway:
             or receipt["model_id"] not in set(allowed_model_ids)
             or receipt["provider"] not in {str(x).lower() for x in allowed_providers}
             or not str(reservation_id or "").strip()
+            or not isinstance(authorization_audit_receipt_id, str)
+            or not authorization_audit_receipt_id.strip()
             or float(max_cost_usd) + 1e-12 < receipt["max_cost_usd"]
         ):
             raise GatewayError("bounded_route_receipt_binding_mismatch")
@@ -1194,6 +1197,7 @@ class LLMGateway:
                 attempt=1,
                 latency_ms=latency_ms,
                 error=error,
+                authorization_audit_receipt_id=authorization_audit_receipt_id,
             )
         except Exception:
             error = "bounded_gateway_receipt_write_failed"
@@ -1205,6 +1209,7 @@ class LLMGateway:
             "settled_cost_usd": receipt["max_cost_usd"],
             "cost_basis": "worst_case_reserved",
             "execution_attempted": True,
+            "authorization_audit_receipt_id": authorization_audit_receipt_id,
             "ok": error is None,
             "error_code": error,
         }
@@ -1257,6 +1262,7 @@ class LLMGateway:
         error: str = "",
         failure_class: str = "",
         trace_id: str = "",
+        authorization_audit_receipt_id: str = "",
     ) -> None:
         path = _env(
             "LLM_RECEIPT_PATH",
@@ -1284,6 +1290,9 @@ class LLMGateway:
 
             if trace_id:
                 event["trace_id"] = trace_id
+
+            if authorization_audit_receipt_id:
+                event["authorization_audit_receipt_id"] = authorization_audit_receipt_id
 
             if failure_class:
                 event["failure_class"] = failure_class
