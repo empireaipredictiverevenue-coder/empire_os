@@ -86,3 +86,13 @@ def test_request_market_pricing_repository_rejects_unavailable_rpc(operation):
             repository.propose_product_version({
                 "p_product_code": "solar_opportunity_map_gb",
             })
+
+
+
+def test_request_market_pricing_repository_rejects_malformed_catalog_rows():
+    repository = RequestMarketPricingRepository(
+        lambda method, path, payload=None: [None],
+    )
+
+    with pytest.raises(TypeError, match="invalid row"):
+        repository.catalog_rows("solar_opportunity_map_gb")
