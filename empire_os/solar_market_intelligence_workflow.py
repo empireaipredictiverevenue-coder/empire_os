@@ -292,6 +292,7 @@ class SolarMarketIntelligenceWorkflow:
             matched_count = proof.get("matched_count", 0)
             clean_run = (
                 proof.get("available") is True
+                and proof.get("run_identity_verified") is True
                 and proof.get("completed") is True
                 and isinstance(errors, int)
                 and not isinstance(errors, bool)
