@@ -506,3 +506,25 @@ A further read-back checked adjacent ATHENA, Founder, persistence, RSI and comme
 These checks do not establish that no suitable owner exists in every external service or uninspected repository. They establish that the inspected branch components above do not satisfy ATHENA generation's required contracts. The previous integration decision remains unchanged: preserve these owners, keep generation disabled, and retrieve the actual canonical WARDEN, distributed rate-limit, tenant USD ledger, durable authorization-audit and AI data-processing-policy owners before wiring.
 
 No runtime, schema, migration, permission, credential, provider, deployment or execution changes were made in this increment.
+
+
+
+## Cross-repository candidate-owner verification — 29 December 2026
+
+A targeted inspection of the accessible legacy `empire-architect` repository checked tenant, authentication, usage, action-validation and campaign-governance candidates. This is a candidate rejection record, not a claim that every repository or separately hosted service has been exhaustively inspected.
+
+| Candidate source | Read-back evidence | Why it is not a canonical ATHENA generation-control owner |
+|---|---|---|
+| `empire-architect/lib/auth.ts` | Describes its cookie gate as suitable only for MVP/internal tooling, not production security. Its legacy token helper falls back to a default signing secret when `AUTH_SECRET` is absent. | Not a production-grade ATHENA identity provider; do not reuse or widen it. |
+| `empire-architect/lib/tenantContext.ts` and `tenantMiddleware.ts` | Decode the locally verified token and take `tenantId` directly from its payload. | Does not establish the required Authentik subject-to-canonical-membership binding or independently loaded active tenant membership. |
+| `empire-architect/lib/tenantDb.ts` | Best-effort Prisma logging; catches persistence errors and returns null. | Not a durable, fail-closed authorization audit sink or atomic budget ledger. |
+| `empire-architect/lib/sniperUsage.ts` | Optional tenant ID is accepted by the caller; logging is optional and database failures are swallowed. | Not a trusted tenant principal, pre-execution reservation, settlement or authorization audit lifecycle. |
+| `empire-architect/services/actionValidator.js` | Static action allowlist and a single lead-volume bound. | Input validation only; no tenant-scoped policy decision, durable decision receipt or execution authorization. |
+| `empire-architect/engine/campaignGuard.js` | Evaluates campaign metrics against supplied limits; `pauseCampaign()` is explicitly a placeholder for a real pause mechanism. | Campaign-specific guard, not universal WARDEN; it has no trusted policy source or generation authority. |
+| `empire-architect/engine/strategyPromoter.js` | Promotes the top strategy through direct Supabase updates. | Separate strategy lifecycle; not an ATHENA permission, budget, audit or data-processing owner. |
+
+The repository also contains a separate tenant-aware dashboard/application scaffold and commercial/marketing engines. The inspected files do not provide a compatible, production-grade generation identity, WARDEN decision, distributed rate limiter, atomic tenant USD reservation/settlement, durable generation authorization audit, or AI data-processing policy. The presence of tenant-named helpers is not evidence of those guarantees.
+
+**Decision:** do not import these legacy helpers into ATHENA and do not treat `empire-architect` as the canonical authority owner. Preserve its existing application boundary. The current ATHENA integration decision remains unchanged: reuse the bounded LLMGateway, keep generation disabled, and retrieve the canonical governance, rate-limit, financial-ledger, audit and data-policy owners before wiring.
+
+No source in `empire-architect` was modified. No runtime, schema, migration, credential, permission, provider, deployment or execution changes were made in this inspection.
