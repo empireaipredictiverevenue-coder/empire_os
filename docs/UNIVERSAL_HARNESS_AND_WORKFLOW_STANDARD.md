@@ -104,7 +104,12 @@ enterprise resilience; it is not a separate intelligence engine.
 The contract inventories existing assets—including Account/Buyer Digital Twin,
 market-scenario Digital Twin, Predictive Intelligence, Economic Memory, Cortex,
 tenant-security components and the legacy Business Agent—and records their
-known limitations so they are reused rather than duplicated. It explicitly
+known limitations so they are reused rather than duplicated. **These assets
+were retrieved from the Solar owner-review branch at
+`aef456f77eaa350177164d74e8be8b3e75d9a99b`; they are not present on the
+harness PR branch.** The contract preserves that distinction. The branches are
+diverged, so no blind merge or claim of integrated source availability is
+permitted. It explicitly
 identifies the remaining organisation-wide SMB world-model, universal
 knowledge-graph and federated Enterprise integration gaps.
 

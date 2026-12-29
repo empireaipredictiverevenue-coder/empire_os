@@ -160,72 +160,108 @@
       {
         "id": "predictive-cloud-fabric-architecture",
         "path": "docs/architecture/PREDICTIVE_CLOUD_FABRIC_V1.md",
-        "status": "founder_approved_architecture"
+        "status": "founder_approved_architecture",
+        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
+        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "availability_on_harness_pr_branch": "not_present"
       },
       {
         "id": "predictive-cloud-fabric-runtime-contract",
         "path": "empire_os/predictive_cloud_fabric.py",
-        "status": "code_present_runtime_contract"
+        "status": "code_present_runtime_contract",
+        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
+        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "availability_on_harness_pr_branch": "not_present"
       },
       {
         "id": "account-buyer-digital-twin",
         "path": "empire_os/account_digital_twin.py",
         "status": "code_present_read_model",
-        "limitation": "Account/buyer intelligence twin; not yet evidenced as a complete organisation-wide business world model."
+        "limitation": "Account/buyer intelligence twin; not yet evidenced as a complete organisation-wide business world model.",
+        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
+        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "availability_on_harness_pr_branch": "not_present"
       },
       {
         "id": "market-scenario-digital-twin",
         "path": "empire_os/digital_twin.py",
         "status": "code_present_simulation_only",
-        "limitation": "Deterministic market scenario simulator; not a universal action-conditioned world model."
+        "limitation": "Deterministic market scenario simulator; not a universal action-conditioned world model.",
+        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
+        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "availability_on_harness_pr_branch": "not_present"
       },
       {
         "id": "predictive-intelligence",
         "path": "empire_os/predictive_intelligence.py",
         "status": "code_present_verified_cohort_design",
-        "limitation": "Product-specific verified-cohort prediction; broader domain coverage and current calibration require separate verification."
+        "limitation": "Product-specific verified-cohort prediction; broader domain coverage and current calibration require separate verification.",
+        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
+        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "availability_on_harness_pr_branch": "not_present"
       },
       {
         "id": "economic-memory",
         "path": "empire_os/economic_memory.py",
         "status": "code_present_evidence_gated",
-        "limitation": "Economic and execution memory; not evidence of complete universal long-term memory."
+        "limitation": "Economic and execution memory; not evidence of complete universal long-term memory.",
+        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
+        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "availability_on_harness_pr_branch": "not_present"
       },
       {
         "id": "cortex-learning-loop",
         "path": "empire_os/cortex_learning_loop.py",
         "status": "code_present_evidence_gated",
-        "limitation": "Produces bounded learning review packets; does not mutate model weights."
+        "limitation": "Produces bounded learning review packets; does not mutate model weights.",
+        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
+        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "availability_on_harness_pr_branch": "not_present"
       },
       {
         "id": "smb-business-agent",
         "path": "empire_os/agents/business_agent.py",
         "status": "legacy_limited",
-        "limitation": "Current code reads lead/lane/funnel metrics, surfaces one decision and logs it; it is not the approved autonomous SMB platform."
+        "limitation": "Current code reads lead/lane/funnel metrics, surfaces one decision and logs it; it is not the approved autonomous SMB platform.",
+        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
+        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "availability_on_harness_pr_branch": "not_present"
       },
       {
         "id": "enterprise-controls",
         "path": "empire_os/enterprise_controls.py",
         "status": "specialist_components_present",
-        "limitation": "Enterprise-specific controls exist; no complete federated enterprise intelligence runtime is established by this inventory."
+        "limitation": "Enterprise-specific controls exist; no complete federated enterprise intelligence runtime is established by this inventory.",
+        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
+        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "availability_on_harness_pr_branch": "not_present"
       },
       {
         "id": "enterprise-private-deployment",
         "path": "empire_os/predictive_revenue_private_deployment.py",
         "status": "specialist_components_present",
-        "limitation": "Private deployment capability is product-specific; it does not establish full enterprise platform completion."
+        "limitation": "Private deployment capability is product-specific; it does not establish full enterprise platform completion.",
+        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
+        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "availability_on_harness_pr_branch": "not_present"
       },
       {
         "id": "tenant-isolation",
         "path": "empire_os/tenant_isolation.py",
         "status": "specialist_components_present",
-        "limitation": "Must be reconciled with canonical EmpireDB identity and RLS before any new workflow activation."
+        "limitation": "Must be reconciled with canonical EmpireDB identity and RLS before any new workflow activation.",
+        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
+        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "availability_on_harness_pr_branch": "not_present"
       },
       {
         "id": "data-cloud-tenant-security",
         "path": "empire_os/data_cloud_tenant_security.py",
         "status": "specialist_components_present",
-        "limitation": "Existing security component; end-to-end gateway and policy integration remain to be verified."
+        "limitation": "Existing security component; end-to-end gateway and policy integration remain to be verified.",
+        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
+        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "availability_on_harness_pr_branch": "not_present"
       }
     ],
     "architecture_gaps": [
@@ -234,7 +270,12 @@
       "Specialist graph components exist, but a universal cross-domain knowledge graph contract and runtime are not yet established.",
       "The existing Enterprise components do not by themselves establish federated multi-entity intelligence, organisation-wide orchestration or verified enterprise deployment.",
       "The 12 frontier systems are approved architecture requirements; their end-to-end implementations and evaluations remain to be verified."
-    ]
+    ],
+    "inventory_scope": {
+      "branch": "agent/solar-commercial-owner-release-review-20261027",
+      "commit_sha": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+      "note": "Existing platform modules were read from this Solar branch. They are not currently present on the harness PR branch; branch histories must be reconciled selectively before claiming integrated source availability."
+    }
   },
   "product_profiles": [
     {
@@ -483,6 +524,14 @@
     "platform_substrate": "Predictive Cloud Fabric",
     "economic_decision_layer": "Predictive Revenue Fabric",
     "canonical_architecture_ref": "docs/architecture/PREDICTIVE_CLOUD_FABRIC_V1.md",
-    "rule": "Extend the approved canonical stack; do not create a competing platform, data fabric, intelligence fabric or economic fabric."
+    "rule": "Extend the approved canonical stack; do not create a competing platform, data fabric, intelligence fabric or economic fabric.",
+    "canonical_architecture_source": {
+      "repository": "empireaipredictiverevenue-coder/empire_os",
+      "branch": "agent/solar-commercial-owner-release-review-20261027",
+      "commit_sha": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+      "path": "docs/architecture/PREDICTIVE_CLOUD_FABRIC_V1.md",
+      "blob_sha": "c20346b3be6793b064d026877e51385adace00ba",
+      "integration_status": "not_present_on_harness_pr_branch"
+    }
   }
 }

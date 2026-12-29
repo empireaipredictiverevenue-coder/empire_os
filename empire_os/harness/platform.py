@@ -99,6 +99,14 @@ def validate_platform_architecture(
     ):
         raise ContractError("platform composition must preserve the approved EmpireOS / Predictive Cloud / Predictive Revenue stack")
 
+    architecture_source = stack.get("canonical_architecture_source")
+    if not isinstance(architecture_source, Mapping) or (
+        architecture_source.get("branch") != "agent/solar-commercial-owner-release-review-20261027"
+        or architecture_source.get("commit_sha") != "aef456f77eaa350177164d74e8be8b3e75d9a99b"
+        or architecture_source.get("integration_status") != "not_present_on_harness_pr_branch"
+    ):
+        raise ContractError("canonical Predictive Cloud architecture source and branch status must be explicit")
+
     shared = architecture["shared_platform"]
     if not isinstance(shared, Mapping) or shared.get("status") != "proposed":
         raise ContractError("shared platform must remain proposed until runtime verification")
@@ -108,6 +116,18 @@ def validate_platform_architecture(
     if not isinstance(existing_assets, list) or not existing_assets:
         raise ContractError("existing_assets inventory is required to enforce reuse-before-build")
     _unique_ids(existing_assets, "existing_assets")
+    if any(
+        item.get("source_branch") != "agent/solar-commercial-owner-release-review-20261027"
+        or item.get("source_commit") != "aef456f77eaa350177164d74e8be8b3e75d9a99b"
+        or item.get("availability_on_harness_pr_branch") != "not_present"
+        for item in existing_assets
+    ):
+        raise ContractError("cross-branch existing asset provenance must remain explicit")
+    if not isinstance(shared.get("inventory_scope"), Mapping) or (
+        shared["inventory_scope"].get("branch") != "agent/solar-commercial-owner-release-review-20261027"
+        or shared["inventory_scope"].get("commit_sha") != "aef456f77eaa350177164d74e8be8b3e75d9a99b"
+    ):
+        raise ContractError("existing asset inventory branch and commit must be explicit")
     if not shared.get("architecture_gaps"):
         raise ContractError("architecture_gaps must identify incomplete capabilities without claiming completion")
     foundations = shared.get("foundation_substrates")
