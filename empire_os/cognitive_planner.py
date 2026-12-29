@@ -551,13 +551,38 @@ def _normalise_verification_target(raw: Any) -> dict[str, Any] | None:
         ai_behavior_change = raw.get("ai_behavior_change", False)
         if not isinstance(ai_behavior_change, bool):
             raise ValueError("verification_ai_behavior_change_must_be_boolean")
-        return {
+        normalised = {
             "kind": kind,
             "proposal_branch": proposal_branch,
             "allowed_paths": allowed_paths,
             "required_tests": required_tests,
             "ai_behavior_change": ai_behavior_change,
         }
+        agentos_work_id = raw.get("agentos_work_id")
+        base_branch = raw.get("base_branch")
+        if agentos_work_id is not None or base_branch is not None:
+            work_id = _text(
+                agentos_work_id,
+                "verification_agentos_work_id",
+                max_length=128,
+            )
+            if any(not (char.isalnum() or char in "_-") for char in work_id):
+                raise ValueError("verification_agentos_work_id_invalid")
+            base = _text(
+                base_branch,
+                "verification_base_branch",
+                max_length=200,
+            )
+            if (
+                base.startswith("/")
+                or base.endswith("/")
+                or ".." in base
+                or any(ch.isspace() for ch in base)
+            ):
+                raise ValueError("verification_base_branch_invalid")
+            normalised["agentos_work_id"] = work_id
+            normalised["base_branch"] = base
+        return normalised
     if kind == "completion_task":
         task_key = _text(
             raw.get("task_key"), "verification_task_key", max_length=64
