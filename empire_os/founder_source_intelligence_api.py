@@ -99,7 +99,7 @@ def _latest_source_run(
         "source": source,
         "niche": niche,
         "started_at": start.get("ts"),
-        "dry_run": start.get("dry_run") is True,
+        "dry_run": start.get("dry_run") if isinstance(start.get("dry_run"), bool) else None,
         "canonical_store": start.get("canonical_store"),
         "max_candidates": start.get("max_candidates"),
         "candidate_count": len(candidates),
@@ -115,15 +115,6 @@ def _latest_source_run(
         "execution_authority": "none",
     }
 
-
-def create_founder_source_intelligence_router(
-    repo_root: Path | None = None,
-) -> APIRouter:
-    root = repo_root or Path(__file__).resolve().parents[1]
-    router = APIRouter(
-        prefix="/v1/founder-source-intelligence",
-        tags=["founder-source-intelligence"],
-    )
 
 def build_solar_source_intelligence_snapshot(
     country: str = "GB",
