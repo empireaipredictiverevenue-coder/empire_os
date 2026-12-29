@@ -56,19 +56,22 @@ def test_latest_source_run_keeps_canonical_prospects_without_niche(tmp_path):
     }
 
 
-def _write_run(root, *, canonical_store="supabase", dry_run=False, errors=0, complete=True):
+def _write_run(root, *, canonical_backend="empiredb", canonical_store="canonical_data_gateway", dry_run=False, errors=0, complete=True, event="prospect_acquired", decision="created", reported_candidates=1):
     log_path = root / "runtime" / "feedback" / "crawler_runs.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     rows = [
         {"ts": "2026-12-29T20:00:00+00:00", "msg": "crawler_run_start",
          "source": "recc_solar", "dry_run": dry_run,
-         "canonical_store": canonical_store, "max_candidates": 20},
-        {"ts": "2026-12-29T20:00:01+00:00", "msg": "prospect_acquired",
-         "source": "recc_solar", "name": "Solar Example Ltd", "prospect_id": "p-1"},
+         "canonical_store": canonical_store, "canonical_backend": canonical_backend,
+         "max_candidates": 20},
+        {"ts": "2026-12-29T20:00:01+00:00", "msg": event,
+         "source": "recc_solar", "name": "Solar Example Ltd", "prospect_id": "p-1",
+         "decision": decision},
     ]
     if complete:
         rows.append({"ts": "2026-12-29T20:00:02+00:00", "msg": "crawler_run_done",
-                     "candidates": 1, "accepted": 1, "errors": errors})
+                     "candidates": reported_candidates, "accepted": 1, "errors": errors,
+                     "sources_ok": 1, "sources_err": 0})
     log_path.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
 
 
@@ -85,34 +88,61 @@ def test_latest_source_run_does_not_treat_incomplete_run_as_complete(tmp_path):
 
 
 def test_solar_truth_flags_require_completed_clean_empiredb_write(tmp_path):
-    _write_run(tmp_path, canonical_store="supabase", dry_run=False, errors=0)
+    _write_run(tmp_path, canonical_backend="supabase_legacy", dry_run=False, errors=0)
     legacy = build_solar_source_intelligence_snapshot("GB", repo_root=tmp_path)
     assert legacy["truth"]["verified_source_proof"] is True
     assert legacy["truth"]["canonical_write_observed"] is False
 
-    _write_run(tmp_path, canonical_store="empiredb", dry_run=False, errors=0)
+    _write_run(tmp_path, canonical_backend="empiredb", dry_run=False, errors=0)
     canonical = build_solar_source_intelligence_snapshot("GB", repo_root=tmp_path)
     assert canonical["truth"]["verified_source_proof"] is True
     assert canonical["truth"]["canonical_write_observed"] is True
+    assert canonical["truth"]["canonical_match_observed"] is False
     assert canonical["truth"]["commercial_outcome_observed"] is False
     assert canonical["truth"]["recognized_revenue_observed"] is False
     assert canonical["execution_authority"] == "none"
 
 
+def test_solar_truth_separates_created_prospects_from_matches(tmp_path):
+    _write_run(
+        tmp_path,
+        canonical_backend="empiredb",
+        dry_run=False,
+        errors=0,
+        event="prospect_matched",
+        decision="matched",
+    )
+    snapshot = build_solar_source_intelligence_snapshot("GB", repo_root=tmp_path)
+    assert snapshot["truth"]["verified_source_proof"] is True
+    assert snapshot["truth"]["canonical_write_observed"] is False
+    assert snapshot["truth"]["canonical_match_observed"] is True
+    assert snapshot["latest_proof"]["candidate_count"] == 1
+    assert snapshot["latest_proof"]["observed_event_count"] == 1
+
+
+def test_solar_truth_does_not_confuse_run_candidate_count_with_logged_events(tmp_path):
+    _write_run(tmp_path, canonical_backend="empiredb", reported_candidates=4)
+    snapshot = build_solar_source_intelligence_snapshot("GB", repo_root=tmp_path)
+    assert snapshot["latest_proof"]["candidate_count"] == 4
+    assert snapshot["latest_proof"]["observed_event_count"] == 1
+    assert snapshot["truth"]["verified_source_proof"] is True
+
+
 def test_solar_truth_flags_reject_errors_dry_run_and_unknown_dry_run(tmp_path):
-    _write_run(tmp_path, canonical_store="empiredb", dry_run=False, errors=1)
+    _write_run(tmp_path, canonical_backend="empiredb", dry_run=False, errors=1)
     with_errors = build_solar_source_intelligence_snapshot("GB", repo_root=tmp_path)
     assert with_errors["truth"]["verified_source_proof"] is False
     assert with_errors["truth"]["canonical_write_observed"] is False
 
     log_path = tmp_path / "runtime" / "feedback" / "crawler_runs.jsonl"
-    _write_run(tmp_path, canonical_store="empiredb", dry_run=True, errors=0)
+    _write_run(tmp_path, canonical_backend="empiredb", dry_run=True, errors=0)
     dry_run = build_solar_source_intelligence_snapshot("GB", repo_root=tmp_path)
     assert dry_run["truth"]["canonical_write_observed"] is False
 
     rows = [
         {"ts": "2026-12-29T20:00:00+00:00", "msg": "crawler_run_start",
-         "source": "recc_solar", "canonical_store": "empiredb"},
+         "source": "recc_solar", "canonical_store": "canonical_data_gateway",
+         "canonical_backend": "empiredb"},
         {"ts": "2026-12-29T20:00:01+00:00", "msg": "prospect_acquired",
          "source": "recc_solar", "name": "Solar Example Ltd", "prospect_id": "p-1"},
         {"ts": "2026-12-29T20:00:02+00:00", "msg": "crawler_run_done",
