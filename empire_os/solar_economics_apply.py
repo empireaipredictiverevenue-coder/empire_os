@@ -42,9 +42,12 @@ def _catalog_rows(
     )
     if isinstance(rows, Mapping):
         rows = [rows]
-    if not isinstance(rows, list):
+    if (
+        not isinstance(rows, list)
+        or any(not isinstance(row, Mapping) for row in rows)
+    ):
         raise ValueError("commercial product catalog returned an invalid response shape")
-    return [dict(row) for row in rows if isinstance(row, Mapping)]
+    return [dict(row) for row in rows]
 
 
 def _already_verified(row: Mapping[str, Any]) -> bool:
