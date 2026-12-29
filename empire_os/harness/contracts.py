@@ -72,7 +72,9 @@ def validate_workflow(workflow: Mapping[str, Any]) -> dict[str, Any]:
         _required(step, ("id", "action", "side_effect"), f"step {step.get('id', '<unknown>')}")
         if step["side_effect"] not in _ALLOWED_EFFECTS:
             raise ContractError(f"step {step['id']} has invalid side_effect")
-        if step["side_effect"] in {"external", "destructive"} and not step.get("requires_approval", False):
+        if "requires_approval" in step and not isinstance(step["requires_approval"], bool):
+            raise ContractError(f"step {step['id']} requires_approval must be boolean")
+        if step["side_effect"] in {"external", "destructive"} and step.get("requires_approval") is not True:
             raise ContractError(f"step {step['id']} must require approval")
         if step.get("evidence_required", True) not in (True, False):
             raise ContractError(f"step {step['id']} evidence_required must be boolean")
