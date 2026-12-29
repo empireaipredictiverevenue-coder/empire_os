@@ -686,3 +686,23 @@ def test_prepare_candidate_preserves_unknown_locale():
     assert locale["country_code"] is None
     assert locale["language_code"] is None
     assert locale["timezone"] is None
+
+
+
+def test_readonly_lookup_rejects_malformed_rows_inside_list():
+    from empire_os.prospect_ingest import lookup_existing_prospect
+
+    prepared = prepare_candidate({
+        "name": "Acme Solar",
+        "niche": "solar",
+        "metro": "United Kingdom",
+    })
+
+    with pytest.raises(
+        ProspectIngestError,
+        match="prospect lookup returned invalid response",
+    ):
+        lookup_existing_prospect(
+            prepared,
+            lambda path, params: [None],
+        )
