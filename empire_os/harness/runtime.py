@@ -137,24 +137,62 @@ class WorkflowRun:
             outputs = deepcopy(dict(snapshot.get("outputs", {})))
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("snapshot is missing valid run state") from exc
-        step_ids = {step["id"] for step in run.workflow["steps"]}
-        if not isinstance(step_index, int) or isinstance(step_index, bool) or not 0 <= step_index <= len(step_ids):
+        steps = run.workflow["steps"]
+        step_ids = {step["id"] for step in steps}
+        if not isinstance(step_index, int) or isinstance(step_index, bool) or not 0 <= step_index <= len(steps):
             raise ValueError("snapshot step_index is outside the workflow")
-        if set(step_states) != step_ids or any(
-            value not in {"pending", "running", "completed", "failed"}
-            for value in step_states.values()
+        if not isinstance(step_states, dict) or set(step_states) != step_ids or any(
+            value not in {"pending", "running", "completed", "failed"} for value in step_states.values()
         ):
             raise ValueError("snapshot step_states do not match workflow steps")
-        if not set(approvals) <= step_ids or not set(evidence) <= step_ids:
-            raise ValueError("snapshot approvals/evidence contain unknown steps")
+        if any(step_states[steps[index]["id"]] != "completed" for index in range(step_index)):
+            raise ValueError("snapshot completed-step prefix is inconsistent with step_index")
+        if any(step_states[steps[index]["id"]] == "completed" for index in range(step_index, len(steps))):
+            raise ValueError("snapshot contains completed steps beyond step_index")
+        if not isinstance(approvals, dict) or not set(approvals) <= step_ids:
+            raise ValueError("snapshot approvals contain unknown steps")
+        for step_id, approval in approvals.items():
+            step = next(item for item in steps if item["id"] == step_id)
+            if step["side_effect"] not in {"external", "destructive"}:
+                raise ValueError("snapshot approval exists for a step without an approval gate")
+            if not isinstance(approval, Mapping) or approval.get("approved") is not True or any(
+                not isinstance(approval.get(field), str) or not approval[field].strip()
+                for field in ("approver", "reason", "at")
+            ):
+                raise ValueError("snapshot approval record is invalid")
+        if not isinstance(evidence, dict) or not set(evidence) <= step_ids:
+            raise ValueError("snapshot evidence contains unknown steps")
+        if any(not isinstance(items, list) or any(not isinstance(item, Mapping) for item in items)
+               for items in evidence.values()):
+            raise ValueError("snapshot evidence must contain lists of objects")
         completed_steps = {step_id for step_id, value in step_states.items() if value == "completed"}
-        if not set(outputs) <= completed_steps or any(not isinstance(value, Mapping) for value in outputs.values()):
+        if not isinstance(outputs, dict) or not set(outputs) <= completed_steps or any(
+            not isinstance(value, Mapping) for value in outputs.values()
+        ):
             raise ValueError("snapshot outputs must be objects for completed workflow steps")
+        if not isinstance(snapshot.get("inputs"), Mapping):
+            raise ValueError("snapshot inputs must be an object")
         if not isinstance(snapshot.get("created_at"), str) or not isinstance(snapshot.get("updated_at"), str):
             raise ValueError("snapshot timestamps are required")
         failure = deepcopy(snapshot.get("failure"))
         if failure is not None and not isinstance(failure, Mapping):
             raise ValueError("snapshot failure must be an object or null")
+        if state == RunState.COMPLETED and (step_index != len(steps) or any(value != "completed" for value in step_states.values())):
+            raise ValueError("completed snapshot must contain only completed steps")
+        if state == RunState.PENDING and (step_index != 0 or any(value != "pending" for value in step_states.values())):
+            raise ValueError("pending snapshot cannot contain progressed steps")
+        if state == RunState.WAITING_APPROVAL:
+            current = steps[step_index] if step_index < len(steps) else None
+            if current is None or current["side_effect"] not in {"external", "destructive"} or step_states[current["id"]] != "pending" or current["id"] in approvals:
+                raise ValueError("waiting-approval snapshot does not match a blocked approval step")
+        if state == RunState.FAILED:
+            current = steps[step_index] if step_index < len(steps) else None
+            if failure is None or current is None or step_states[current["id"]] != "failed":
+                raise ValueError("failed snapshot must identify its failed current step")
+        elif failure is not None:
+            raise ValueError("only failed snapshots may contain failure details")
+        if state == RunState.RUNNING and (step_index >= len(steps) or step_states[steps[step_index]["id"]] not in {"pending", "running"}):
+            raise ValueError("running snapshot has no runnable current step")
         run.state = state
         run.step_index = step_index
         run.step_states = step_states
