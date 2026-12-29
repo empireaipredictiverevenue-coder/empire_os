@@ -141,6 +141,27 @@ WITH CHECK (tenant_id=public.empire_current_tenant_id());
 REVOKE ALL ON public.empire_workflow_runs,public.empire_workflow_run_events
   FROM PUBLIC,empiredb_app,empiredb_readonly,empire_harness_runtime;
 
+CREATE OR REPLACE FUNCTION public.empire_harness_current_tenant_id()
+RETURNS uuid
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path=''
+AS $fn$
+DECLARE
+  v_tenant_id uuid;
+BEGIN
+  v_tenant_id:=public.empire_current_tenant_id();
+  IF v_tenant_id IS NULL THEN
+    RAISE EXCEPTION 'workflow_tenant_context_mismatch';
+  END IF;
+  RETURN v_tenant_id;
+END;
+$fn$;
+
+REVOKE ALL ON FUNCTION public.empire_harness_current_tenant_id() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.empire_harness_current_tenant_id() TO empire_harness_runtime;
+
 CREATE OR REPLACE FUNCTION public.empire_harness_save_workflow_run(
   p_tenant_id uuid,p_run_id text,p_workflow_id text,p_workflow_version text,
   p_state text,p_snapshot jsonb,p_expected_updated_at timestamptz
