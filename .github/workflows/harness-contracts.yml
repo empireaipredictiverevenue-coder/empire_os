@@ -12,6 +12,7 @@ on:
       - "tests/test_harness_contracts.py"
       - "tests/test_harness_postgres_integration.py"
       - "tests/test_harness_empiredb_persistence.py"
+      - "tests/test_harness_empiredb_migration.py"
       - "migrations/empiredb/081_universal_workflow_run_persistence_held.sql"
       - "empire_os/harness/empiredb_transport.py"
       - ".github/workflows/harness-contracts.yml"
@@ -61,4 +62,4 @@ jobs:
       - name: Install test runner and PostgreSQL driver
         run: python -m pip install --upgrade pip pytest 'psycopg[binary]>=3.2,<4'
       - name: Run harness contract and PostgreSQL integration tests
-        run: python -m pytest -q tests/test_harness_contracts.py tests/test_harness_postgres_integration.py tests/test_harness_empiredb_persistence.py
+        run: python -m pytest -q tests/test_harness_contracts.py tests/test_harness_postgres_integration.py tests/test_harness_empiredb_persistence.py tests/test_harness_empiredb_migration.py
