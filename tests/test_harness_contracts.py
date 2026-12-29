@@ -421,3 +421,28 @@ def test_postgres_workflow_store_initial_insert_does_not_claim_existing_version(
     with pytest.raises(WorkflowRunPersistenceError, match="stale workflow update"):
         store.save("tenant-a", run)
     assert connection.rolled_back
+
+
+def test_explicit_approval_gate_applies_to_write_steps_and_survives_restore():
+    workflow = sample_workflow()
+    workflow["steps"][1]["side_effect"] = "write"
+    run = WorkflowRun(workflow, "run-write-approval")
+    run.start()
+    run.begin_step()
+    run.complete_step(evidence=[sample_evidence("source-1")])
+
+    blocked = run.begin_step()
+    assert blocked["status"] == "approval_required"
+    restored = WorkflowRun.from_snapshot(workflow, blocked["run"])
+    restored.approve("publish", "owner", "Approved write operation")
+
+    approved_snapshot = restored.snapshot()
+    restored = WorkflowRun.from_snapshot(workflow, approved_snapshot)
+    assert restored.begin_step()["status"] == "ready"
+
+
+def test_workflow_rejects_non_boolean_explicit_approval_flag():
+    workflow = sample_workflow()
+    workflow["steps"][0]["requires_approval"] = "false"
+    with pytest.raises(ContractError, match="requires_approval must be boolean"):
+        validate_workflow(workflow)
