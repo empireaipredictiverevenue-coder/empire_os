@@ -20,11 +20,8 @@ import jwt
 from jwt import InvalidTokenError, PyJWKClient, PyJWKClientError
 from starlette.requests import Request
 
+from empire_os.agi_generation import AgiGenerationIdentityUnavailable
 from empire_os.saas_scale import TenantMembership
-
-
-class AthenaGenerationIdentityUnavailable(RuntimeError):
-    """The identity authority or canonical membership reader is unavailable."""
 
 
 class AuthentikAthenaGenerationAuthenticator:
@@ -101,7 +98,7 @@ class AuthentikAthenaGenerationAuthenticator:
         try:
             signing_key = self._resolve_key(token)
         except PyJWKClientError as exc:
-            raise AthenaGenerationIdentityUnavailable(
+            raise AgiGenerationIdentityUnavailable(
                 "athena_generation_jwks_unavailable"
             ) from exc
         key = getattr(signing_key, "key", signing_key)
@@ -156,7 +153,7 @@ class AuthentikAthenaGenerationAuthenticator:
         try:
             membership = self._membership_reader(subject, tenant_id)
         except Exception as exc:
-            raise AthenaGenerationIdentityUnavailable(
+            raise AgiGenerationIdentityUnavailable(
                 "athena_generation_membership_reader_unavailable"
             ) from exc
         if (
