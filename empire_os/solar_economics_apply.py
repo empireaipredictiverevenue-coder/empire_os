@@ -42,6 +42,8 @@ def _catalog_rows(
     )
     if isinstance(rows, Mapping):
         rows = [rows]
+    if not isinstance(rows, list):
+        raise ValueError("commercial product catalog returned an invalid response shape")
     return [dict(row) for row in rows if isinstance(row, Mapping)]
 
 
