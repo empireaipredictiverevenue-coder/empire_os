@@ -158,6 +158,17 @@ def test_workflow_snapshot_rejects_inconsistent_or_malformed_state(mutate, messa
         WorkflowRun.from_snapshot(workflow, snapshot)
 
 
+@pytest.mark.parametrize("field, value, message", [
+    ("run_id", None, "run_id is required"),
+    ("step_states", {"research": [] , "publish": "pending"}, "step_states do not match"),
+])
+def test_workflow_snapshot_rejects_malformed_identity_and_state_types(field, value, message):
+    workflow = sample_workflow()
+    snapshot = WorkflowRun(workflow, "run-malformed-snapshot").snapshot()
+    snapshot[field] = value
+    with pytest.raises(ValueError, match=message):
+        WorkflowRun.from_snapshot(workflow, snapshot)
+
 def test_workflow_snapshot_rejects_approval_on_unprotected_step():
     workflow = sample_workflow()
     run = WorkflowRun(workflow, "run-invalid-approval")
