@@ -1357,6 +1357,269 @@
         "retry_limit": 1,
         "escalate_after": 1
       }
+    },
+    {
+      "id": "gtm-opportunity-design",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "growth-agent",
+      "objective": "Turn market evidence into a validated ideal-customer profile, pain-point thesis and commercially viable offer hypothesis.",
+      "risk": "medium",
+      "inputs": [
+        "market_scope",
+        "customer_evidence",
+        "existing_offer",
+        "commercial_constraints"
+      ],
+      "steps": [
+        {
+          "id": "segment",
+          "action": "Define candidate segments by need, urgency, ability to pay, reachability and fit.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "validate",
+          "action": "Validate buyer roles, triggers, pains, alternatives and cost of inaction against sourced evidence.",
+          "side_effect": "read"
+        },
+        {
+          "id": "offer",
+          "action": "Design an outcome-led offer, differentiation, delivery assumptions and proof requirements.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "economics",
+          "action": "Model price, delivery cost, gross margin and sensitivity ranges.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "review",
+          "action": "Present ranked opportunity and offer hypotheses for owner decision.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "ICP and buying roles are explicit",
+        "Pain points include source evidence and counter-evidence",
+        "Offer claims are substantiated or labelled hypotheses",
+        "Commercial assumptions and sensitivity ranges are disclosed"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "gtm-funnel-diagnostics",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "funnel-agent",
+      "objective": "Diagnose the complete customer journey and identify measurable acquisition and conversion bottlenecks.",
+      "risk": "medium",
+      "inputs": [
+        "authorised_funnel_events",
+        "crm_stage_definitions",
+        "reporting_period",
+        "segment_filters"
+      ],
+      "steps": [
+        {
+          "id": "reconcile",
+          "action": "Reconcile stage definitions, event completeness, identity rules and reporting windows.",
+          "side_effect": "read"
+        },
+        {
+          "id": "baseline",
+          "action": "Calculate stage volumes, conversion, velocity, ageing and cohort baselines.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "diagnose",
+          "action": "Locate drop-offs and distinguish observed causes from hypotheses.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "prioritise",
+          "action": "Rank bottlenecks by commercial impact, confidence, effort and risk.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "report",
+          "action": "Deliver diagnostic and instrumentation gaps without changing CRM records.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Metrics reconcile to authorised sources",
+        "Stage definitions and cohort windows are explicit",
+        "Bottlenecks distinguish measured facts from hypotheses",
+        "Each recommendation has an owner and verification metric"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "gtm-experiment-engineering",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "conversion-agent",
+      "objective": "Design and evaluate controlled GTM experiments across messaging, channels, offers and conversion journeys.",
+      "risk": "medium",
+      "inputs": [
+        "validated_hypothesis",
+        "target_segment",
+        "baseline_metric",
+        "experiment_constraints"
+      ],
+      "steps": [
+        {
+          "id": "hypothesis",
+          "action": "Define falsifiable hypothesis, target segment and expected mechanism.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "design",
+          "action": "Specify intervention, control/baseline, primary metric, guardrails, sample and duration assumptions.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "review",
+          "action": "Check privacy, claims, statistical design, budget and approval requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "approve",
+          "action": "Obtain required approval before any external campaign, spend or production change.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "evaluate",
+          "action": "Analyse results, uncertainty, segment effects and adverse guardrails.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "decision",
+          "action": "Recommend stop, iterate or scale with evidence and limitations.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Hypothesis and metrics are pre-registered",
+        "Baseline/control and sample assumptions are explicit",
+        "Required approvals are recorded before activation",
+        "Result includes uncertainty and guardrail analysis"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "gtm-unit-economics-review",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "finance-agent",
+      "objective": "Measure commercial efficiency and determine whether acquisition and retention economics support sustainable growth.",
+      "risk": "high",
+      "inputs": [
+        "authorised_revenue_records",
+        "acquisition_costs",
+        "gross_margin_data",
+        "cohort_retention",
+        "pricing_assumptions"
+      ],
+      "steps": [
+        {
+          "id": "reconcile",
+          "action": "Reconcile revenue, cost, margin and cohort data to approved finance sources.",
+          "side_effect": "read"
+        },
+        {
+          "id": "calculate",
+          "action": "Calculate CAC, gross margin, contribution margin, payback and retention metrics where data permits.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "sensitivity",
+          "action": "Model LTV and payback ranges with explicit assumptions and downside scenarios.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "diagnose",
+          "action": "Identify growth constraints, unprofitable segments and measurement gaps.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "report",
+          "action": "Deliver decision-support analysis; do not initiate transactions or change pricing.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Source data reconciles",
+        "Metric definitions and assumptions are explicit",
+        "LTV and payback are ranges where uncertainty is material",
+        "No funds movement or commercial commitment is initiated"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "gtm-customer-lifecycle",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "business-agent",
+      "objective": "Improve activation, customer value realisation, retention and expansion through measurable lifecycle operations.",
+      "risk": "medium",
+      "inputs": [
+        "customer_cohort",
+        "onboarding_events",
+        "product_or_service_usage",
+        "renewal_and_support_data"
+      ],
+      "steps": [
+        {
+          "id": "baseline",
+          "action": "Establish onboarding, activation, time-to-value, retention and expansion baselines.",
+          "side_effect": "read"
+        },
+        {
+          "id": "friction",
+          "action": "Identify adoption barriers, unmet needs, churn signals and customer outcome gaps.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "intervention",
+          "action": "Design customer enablement and value-realisation interventions.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "approval",
+          "action": "Obtain approval for customer communications or changes to service commitments.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "measure",
+          "action": "Measure cohort outcomes and report retention, expansion and realised value.",
+          "side_effect": "compute"
+        }
+      ],
+      "acceptance_criteria": [
+        "Lifecycle metrics use defined cohorts and periods",
+        "Interventions trace to customer evidence",
+        "Customer communication and commitments are approved",
+        "Outcomes distinguish correlation from causal evidence"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
     }
   ]
 }
