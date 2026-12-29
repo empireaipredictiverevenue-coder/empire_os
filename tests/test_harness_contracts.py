@@ -130,3 +130,112 @@ def test_workflow_run_snapshot_rejects_wrong_workflow_version():
     snapshot["workflow_version"] = "0.0.0"
     with pytest.raises(ValueError, match="workflow_version"):
         WorkflowRun.from_snapshot(workflow, snapshot)
+
+
+class FakeWorkflowDbCursor:
+    def __init__(self, row=None, rowcount=1):
+        self.row = row
+        self.rowcount = rowcount
+        self.sql = None
+        self.params = None
+        self.closed = False
+
+    def execute(self, sql, params):
+        self.sql = sql
+        self.params = params
+
+    def fetchone(self):
+        return self.row
+
+    def close(self):
+        self.closed = True
+
+
+class FakeWorkflowDbConnection:
+    def __init__(self, row=None, rowcount=1):
+        self.fake_cursor = FakeWorkflowDbCursor(row=row, rowcount=rowcount)
+        self.committed = False
+        self.rolled_back = False
+        self.closed = False
+
+    def cursor(self):
+        return self.fake_cursor
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        self.rolled_back = True
+
+    def close(self):
+        self.closed = True
+
+
+def test_postgres_workflow_store_saves_tenant_scoped_snapshot():
+    import json
+    from empire_os.harness import PostgresWorkflowRunStore
+
+    workflow = sample_workflow()
+    run = WorkflowRun(workflow, "persist-1", {"question": "value"})
+    run.start()
+    connection = FakeWorkflowDbConnection()
+    store = PostgresWorkflowRunStore(lambda: connection)
+
+    store.save("tenant-a", run)
+
+    cursor = connection.fake_cursor
+    assert "ON CONFLICT (tenant_id, run_id)" in cursor.sql
+    assert "snapshot" in cursor.sql and "::jsonb" in cursor.sql
+    assert cursor.params[0:5] == (
+        "tenant-a", "persist-1", workflow["id"], workflow["version"], "running"
+    )
+    assert json.loads(cursor.params[5])["inputs"] == {"question": "value"}
+    assert connection.committed and not connection.rolled_back and connection.closed
+
+
+def test_postgres_workflow_store_loads_only_within_requested_tenant():
+    import json
+    from empire_os.harness import PostgresWorkflowRunStore
+
+    workflow = sample_workflow()
+    original = WorkflowRun(workflow, "persist-2", {"question": "tenant data"})
+    original.start()
+    connection = FakeWorkflowDbConnection(row=(json.dumps(original.snapshot()),))
+    store = PostgresWorkflowRunStore(lambda: connection)
+
+    restored = store.load("tenant-b", "persist-2", workflow)
+
+    assert restored is not None
+    assert restored.snapshot() == original.snapshot()
+    assert "WHERE tenant_id = %s AND run_id = %s" in connection.fake_cursor.sql
+    assert connection.fake_cursor.params == ("tenant-b", "persist-2")
+    assert connection.closed
+
+
+def test_postgres_workflow_store_requires_tenant_before_database_access():
+    from empire_os.harness import PostgresWorkflowRunStore
+
+    called = []
+    store = PostgresWorkflowRunStore(lambda: called.append(True))
+    with pytest.raises(ValueError, match="tenant_id"):
+        store.load("", "persist-3", sample_workflow())
+    assert called == []
+
+
+def test_postgres_workflow_store_rejects_run_id_reuse_for_another_workflow():
+    from empire_os.harness import PostgresWorkflowRunStore, WorkflowRunPersistenceError
+
+    run = WorkflowRun(sample_workflow(), "persist-4")
+    connection = FakeWorkflowDbConnection(rowcount=0)
+    store = PostgresWorkflowRunStore(lambda: connection)
+
+    with pytest.raises(WorkflowRunPersistenceError, match="different workflow/version"):
+        store.save("tenant-a", run)
+    assert connection.rolled_back and connection.closed
+
+
+def test_postgres_workflow_store_rejects_unsafe_table_identifier():
+    from empire_os.harness import PostgresWorkflowRunStore
+
+    with pytest.raises(ValueError, match="safe SQL identifier"):
+        PostgresWorkflowRunStore(lambda: None, "runs; DROP TABLE si_tenant")
