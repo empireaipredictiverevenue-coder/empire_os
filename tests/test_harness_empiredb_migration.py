@@ -73,6 +73,7 @@ def test_held_migration_081_executes_and_enforces_session_user_tenant_scope():
         runtime.execute("SET ROLE empire_harness_runtime")
         identity=runtime.execute("SELECT session_user,current_user").fetchone()
         assert identity==("harness_tenant_a","empire_harness_runtime")
+        assert runtime.execute("SELECT public.empire_harness_current_tenant_id()").fetchone()[0]==uuid.UUID(tenant_a)
         timestamp="2026-12-29T20:00:00+00:00"
         snapshot={
           "run_id":run_id,"workflow_id":"test.workflow","workflow_version":"1.0.0",
