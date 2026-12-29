@@ -469,3 +469,16 @@ def test_valid_workflow_failure_snapshot_restores():
     assert restored.state.value == "failed"
     assert restored.failure["reason"] == "source unavailable"
     assert restored.failure["retryable"] is True
+
+
+def test_workflow_step_cannot_be_started_twice_without_completion():
+    run = WorkflowRun(sample_workflow(), "run-duplicate-begin")
+    run.start()
+    first = run.begin_step()
+    assert first["status"] == "ready"
+    snapshot_before = run.snapshot()
+
+    with pytest.raises(WorkflowStateError, match="already running"):
+        run.begin_step()
+
+    assert run.snapshot() == snapshot_before
