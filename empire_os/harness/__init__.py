@@ -1,9 +1,18 @@
-"""Composable, governed harness contracts for Empire OS.
+"""Composable, governed harness contracts and workflow persistence adapters.
 
-Validation and workflow-state primitives only; no external execution or persistence.
+Persistence adapters are injected by the owning data platform; this package
+never creates a database connection or provisions schema implicitly.
 """
 from .contracts import ContractError, validate_harness, validate_workflow
 from .runtime import WorkflowRun, WorkflowStateError
+from .persistence import PostgresWorkflowRunStore, WorkflowRunPersistenceError
 
-__all__ = ["ContractError", "WorkflowRun", "WorkflowStateError",
-           "validate_harness", "validate_workflow"]
+__all__ = [
+    "ContractError",
+    "PostgresWorkflowRunStore",
+    "WorkflowRun",
+    "WorkflowRunPersistenceError",
+    "WorkflowStateError",
+    "validate_harness",
+    "validate_workflow",
+]
