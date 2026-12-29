@@ -123,6 +123,8 @@ class WorkflowRun:
         step = self.current_step
         if step is None:
             raise WorkflowStateError("workflow has no remaining steps")
+        if self.step_states[step["id"]] == "running":
+            raise WorkflowStateError("current step is already running")
         if step.get("requires_approval", False):
             approval = self.approvals.get(step["id"])
             if not approval or not approval.get("approved"):
