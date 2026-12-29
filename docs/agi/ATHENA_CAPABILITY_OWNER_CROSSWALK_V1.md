@@ -583,3 +583,42 @@ Repository: `empireaipredictiverevenue-coder/EmpireHermes` (master).
 **Architecture decision:** keep the existing bounded LLMGateway as the only model execution owner. Keep the generation route disabled in Hub. Preserve all missing contracts as explicit fail-closed activation gates. Do not create parallel control services, reuse semantically mismatched stores, apply prepared migrations, or claim that design documents constitute runtime enforcement.
 
 No code outside this documentation file was modified. No credentials, permissions, provider calls, model inference, database migrations, deployment or external action occurred.
+
+## Authentik membership and EmpireDB financial-owner recovery — 29 December 2026
+
+A focused follow-up inspected the existing Authentik relying-party implementation, ATHENA generation identity adapter, canonical CRM membership SQL, and EmpireDB finance/analytics source contracts.
+
+### Authentik identity edge and canonical membership
+
+- `empire_os/authentik_oidc.py` is an existing strict RS256 Authentik relying-party verifier for two Founder-only, read-only ATHENA task-evidence preview routes. Its documented runtime configuration and live Authentik provider are not deployed/verified.
+- `empire_os/athena_generation_identity.py` is the separate generation-scoped adapter. It verifies the exact Authentik issuer/audience/JWKS and `athena:generation:request` scope, then requires a fresh callback for exact Authentik `sub` + canonical tenant UUID membership. The tenant header is only a selector. The adapter does not itself implement a database reader or grant WARDEN permission.
+- Existing intended membership owner is `EmpireDbCrmMembershipReader` in `empire_os/revenue_crm_signed_auth.py`, backed by `public.empire_crm_read_member(text,uuid)` from `migrations/empiredb/041_crm_membership_authority.sql`.
+- Migration 041 is explicitly PREPARED ONLY. Its SQL creates the membership table and a narrowly scoped SECURITY DEFINER reader restricted to `session_user = 'empire_crm_membership_login'`, but does not create that LOGIN, grant EXECUTE, provision credentials or populate active membership records. Active rows require evidence and default to pending.
+- Migration 079 is also explicitly held and depends on 041 and 078. It concerns a separate pseudonymous human-principal evidence reader; it does not provision the generation membership mapping.
+- The Authentik intake and OIDC integration documents describe design/configuration requirements, not proof of a deployed issuer, provider, group/scope configuration, production environment, subject mapping or end-to-end token exchange.
+
+**Disposition:** reuse the existing generation adapter and CRM membership reader. The exact Authentik `sub` → canonical CRM membership `subject` mapping, live DB reader role/credential/grant, active tenant membership evidence, and real Authentik issuer configuration remain unverified. Do not apply 041/078/079, create roles/users, grant permissions or activate Authentik. Identity remains an explicit fail-closed gate.
+
+### EmpireDB financial ledger ownership
+
+- The repository inventory exposes the canonical EmpireDB PostgreSQL migration tree and several domain-specific finance/payment/billing owners, but no separately accessible EmpireDB repository or compatible canonical inference-budget ledger was identified in the repositories available to this GitHub connection.
+- `empire_os/tenants.py` describes and implements a legacy SQLite tenant/subscription/invoice/metering store. It is not the canonical EmpireDB PostgreSQL financial authority and does not satisfy an atomic tenant-scoped inference USD reservation/settlement contract.
+- `empire_os/department_budget_ledger.py` remains the bounded ASTRA department-work token/cost reservation owner; its work/attempt identity and local JSONL storage are not the required tenant + generation-request financial ledger.
+- `empire_os/finance_event_reader_source_contract.py` is explicitly repository-only and read-only. It checks source declarations for an existing recognized-revenue event reader; it performs no DB query and does not provide reservation/settlement.
+- `migrations/empiredb/054_first_party_analytics_ledger_held.sql` is a staged consent/session/website-event observation schema. Its own specification states it is not deployed, has no runtime grants or writer, and contains no inference budget/financial reservation lifecycle. It must not be repurposed as one.
+- Existing payment, revenue, commercial usage and SaaS billing modules are domain-specific payment evidence, observed-usage or post-observation billing paths. No inspected contract supplies atomic pre-execution reservation, concurrent tenant-limit enforcement, idempotent settlement/release, and durable receipts as one canonical financial lifecycle.
+
+**Disposition:** no compatible EmpireDB inference financial-ledger owner was recovered from the inspected branch and accessible repository inventory. This is a bounded negative finding, not proof about uninspected external services or live databases. Preserve the gap; do not create a new ledger, repurpose analytics/payment tables, activate held migrations or treat department budgets as tenant financial authority.
+
+### Updated activation gates
+
+| Contract | Current evidence | Status |
+|---|---|---|
+| Authentik subject → active EmpireDB tenant membership | Adapter and intended CRM reader exist; 041 held, DB role/grant/records and subject mapping unverified | **NOT ACTIVATED** |
+| Atomic tenant USD reservation + settlement/release | No compatible canonical EmpireDB owner recovered; legacy SQLite, ASTRA department budget and post-usage billing are semantically insufficient | **NOT LOCATED** |
+| Distributed tenant request-rate enforcement | No compatible pre-execution owner recovered | **NOT LOCATED** |
+| WARDEN generation decision + durable decision receipt | No compatible universal generation policy owner recovered | **NOT LOCATED** |
+| Durable authorization audit sink | No compatible fail-closed generation audit owner recovered | **NOT LOCATED** |
+| AI data-processing policy decision and lifecycle enforcement | Design baselines exist; operational authority and lifecycle integration unverified | **NOT ACTIVATED** |
+
+**Decision unchanged:** keep the existing LLMGateway as the sole model execution owner; keep the generation route disabled in Hub; preserve every missing control as a fail-closed activation gate. No migrations, credentials, grants, live database queries, provider calls, deployment, merge or external actions were performed in this recovery increment.
