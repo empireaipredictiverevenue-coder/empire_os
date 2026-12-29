@@ -161,16 +161,16 @@
         "id": "predictive-cloud-fabric-architecture",
         "path": "docs/architecture/PREDICTIVE_CLOUD_FABRIC_V1.md",
         "status": "founder_approved_architecture",
-        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
-        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
         "availability_on_harness_pr_branch": "not_present"
       },
       {
         "id": "predictive-cloud-fabric-runtime-contract",
         "path": "empire_os/predictive_cloud_fabric.py",
         "status": "code_present_runtime_contract",
-        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
-        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
         "availability_on_harness_pr_branch": "not_present"
       },
       {
@@ -178,8 +178,8 @@
         "path": "empire_os/account_digital_twin.py",
         "status": "code_present_read_model",
         "limitation": "Account/buyer intelligence twin; not yet evidenced as a complete organisation-wide business world model.",
-        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
-        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
         "availability_on_harness_pr_branch": "not_present"
       },
       {
@@ -187,8 +187,8 @@
         "path": "empire_os/digital_twin.py",
         "status": "code_present_simulation_only",
         "limitation": "Deterministic market scenario simulator; not a universal action-conditioned world model.",
-        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
-        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
         "availability_on_harness_pr_branch": "not_present"
       },
       {
@@ -196,8 +196,8 @@
         "path": "empire_os/predictive_intelligence.py",
         "status": "code_present_verified_cohort_design",
         "limitation": "Product-specific verified-cohort prediction; broader domain coverage and current calibration require separate verification.",
-        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
-        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
         "availability_on_harness_pr_branch": "not_present"
       },
       {
@@ -205,8 +205,8 @@
         "path": "empire_os/economic_memory.py",
         "status": "code_present_evidence_gated",
         "limitation": "Economic and execution memory; not evidence of complete universal long-term memory.",
-        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
-        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
         "availability_on_harness_pr_branch": "not_present"
       },
       {
@@ -214,8 +214,8 @@
         "path": "empire_os/cortex_learning_loop.py",
         "status": "code_present_evidence_gated",
         "limitation": "Produces bounded learning review packets; does not mutate model weights.",
-        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
-        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
         "availability_on_harness_pr_branch": "not_present"
       },
       {
@@ -223,8 +223,8 @@
         "path": "empire_os/agents/business_agent.py",
         "status": "legacy_limited",
         "limitation": "Current code reads lead/lane/funnel metrics, surfaces one decision and logs it; it is not the approved autonomous SMB platform.",
-        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
-        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
         "availability_on_harness_pr_branch": "not_present"
       },
       {
@@ -232,8 +232,8 @@
         "path": "empire_os/enterprise_controls.py",
         "status": "specialist_components_present",
         "limitation": "Enterprise-specific controls exist; no complete federated enterprise intelligence runtime is established by this inventory.",
-        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
-        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
         "availability_on_harness_pr_branch": "not_present"
       },
       {
@@ -241,8 +241,8 @@
         "path": "empire_os/predictive_revenue_private_deployment.py",
         "status": "specialist_components_present",
         "limitation": "Private deployment capability is product-specific; it does not establish full enterprise platform completion.",
-        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
-        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
         "availability_on_harness_pr_branch": "not_present"
       },
       {
@@ -250,8 +250,8 @@
         "path": "empire_os/tenant_isolation.py",
         "status": "specialist_components_present",
         "limitation": "Must be reconciled with canonical EmpireDB identity and RLS before any new workflow activation.",
-        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
-        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
         "availability_on_harness_pr_branch": "not_present"
       },
       {
@@ -259,22 +259,124 @@
         "path": "empire_os/data_cloud_tenant_security.py",
         "status": "specialist_components_present",
         "limitation": "Existing security component; end-to-end gateway and policy integration remain to be verified.",
-        "source_branch": "agent/solar-commercial-owner-release-review-20261027",
-        "source_commit": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
+        "availability_on_harness_pr_branch": "not_present"
+      },
+      {
+        "id": "athena-frontier-architecture",
+        "path": "docs/agi/ATHENA_FRONTIER_INTELLIGENCE_ARCHITECTURE_V1.md",
+        "status": "founder_directed_architecture_specification",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
+        "availability_on_harness_pr_branch": "not_present"
+      },
+      {
+        "id": "athena-capability-owner-crosswalk",
+        "path": "docs/agi/ATHENA_CAPABILITY_OWNER_CROSSWALK_V1.md",
+        "status": "repository_evidence_map_not_runtime_attestation",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
+        "availability_on_harness_pr_branch": "not_present"
+      },
+      {
+        "id": "athena-cognitive-control-plane",
+        "path": "empire_os/agi_control_plane.py",
+        "status": "code_present_local_contracts_and_tests",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
+        "availability_on_harness_pr_branch": "not_present"
+      },
+      {
+        "id": "athena-cognitive-fusion",
+        "path": "empire_os/cognitive_fusion.py",
+        "status": "code_present_focused_tests_reported",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
+        "availability_on_harness_pr_branch": "not_present"
+      },
+      {
+        "id": "athena-cognitive-world-state",
+        "path": "empire_os/cognitive_world_state.py",
+        "status": "code_present_world_state_projection_not_canonical_persistence",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
+        "availability_on_harness_pr_branch": "not_present"
+      },
+      {
+        "id": "athena-cognitive-run-store",
+        "path": "empire_os/empire_cognitive_run_store.py",
+        "status": "code_present_empiredb_adapter_migration_080_held",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
+        "availability_on_harness_pr_branch": "not_present"
+      },
+      {
+        "id": "athena-stage-leases",
+        "path": "empire_os/cognitive_stage_leases.py",
+        "status": "code_present_bounded_stage_lease_and_recovery",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
+        "availability_on_harness_pr_branch": "not_present"
+      },
+      {
+        "id": "athena-agentos-evidence-bridge",
+        "path": "empire_os/agentos_evidence_adapter.py",
+        "status": "read_only_completed_work_evidence_not_worker_auth_or_promotion",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
+        "availability_on_harness_pr_branch": "not_present"
+      },
+      {
+        "id": "athena-rsi-engine",
+        "path": "empire_os/rsi_engine.py",
+        "status": "code_present_runtime_activation_not_verified",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
+        "availability_on_harness_pr_branch": "not_present"
+      },
+      {
+        "id": "legacy-business-agent",
+        "path": "empire_os/agents/business_agent.py",
+        "status": "legacy_limited_not_approved_smb_operator",
+        "source_branch": "founder/athena-frontier-foundation-v1-20261227",
+        "source_commit": "df76a9cad78241c07b087f26368502aeb818466b",
         "availability_on_harness_pr_branch": "not_present"
       }
     ],
     "architecture_gaps": [
-      "No complete organisation-wide SMB world model is established by the current Business Agent implementation.",
-      "Account/buyer and market scenario twins exist, but a unified action-conditioned world model across business, market, assets and operations is not yet verified.",
-      "Specialist graph components exist, but a universal cross-domain knowledge graph contract and runtime are not yet established.",
-      "The existing Enterprise components do not by themselves establish federated multi-entity intelligence, organisation-wide orchestration or verified enterprise deployment.",
-      "The 12 frontier systems are approved architecture requirements; their end-to-end implementations and evaluations remain to be verified."
+      "GHOST is the approved universal autonomous operator, but its original runtime/source and end-to-end integration are not verified in this repository inventory.",
+      "The existing business-agent.py is a limited legacy KPI/decision agent and must not be mistaken for the approved SMB operator or marked as the active GHOST binding.",
+      "ATHENA's cognitive control plane, multimodal evidence fusion, world-state projection, RSI and bounded cognitive-run persistence components exist, but runtime/provider integration and full end-to-end autonomy are not established by code presence.",
+      "Account/Buyer and market-scenario digital twins exist, but a unified persistent action-conditioned business world model across organisation, market, customers, assets and operations remains incomplete.",
+      "Specialist graph and memory owners exist; the universal cross-domain knowledge graph and full MEMOS/G-Brain/EmpireDB integration must use their canonical owners rather than create replacements.",
+      "Enterprise controls and private-deployment components exist, but complete federated multi-entity intelligence, departmental coordination and verified enterprise deployment are not established.",
+      "The 12 frontier systems are approved architecture requirements; end-to-end implementations, domain benchmarks and independent capability evidence remain incomplete.",
+      "Solar P0 fail-closed corrections are committed on the older Solar owner-review branch but are not present in the active ATHENA frontier branch as of its recorded source snapshot.",
+      "The universal harness PR is separate and draft; its 67 provisional mappings match the 67-agent registry, but no verified agent assignments or runtime integrations are established.",
+      "ATHENA cognitive persistence migration 080 remains held; universal workflow persistence schema is only proposed and must be reconciled with AgentOS and EmpireDB owners before any migration."
     ],
     "inventory_scope": {
-      "branch": "agent/solar-commercial-owner-release-review-20261027",
-      "commit_sha": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
-      "note": "Existing platform modules were read from this Solar branch. They are not currently present on the harness PR branch; branch histories must be reconciled selectively before claiming integrated source availability."
+      "branch": "founder/athena-frontier-foundation-v1-20261227",
+      "commit_sha": "df76a9cad78241c07b087f26368502aeb818466b",
+      "note": "Read-only inventory of canonical PCF and ATHENA source assets from the active frontier branch. Not yet integrated into this harness PR branch."
+    },
+    "platform_owners": {
+      "central_intelligence_and_architecture": "ATHENA",
+      "universal_autonomous_operator": "GHOST",
+      "executive_department_dispatch": "ASTRA Executive",
+      "operating_kernel": "EmpireOS",
+      "intelligence_execution_substrate": "Predictive Cloud Fabric",
+      "economic_decision_layer": "Predictive Revenue Fabric",
+      "canonical_business_data": "EmpireDB",
+      "agent_identity_and_task_lifecycle": "AgentOS",
+      "integrated_knowledge_and_reasoning": "G-Brain",
+      "conversational_continuity": "MEMOS",
+      "verified_commercial_outcome_memory": "Economic Memory",
+      "external_execution_authority_and_governance": "WARDEN / Governor / Control Fabric",
+      "browser_desktop_action": "JEVOS",
+      "connectivity_and_model_tool_routing": "Open Commander",
+      "reusable_governed_workflow_composition": "Universal Harness"
     }
   },
   "product_profiles": [
@@ -283,11 +385,11 @@
       "title": "SMB Autonomous Business Platform",
       "status": "proposed",
       "shared_platform_id": "predictive-cloud-fabric",
-      "intended_operator": "SMB Business Agent",
+      "intended_operator": "GHOST — universal autonomous operator configured for one SMB business",
       "agent_binding": {
-        "agent_id": "business-agent",
-        "status": "provisional",
-        "note": "Existing business-agent implementation is a limited KPI/decision layer; it is not evidence of the approved autonomous SMB platform."
+        "product_identity": "GHOST",
+        "status": "existing_product_source_and_runtime_not_verified",
+        "note": "GHOST is the existing personal agent formerly called Dot and the approved universal operator. Do not create a replacement or assume its source/runtime is integrated."
       },
       "tenant_model": "single_business_tenant",
       "frontier_capability_refs": [
@@ -349,18 +451,25 @@
         "human_approval_for_consequential_actions",
         "audit_and_recovery"
       ],
-      "completion_status": "not_implemented_as_approved_platform"
+      "completion_status": "not_implemented_as_approved_platform",
+      "operator_product": "GHOST",
+      "operator_role": "Universal autonomous operator configured for one SMB business.",
+      "legacy_agent_reference": {
+        "agent_id": "business-agent",
+        "status": "legacy_limited_not_active_operator",
+        "note": "Legacy KPI/decision implementation only; not the approved SMB autonomous platform."
+      }
     },
     {
       "id": "enterprise-intelligence-platform",
       "title": "Enterprise Intelligence and Operating Platform",
       "status": "proposed",
       "shared_platform_id": "predictive-cloud-fabric",
-      "intended_operator": "Enterprise Intelligence and Operations Layer",
+      "intended_operator": "GHOST — universal autonomous operator configured for federated enterprise scope",
       "agent_binding": {
-        "agent_id": null,
-        "status": "unassigned",
-        "note": "No verified enterprise-wide operator assignment or active integration is established by this architecture contract."
+        "product_identity": "GHOST",
+        "status": "existing_product_source_and_runtime_not_verified",
+        "note": "GHOST is the existing personal agent formerly called Dot and the approved universal operator. Do not create a replacement or assume its source/runtime is integrated."
       },
       "tenant_model": "federated_enterprise_tenant",
       "frontier_capability_refs": [
@@ -428,7 +537,10 @@
         "backup_and_disaster_recovery",
         "human_approval_for_consequential_actions"
       ],
-      "completion_status": "not_implemented_as_approved_platform"
+      "completion_status": "not_implemented_as_approved_platform",
+      "operator_product": "GHOST",
+      "operator_role": "Universal autonomous operator configured for a federated enterprise organisation.",
+      "legacy_agent_reference": null
     }
   ],
   "vertical_portfolios": [
@@ -499,7 +611,7 @@
         "predictive_demand_and_scenario_simulation",
         "continuous_research_and_verified_learning"
       ],
-      "composition_rule": "Compose existing reusable harnesses and workflows. Do not create a separate Solar harness, agent runtime, database, world model, memory system or governance engine where a shared platform capability already exists.",
+      "composition_rule": "Compose existing reusable harnesses and workflows. Do not create a separate Solar harness, agent runtime, database, world model, memory system or governance engine where a shared platform capability already exists. GHOST is the universal operator; ATHENA is the central intelligence/architecture authority. Do not map the legacy business-agent implementation as the active operator.",
       "runtime_status": "not_integrated",
       "activation_constraints": [
         "No workflow is active by virtue of this portfolio.",
@@ -527,11 +639,25 @@
     "rule": "Extend the approved canonical stack; do not create a competing platform, data fabric, intelligence fabric or economic fabric.",
     "canonical_architecture_source": {
       "repository": "empireaipredictiverevenue-coder/empire_os",
-      "branch": "agent/solar-commercial-owner-release-review-20261027",
-      "commit_sha": "aef456f77eaa350177164d74e8be8b3e75d9a99b",
+      "branch": "founder/athena-frontier-foundation-v1-20261227",
+      "commit_sha": "df76a9cad78241c07b087f26368502aeb818466b",
       "path": "docs/architecture/PREDICTIVE_CLOUD_FABRIC_V1.md",
       "blob_sha": "c20346b3be6793b064d026877e51385adace00ba",
       "integration_status": "not_present_on_harness_pr_branch"
     }
-  }
+  },
+  "cognitive_architecture_source": {
+    "repository": "empireaipredictiverevenue-coder/empire_os",
+    "branch": "founder/athena-frontier-foundation-v1-20261227",
+    "commit_sha": "df76a9cad78241c07b087f26368502aeb818466b",
+    "path": "docs/agi/ATHENA_FRONTIER_INTELLIGENCE_ARCHITECTURE_V1.md",
+    "blob_sha": "6f232b967d42de80041d158687a5c09438dd2a75",
+    "strategic_layers": 10,
+    "cognitive_stages": 19,
+    "integration_status": "not_present_on_harness_pr_branch",
+    "rule": "Preserve the approved EmpireOS strategic layers and existing 19-stage cognitive decomposition; the universal harness is a workflow composition layer, not a replacement cognitive architecture."
+  },
+  "reserved_product_tiers": [
+    "institutional"
+  ]
 }

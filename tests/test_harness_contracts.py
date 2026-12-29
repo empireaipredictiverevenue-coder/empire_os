@@ -512,6 +512,11 @@ def test_platform_architecture_preserves_approved_frontier_and_product_compositi
     assert {item["id"] for item in result["product_profiles"]} == {
         "smb-autonomous-business", "enterprise-intelligence-platform"
     }
+    assert all(item["operator_product"] == "GHOST" for item in result["product_profiles"])
+    smb = next(item for item in result["product_profiles"] if item["id"] == "smb-autonomous-business")
+    assert smb["legacy_agent_reference"]["status"] == "legacy_limited_not_active_operator"
+    assert result["cognitive_architecture_source"]["strategic_layers"] == 10
+    assert result["cognitive_architecture_source"]["cognitive_stages"] == 19
     solar = result["vertical_portfolios"][0]
     assert solar["runtime_status"] == "not_integrated"
     assert "gtm-engineering" in solar["harness_refs"]
@@ -606,4 +611,17 @@ def test_platform_architecture_rejects_unverified_cross_branch_asset_presence():
     broken = deepcopy(architecture)
     broken["shared_platform"]["existing_assets"][0]["availability_on_harness_pr_branch"] = "present"
     with pytest.raises(ContractError, match="cross-branch existing asset provenance"):
+        validate_platform_architecture(broken)
+
+
+def test_platform_architecture_rejects_legacy_business_agent_as_operator():
+    from copy import deepcopy
+    from empire_os.harness.platform import validate_platform_architecture
+
+    root = Path(__file__).resolve().parents[1]
+    architecture = json.loads((root / "config/platform_architecture.json").read_text())
+    broken = deepcopy(architecture)
+    smb = next(item for item in broken["product_profiles"] if item["id"] == "smb-autonomous-business")
+    smb["operator_product"] = "business-agent"
+    with pytest.raises(ContractError, match="approved GHOST operator"):
         validate_platform_architecture(broken)

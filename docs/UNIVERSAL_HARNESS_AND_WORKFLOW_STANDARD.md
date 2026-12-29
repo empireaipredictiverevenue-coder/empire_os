@@ -124,3 +124,15 @@ direction. Product profiles and Solar portfolio remain proposed/not integrated
 until their real runtime, canonical data/policy gateways, agent handlers,
 tenant controls, benchmarks and recovery behaviour are implemented and
 verified. This contract grants no production authority.
+
+
+## Operator and cognitive ownership boundaries
+
+- **ATHENA** is the central intelligence and architecture authority; it does not self-approve protected actions.
+- **GHOST** is the existing universal autonomous operator, configured by product context. The SMB profile is one-business scope; Enterprise is federated organisational scope. GHOST's original runtime/source and integration remain unverified until recovered and tested.
+- The legacy `business-agent` is not the approved SMB operator; its current implementation is a limited KPI/decision surface and remains a legacy reference only.
+- **ASTRA Executive** retains its bounded executive/department dispatch role; it is not a competing ATHENA authority.
+- **AgentOS** owns agent identity, task lifecycle and workforce coordination. **WARDEN / Governor / Control Fabric** retain external execution authority and policy gates.
+- The universal harness is a reusable workflow/state/evidence contract. It is not a replacement cognitive engine, operator, agent workforce, scheduler, memory store or authority plane.
+- Preserve the founder-approved ten strategic layers and 19-stage cognitive/agentic decomposition in `docs/agi/ATHENA_FRONTIER_INTELLIGENCE_ARCHITECTURE_V1.md`; do not invent a competing layer taxonomy.
+- Institutional is a reserved future product tier; the current product profiles in this contract cover SMB and Enterprise.

@@ -74,8 +74,8 @@ def validate_platform_architecture(
         raise ContractError("platform architecture must be an object")
     required = (
         "schema_version", "architecture_id", "owner", "founder_approval",
-        "implementation_status", "canonical_stack", "shared_platform",
-        "product_profiles", "vertical_portfolios", "activation_gates",
+        "implementation_status", "canonical_stack", "cognitive_architecture_source",
+        "shared_platform", "product_profiles", "vertical_portfolios", "activation_gates",
     )
     missing = [field for field in required if field not in architecture]
     if missing:
@@ -107,6 +107,16 @@ def validate_platform_architecture(
     ):
         raise ContractError("canonical Predictive Cloud architecture source and branch status must be explicit")
 
+    cognitive_source = architecture["cognitive_architecture_source"]
+    if not isinstance(cognitive_source, Mapping) or (
+        cognitive_source.get("branch") != "founder/athena-frontier-foundation-v1-20261227"
+        or cognitive_source.get("commit_sha") != "df76a9cad78241c07b087f26368502aeb818466b"
+        or cognitive_source.get("strategic_layers") != 10
+        or cognitive_source.get("cognitive_stages") != 19
+        or cognitive_source.get("integration_status") != "not_present_on_harness_pr_branch"
+    ):
+        raise ContractError("ATHENA cognitive architecture source and preserved layer counts must be explicit")
+
     shared = architecture["shared_platform"]
     if not isinstance(shared, Mapping) or shared.get("status") != "proposed":
         raise ContractError("shared platform must remain proposed until runtime verification")
@@ -117,15 +127,15 @@ def validate_platform_architecture(
         raise ContractError("existing_assets inventory is required to enforce reuse-before-build")
     _unique_ids(existing_assets, "existing_assets")
     if any(
-        item.get("source_branch") != "agent/solar-commercial-owner-release-review-20261027"
-        or item.get("source_commit") != "aef456f77eaa350177164d74e8be8b3e75d9a99b"
+        item.get("source_branch") != "founder/athena-frontier-foundation-v1-20261227"
+        or item.get("source_commit") != "df76a9cad78241c07b087f26368502aeb818466b"
         or item.get("availability_on_harness_pr_branch") != "not_present"
         for item in existing_assets
     ):
         raise ContractError("cross-branch existing asset provenance must remain explicit")
     if not isinstance(shared.get("inventory_scope"), Mapping) or (
-        shared["inventory_scope"].get("branch") != "agent/solar-commercial-owner-release-review-20261027"
-        or shared["inventory_scope"].get("commit_sha") != "aef456f77eaa350177164d74e8be8b3e75d9a99b"
+        shared["inventory_scope"].get("branch") != "founder/athena-frontier-foundation-v1-20261227"
+        or shared["inventory_scope"].get("commit_sha") != "df76a9cad78241c07b087f26368502aeb818466b"
     ):
         raise ContractError("existing asset inventory branch and commit must be explicit")
     if not shared.get("architecture_gaps"):
@@ -166,6 +176,21 @@ def validate_platform_architecture(
     for product in products:
         if product.get("status") != "proposed":
             raise ContractError(f"product profile {product['id']} must remain proposed")
+        if product.get("operator_product") != "GHOST":
+            raise ContractError(f"product profile {product['id']} must use the approved GHOST operator")
+        binding = product.get("agent_binding")
+        if not isinstance(binding, Mapping) or (
+            binding.get("product_identity") != "GHOST"
+            or binding.get("status") != "existing_product_source_and_runtime_not_verified"
+        ):
+            raise ContractError(f"product profile {product['id']} must preserve GHOST identity without claiming runtime integration")
+        legacy = product.get("legacy_agent_reference")
+        if product["id"] == "smb-autonomous-business" and (
+            not isinstance(legacy, Mapping)
+            or legacy.get("agent_id") != "business-agent"
+            or legacy.get("status") != "legacy_limited_not_active_operator"
+        ):
+            raise ContractError("legacy business-agent must not be represented as the active SMB operator")
         if product.get("shared_platform_id") != shared.get("id"):
             raise ContractError(f"product profile {product['id']} must inherit the shared platform")
         if set(product.get("frontier_capability_refs", ())) != set(EXPECTED_FRONTIER_SYSTEMS):
