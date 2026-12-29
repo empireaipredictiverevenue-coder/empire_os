@@ -143,6 +143,31 @@ def test_workflow_run_snapshot_rejects_wrong_workflow_version():
         WorkflowRun.from_snapshot(workflow, snapshot)
 
 
+@pytest.mark.parametrize("mutate, message", [
+    (lambda snapshot: snapshot.update(step_index=1), "completed-step prefix"),
+    (lambda snapshot: snapshot.update(evidence={"research": "not-a-list"}), "evidence must contain lists"),
+    (lambda snapshot: snapshot.update(approvals={"publish": {"approved": True}}), "approval record is invalid"),
+    (lambda snapshot: snapshot.update(state="failed"), "failed snapshot must identify"),
+])
+def test_workflow_snapshot_rejects_inconsistent_or_malformed_state(mutate, message):
+    workflow = sample_workflow()
+    run = WorkflowRun(workflow, "run-adversarial-snapshot")
+    snapshot = run.snapshot()
+    mutate(snapshot)
+    with pytest.raises(ValueError, match=message):
+        WorkflowRun.from_snapshot(workflow, snapshot)
+
+
+def test_workflow_snapshot_rejects_approval_on_unprotected_step():
+    workflow = sample_workflow()
+    run = WorkflowRun(workflow, "run-invalid-approval")
+    snapshot = run.snapshot()
+    snapshot["approvals"] = {"research": {"approved": True, "approver": "owner", "reason": "ok", "at": "now"}}
+    with pytest.raises(ValueError, match="without an approval gate"):
+        WorkflowRun.from_snapshot(workflow, snapshot)
+
+
+
 class FakeWorkflowDbCursor:
     def __init__(self, row=None, rowcount=1):
         self.row = row
