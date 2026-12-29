@@ -58,12 +58,13 @@ not execute this DDL.
 - The EmpireDB connection role and RLS policy remain the authoritative
   security boundary; application predicates are not a substitute for RLS.
 - The adapter commits one snapshot atomically and rolls back on write failure.
+- Updates use compare-and-swap on the last-read `updated_at` timestamp. Initial inserts omit the expected timestamp; an existing row then fails closed. Stale workers cannot silently overwrite a newer snapshot.
 
 ## Adapter API
 
 `PostgresWorkflowRunStore(connection_factory, table_name=...)`
 
-- `save(tenant_id, run)`: atomically insert/update one workflow snapshot.
+- `save(tenant_id, run, expected_updated_at=None)`: atomically insert a new run, or update an existing run only when the caller supplies the exact `updated_at` value it last read.
 - `load(tenant_id, run_id, workflow)`: return a validated `WorkflowRun`
   or `None` when no row exists.
 
