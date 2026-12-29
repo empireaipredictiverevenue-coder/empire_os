@@ -411,6 +411,7 @@ class SolarMarketIntelligenceWorkflow:
                     "unverified" if not analysis.get("run_identity_verified") else
                     "completed" if analysis.get("proof_completed") else "incomplete"
                 ),
+                "run_identity_verified": analysis.get("run_identity_verified") is True,
                 "run_reported_candidate_count": analysis.get("run_reported_candidate_count"),
                 "observed_prospect_event_count": analysis.get("observed_prospect_event_count"),
                 "created_prospect_event_count": analysis.get("created_prospect_event_count", 0),
