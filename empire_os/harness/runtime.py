@@ -175,7 +175,7 @@ class WorkflowRun:
             for items in evidence.values()
         ):
             raise ValueError("snapshot evidence must exist only for completed steps as lists of objects")
-        if any(not isinstance(outputs, dict) or set(outputs) != completed_steps or any(
+        if not isinstance(outputs, dict) or set(outputs) != completed_steps or any(
             not isinstance(value, Mapping) for value in outputs.values()
         ):
             raise ValueError("snapshot outputs must exist for every completed workflow step")
