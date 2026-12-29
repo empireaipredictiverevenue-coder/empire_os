@@ -482,3 +482,99 @@ def test_workflow_step_cannot_be_started_twice_without_completion():
         run.begin_step()
 
     assert run.snapshot() == snapshot_before
+
+
+def test_platform_architecture_preserves_approved_frontier_and_product_composition():
+    from empire_os.harness.platform import validate_platform_architecture
+
+    root = Path(__file__).resolve().parents[1]
+    architecture = json.loads((root / "config/platform_architecture.json").read_text())
+    harness_catalog = json.loads((root / "config/harness_catalog.json").read_text())
+    workflow_catalog = json.loads((root / "config/workflow_catalog.json").read_text())
+
+    result = validate_platform_architecture(
+        architecture,
+        known_harness_ids={item["id"] for item in harness_catalog["harnesses"]},
+        known_workflow_ids={item["id"] for item in workflow_catalog["workflows"]},
+    )
+
+    assert result["implementation_status"] == "proposed"
+    assert len(result["shared_platform"]["frontier_systems"]) == 12
+    assert result["shared_platform"]["reality_states"] == [
+        "observed", "predicted", "simulated", "target"
+    ]
+    assert len(result["shared_platform"]["node_lifecycle"]) == 10
+    assert {item["id"] for item in result["product_profiles"]} == {
+        "smb-autonomous-business", "enterprise-intelligence-platform"
+    }
+    solar = result["vertical_portfolios"][0]
+    assert solar["runtime_status"] == "not_integrated"
+    assert "gtm-engineering" in solar["harness_refs"]
+    assert "buyer-matching" in solar["workflow_refs"]
+
+
+def test_platform_architecture_rejects_missing_frontier_system():
+    from copy import deepcopy
+    from empire_os.harness.platform import validate_platform_architecture
+
+    root = Path(__file__).resolve().parents[1]
+    architecture = json.loads((root / "config/platform_architecture.json").read_text())
+    broken = deepcopy(architecture)
+    broken["shared_platform"]["frontier_systems"].pop()
+    with pytest.raises(ContractError, match="all 12 approved frontier systems"):
+        validate_platform_architecture(broken)
+
+
+def test_platform_architecture_rejects_reality_state_collapse():
+    from copy import deepcopy
+    from empire_os.harness.platform import validate_platform_architecture
+
+    root = Path(__file__).resolve().parents[1]
+    architecture = json.loads((root / "config/platform_architecture.json").read_text())
+    broken = deepcopy(architecture)
+    broken["shared_platform"]["reality_states"] = ["observed", "actual"]
+    with pytest.raises(ContractError, match="reality_states"):
+        validate_platform_architecture(broken)
+
+
+def test_platform_architecture_rejects_unknown_solar_workflow_reference():
+    from copy import deepcopy
+    from empire_os.harness.platform import validate_platform_architecture
+
+    root = Path(__file__).resolve().parents[1]
+    architecture = json.loads((root / "config/platform_architecture.json").read_text())
+    broken = deepcopy(architecture)
+    broken["vertical_portfolios"][0]["workflow_refs"].append("invented-solar-workflow")
+    known = {item["id"] for item in json.loads(
+        (root / "config/workflow_catalog.json").read_text()
+    )["workflows"]}
+    with pytest.raises(ContractError, match="unknown workflow references"):
+        validate_platform_architecture(broken, known_workflow_ids=known)
+
+
+def test_platform_architecture_rejects_missing_enterprise_controls():
+    from copy import deepcopy
+    from empire_os.harness.platform import validate_platform_architecture
+
+    root = Path(__file__).resolve().parents[1]
+    architecture = json.loads((root / "config/platform_architecture.json").read_text())
+    broken = deepcopy(architecture)
+    enterprise = next(
+        item for item in broken["product_profiles"]
+        if item["id"] == "enterprise-intelligence-platform"
+    )
+    enterprise["controls"].remove("abac")
+    with pytest.raises(ContractError, match="Enterprise profile is missing"):
+        validate_platform_architecture(broken)
+
+
+def test_platform_architecture_never_claims_unverified_runtime_activation():
+    from copy import deepcopy
+    from empire_os.harness.platform import validate_platform_architecture
+
+    root = Path(__file__).resolve().parents[1]
+    architecture = json.loads((root / "config/platform_architecture.json").read_text())
+    broken = deepcopy(architecture)
+    broken["implementation_status"] = "active"
+    with pytest.raises(ContractError, match="must not claim platform implementation is live"):
+        validate_platform_architecture(broken)

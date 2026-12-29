@@ -84,3 +84,29 @@ A vertical is complete only when its contract, owned workflows, evidence policy,
 
 ## Canonical Empire OS implementation
 The canonical implementation lives in the existing `empire_os/harness` package. Its deterministic workflow state machine now has an injectable, tenant-scoped PostgreSQL persistence adapter with optimistic concurrency and real PostgreSQL CI coverage. The adapter is not yet connected to the canonical EmpireDB client or live database; EmpireDB owns the connection factory, schema migration and row-level security contract. The runtime still does not dispatch agent tools. The authoritative draft catalogues are `config/harness_catalog.json`, `config/workflow_catalog.json` and `config/agent_workflow_map.json`. Agent assignments remain provisional until owners verify responsibilities, harness fit, tool scopes and compatibility.
+
+
+## Shared SMB and Enterprise platform contract
+
+The founder-approved product architecture is captured in
+`config/platform_architecture.json`. It defines one shared intelligence
+foundation, the SMB Autonomous Business product profile, the Enterprise
+Intelligence and Operating Platform profile, and vertical portfolios such as
+Solar. SMB and Enterprise inherit the same 12 approved frontier systems and
+the same world-model, digital-twin, knowledge-graph, memory, evidence,
+prediction, simulation, AutoResearch, execution and evaluation substrates.
+Enterprise adds federated multi-entity operation, delegated authority,
+RBAC/ABAC, policy enforcement, data residency, private/hybrid deployment and
+enterprise resilience; it is not a separate intelligence engine.
+
+The contract also locks the four distinct reality states
+(`observed`, `predicted`, `simulated`, `target`) and the universal node
+lifecycle (`conception` through `retirement`). Solar composes existing
+harnesses and workflows across both product profiles; it does not create a
+parallel Solar runtime or intelligence foundation.
+
+**Important status distinction:** founder approval applies to the architecture
+direction. Product profiles and Solar portfolio remain proposed/not integrated
+until their real runtime, canonical data/policy gateways, agent handlers,
+tenant controls, benchmarks and recovery behaviour are implemented and
+verified. This contract grants no production authority.

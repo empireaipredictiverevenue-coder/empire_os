@@ -1,0 +1,402 @@
+{
+  "schema_version": 1,
+  "architecture_id": "empire-ai-universal-intelligence-platform",
+  "owner": "ATHENA",
+  "founder_approval": {
+    "status": "approved",
+    "approved_at": "2026-12-29",
+    "scope": "Architecture direction, the 12 frontier systems, universal node lifecycle and multiple representations of reality. This does not authorise production activation, spending, migration, publication or external execution."
+  },
+  "implementation_status": "proposed",
+  "shared_platform": {
+    "id": "empireos-universal-intelligence-foundation",
+    "status": "proposed",
+    "purpose": "One reusable intelligence, memory, world-modelling, reasoning, evaluation and governed execution foundation shared by SMB and Enterprise products and all vertical portfolios.",
+    "foundation_substrates": [
+      {
+        "id": "business-world-model",
+        "purpose": "Continuously updated, action-aware representation of an organisation, its market, customers, assets, operations and environment."
+      },
+      {
+        "id": "digital-twin",
+        "purpose": "Entity- and organisation-level digital twins grounded in canonical state, evidence and time."
+      },
+      {
+        "id": "knowledge-graph",
+        "purpose": "Typed entities, relationships, events, claims, dependencies and provenance across authorised knowledge."
+      },
+      {
+        "id": "persistent-memory",
+        "purpose": "Governed episodic, semantic, procedural and temporal memory with source lineage and lifecycle controls."
+      },
+      {
+        "id": "evidence-provenance",
+        "purpose": "Source authority, retrieval time, permissions, epistemic status, confidence, limitations and independent verification."
+      },
+      {
+        "id": "predictive-intelligence",
+        "purpose": "Calibrated forecasts, risk estimates, uncertainty intervals and forecast-versus-actual learning."
+      },
+      {
+        "id": "simulation-and-counterfactuals",
+        "purpose": "Scenario simulation, action-conditioned rollouts, counterfactual analysis and model-versus-reality comparison."
+      },
+      {
+        "id": "autoresearch",
+        "purpose": "Bounded research and experimentation with reproducible baselines, isolated changes, holdouts and approval-controlled promotion."
+      },
+      {
+        "id": "governed-agent-execution",
+        "purpose": "Existing agent identities, reusable harnesses, workflow state, tool gateways, approvals, audit and recovery."
+      },
+      {
+        "id": "evaluation-and-learning",
+        "purpose": "Independent task, domain, safety, reliability, cost and outcome evaluation; learning proposals require governance."
+      }
+    ],
+    "frontier_systems": [
+      {
+        "id": "constitutional-kernel",
+        "name": "Constitutional Kernel",
+        "purpose": "Enforce immutable identity, authority boundaries, rights, policy hierarchy and non-self-granting execution authority.",
+        "status": "proposed"
+      },
+      {
+        "id": "epistemic-integrity-system",
+        "name": "Epistemic Integrity System",
+        "purpose": "Track evidence provenance, epistemic status, uncertainty, contradiction, confidence and claim validity.",
+        "status": "proposed"
+      },
+      {
+        "id": "temporal-intelligence-fabric",
+        "name": "Temporal Intelligence Fabric",
+        "purpose": "Represent time, event histories, state changes, temporal dependencies and historical reconstruction.",
+        "status": "proposed"
+      },
+      {
+        "id": "universal-causal-intelligence-engine",
+        "name": "Universal Causal Intelligence Engine",
+        "purpose": "Model causal mechanisms, interventions, dependencies, counterfactuals and causal uncertainty.",
+        "status": "proposed"
+      },
+      {
+        "id": "organism-metabolism-resource-economy",
+        "name": "Organism Metabolism and Resource Economy",
+        "purpose": "Model and optimise compute, capital, cash, labour, energy, time, materials and organisational resources.",
+        "status": "proposed"
+      },
+      {
+        "id": "immune-cyber-defence-organism",
+        "name": "Immune and Cyber Defence Organism",
+        "purpose": "Continuously detect, contain, investigate and recover from security, integrity and operational threats.",
+        "status": "proposed"
+      },
+      {
+        "id": "collective-intelligence-disagreement-system",
+        "name": "Collective Intelligence and Disagreement System",
+        "purpose": "Coordinate specialist agents, preserve dissent, adjudicate evidence and prevent false consensus.",
+        "status": "proposed"
+      },
+      {
+        "id": "universal-capability-genome",
+        "name": "Universal Capability Genome",
+        "purpose": "Represent, compose, version, evaluate and reuse agent, workflow, skill and tool capabilities.",
+        "status": "proposed"
+      },
+      {
+        "id": "autonomous-opportunity-discovery-system",
+        "name": "Autonomous Opportunity Discovery System",
+        "purpose": "Discover, validate, rank and monitor scientific, operational, product and commercial opportunities.",
+        "status": "proposed"
+      },
+      {
+        "id": "human-organism-collaboration-fabric",
+        "name": "Human–Organism Collaboration Fabric",
+        "purpose": "Coordinate human intent, expertise, oversight, delegation, escalation and accountable decisions.",
+        "status": "proposed"
+      },
+      {
+        "id": "anti-fragility-adaptive-resilience-system",
+        "name": "Anti-Fragility and Adaptive Resilience System",
+        "purpose": "Detect fragility, adapt to changing conditions, contain failures and improve recovery from verified outcomes.",
+        "status": "proposed"
+      },
+      {
+        "id": "universal-evolution-future-compatibility-system",
+        "name": "Universal Evolution and Future Compatibility System",
+        "purpose": "Support controlled evolution, compatibility, migration planning, capability deprecation and future system extension.",
+        "status": "proposed"
+      }
+    ],
+    "reality_states": [
+      "observed",
+      "predicted",
+      "simulated",
+      "target"
+    ],
+    "node_lifecycle": [
+      "conception",
+      "design",
+      "genesis",
+      "validation",
+      "registration",
+      "integration",
+      "operation",
+      "adaptation",
+      "replication",
+      "retirement"
+    ],
+    "operating_invariants": [
+      "Observed, predicted, simulated and target states remain explicitly distinct.",
+      "Forecasts, scores, hypotheses and simulations are never represented as observed facts or realised revenue.",
+      "Every material claim retains evidence provenance, uncertainty and limitations.",
+      "Authority is separate from intelligence, model capability and agent identity.",
+      "No agent or subsystem can grant itself new permissions or bypass a human approval gate.",
+      "Tenant identity and data permissions are derived from authenticated canonical context, not agent-supplied inputs.",
+      "Cross-tenant learning requires lawful authority, minimisation and explicit governance; customer data is not automatically training data.",
+      "Failures, unavailable sources and unknown states fail closed rather than becoming empty or positive evidence."
+    ]
+  },
+  "product_profiles": [
+    {
+      "id": "smb-autonomous-business",
+      "title": "SMB Autonomous Business Platform",
+      "status": "proposed",
+      "shared_platform_id": "empireos-universal-intelligence-foundation",
+      "intended_operator": "SMB Business Agent",
+      "agent_binding": {
+        "agent_id": "business-agent",
+        "status": "provisional",
+        "note": "Existing business-agent implementation is a limited KPI/decision layer; it is not evidence of the approved autonomous SMB platform."
+      },
+      "tenant_model": "single_business_tenant",
+      "frontier_capability_refs": [
+        "constitutional-kernel",
+        "epistemic-integrity-system",
+        "temporal-intelligence-fabric",
+        "universal-causal-intelligence-engine",
+        "organism-metabolism-resource-economy",
+        "immune-cyber-defence-organism",
+        "collective-intelligence-disagreement-system",
+        "universal-capability-genome",
+        "autonomous-opportunity-discovery-system",
+        "human-organism-collaboration-fabric",
+        "anti-fragility-adaptive-resilience-system",
+        "universal-evolution-future-compatibility-system"
+      ],
+      "foundation_refs": [
+        "business-world-model",
+        "digital-twin",
+        "knowledge-graph",
+        "persistent-memory",
+        "evidence-provenance",
+        "predictive-intelligence",
+        "simulation-and-counterfactuals",
+        "autoresearch",
+        "governed-agent-execution",
+        "evaluation-and-learning"
+      ],
+      "business_domains": [
+        "strategy",
+        "market-and-competitor-intelligence",
+        "customer-and-crm",
+        "lead-generation-and-sales",
+        "marketing-and-growth",
+        "finance-and-cash-flow",
+        "pricing-and-unit-economics",
+        "operations-and-delivery",
+        "workforce-and-capacity",
+        "procurement-and-supply-chain",
+        "assets-and-inventory",
+        "risk-and-compliance",
+        "customer-success-and-retention"
+      ],
+      "required_product_capabilities": [
+        "business_digital_twin",
+        "market_customer_and_competitor_intelligence",
+        "lead_generation_qualification_and_sales",
+        "marketing_and_growth_optimisation",
+        "financial_forecasting_cashflow_and_unit_economics",
+        "operations_workforce_and_supply_chain_intelligence",
+        "governed_autonomous_workflows",
+        "human_approval_and_escalation",
+        "verified_outcome_learning"
+      ],
+      "controls": [
+        "tenant_isolation",
+        "consent_and_purpose_enforcement",
+        "evidence_provenance",
+        "human_approval_for_consequential_actions",
+        "audit_and_recovery"
+      ],
+      "completion_status": "not_implemented_as_approved_platform"
+    },
+    {
+      "id": "enterprise-intelligence-platform",
+      "title": "Enterprise Intelligence and Operating Platform",
+      "status": "proposed",
+      "shared_platform_id": "empireos-universal-intelligence-foundation",
+      "intended_operator": "Enterprise Intelligence and Operations Layer",
+      "agent_binding": {
+        "agent_id": null,
+        "status": "unassigned",
+        "note": "No verified enterprise-wide operator assignment or active integration is established by this architecture contract."
+      },
+      "tenant_model": "federated_enterprise_tenant",
+      "frontier_capability_refs": [
+        "constitutional-kernel",
+        "epistemic-integrity-system",
+        "temporal-intelligence-fabric",
+        "universal-causal-intelligence-engine",
+        "organism-metabolism-resource-economy",
+        "immune-cyber-defence-organism",
+        "collective-intelligence-disagreement-system",
+        "universal-capability-genome",
+        "autonomous-opportunity-discovery-system",
+        "human-organism-collaboration-fabric",
+        "anti-fragility-adaptive-resilience-system",
+        "universal-evolution-future-compatibility-system"
+      ],
+      "foundation_refs": [
+        "business-world-model",
+        "digital-twin",
+        "knowledge-graph",
+        "persistent-memory",
+        "evidence-provenance",
+        "predictive-intelligence",
+        "simulation-and-counterfactuals",
+        "autoresearch",
+        "governed-agent-execution",
+        "evaluation-and-learning"
+      ],
+      "business_domains": [
+        "executive-and-strategic-intelligence",
+        "multi-entity-and-subsidiary-operations",
+        "departmental-intelligence",
+        "finance-and-capital",
+        "customer-and-commercial",
+        "workforce-and-people",
+        "procurement-and-supply-chain",
+        "enterprise-risk-and-compliance",
+        "technology-and-cybersecurity",
+        "assets-and-industrial-operations",
+        "research-and-innovation",
+        "enterprise-performance-and-transformation"
+      ],
+      "required_product_capabilities": [
+        "federated_organisation_and_multi_entity_world_models",
+        "cross_department_intelligence_and_coordination",
+        "enterprise_data_and_integration_fabric",
+        "delegated_agent_authority_and_workflow_governance",
+        "rbac_and_abac",
+        "tenant_and_entity_isolation",
+        "enterprise_policy_and_audit",
+        "private_hybrid_deployment_and_data_residency",
+        "resilience_disaster_recovery_and_continuity",
+        "enterprise_resource_and_capital_optimisation"
+      ],
+      "controls": [
+        "federated_identity",
+        "rbac",
+        "abac",
+        "tenant_isolation",
+        "entity_scope_enforcement",
+        "policy_gateway",
+        "immutable_audit",
+        "data_residency",
+        "private_or_hybrid_deployment",
+        "backup_and_disaster_recovery",
+        "human_approval_for_consequential_actions"
+      ],
+      "completion_status": "not_implemented_as_approved_platform"
+    }
+  ],
+  "vertical_portfolios": [
+    {
+      "id": "solar-industry-intelligence",
+      "title": "Solar Industry Intelligence Portfolio",
+      "status": "proposed",
+      "product_profile_refs": [
+        "smb-autonomous-business",
+        "enterprise-intelligence-platform"
+      ],
+      "shared_platform_id": "empireos-universal-intelligence-foundation",
+      "frontier_capability_refs": [
+        "constitutional-kernel",
+        "epistemic-integrity-system",
+        "temporal-intelligence-fabric",
+        "universal-causal-intelligence-engine",
+        "organism-metabolism-resource-economy",
+        "immune-cyber-defence-organism",
+        "collective-intelligence-disagreement-system",
+        "universal-capability-genome",
+        "autonomous-opportunity-discovery-system",
+        "human-organism-collaboration-fabric",
+        "anti-fragility-adaptive-resilience-system",
+        "universal-evolution-future-compatibility-system"
+      ],
+      "harness_refs": [
+        "data-knowledge-intelligence",
+        "property-geospatial-markets",
+        "sales-commercial-operations",
+        "predictive-financial-intelligence",
+        "gtm-engineering",
+        "research-scientific-discovery",
+        "software-systems-engineering",
+        "security-compliance",
+        "industrial-scientific-systems"
+      ],
+      "workflow_refs": [
+        "market-intelligence",
+        "lead-operations",
+        "asset-intelligence",
+        "buyer-matching",
+        "sales-conversion",
+        "predictive-analysis",
+        "financial-review",
+        "gtm-opportunity-design",
+        "gtm-funnel-diagnostics",
+        "gtm-experiment-engineering",
+        "gtm-unit-economics-review",
+        "gtm-customer-lifecycle",
+        "data-quality-cycle",
+        "security-review",
+        "compliance-review",
+        "simulation-review",
+        "research-cycle",
+        "experiment-cycle",
+        "software-delivery"
+      ],
+      "domain_capabilities": [
+        "global_solar_market_and_demand_intelligence",
+        "property_land_and_site_intelligence",
+        "solar_feasibility_and_investment_modelling",
+        "installer_supplier_and_buyer_intelligence",
+        "lead_acquisition_and_verification",
+        "buyer_matching_and_commercial_conversion",
+        "pricing_margin_and_unit_economics",
+        "project_pipeline_and_delivery_intelligence",
+        "predictive_demand_and_scenario_simulation",
+        "continuous_research_and_verified_learning"
+      ],
+      "composition_rule": "Compose existing reusable harnesses and workflows. Do not create a separate Solar harness, agent runtime, database, world model, memory system or governance engine where a shared platform capability already exists.",
+      "runtime_status": "not_integrated",
+      "activation_constraints": [
+        "No workflow is active by virtue of this portfolio.",
+        "All source access requires canonical permission and purpose checks.",
+        "External contact, commercial commitments, spending, production changes and publication remain approval-gated."
+      ]
+    }
+  ],
+  "activation_gates": [
+    "Canonical EmpireDB connection factory, tenant identity, schema and RLS contract verified by EmpireDB owner.",
+    "Canonical data-access and consent policy gateway enforces purpose, lawful authority, retention, revocation and fail-closed behaviour.",
+    "Workflow runtime is connected to approved tool gateways and actual agent task handlers; state-machine transitions alone do not constitute execution.",
+    "Agent identities, accountable owners, capabilities, permissions and workflow mappings are verified rather than provisional.",
+    "SMB and Enterprise product boundaries, tenant/entity isolation and enterprise federation are tested.",
+    "World-model, knowledge-graph, temporal, causal, prediction and simulation components have domain benchmarks and calibrated evaluation.",
+    "AutoResearch runs in isolated bounded environments with reproducible baselines, holdouts and approval-controlled promotion.",
+    "Observability, idempotency, recovery, backup/restore and failure handling are verified.",
+    "Founder approval is obtained for any production activation, migration, deployment, spending, publication or external execution."
+  ]
+}
