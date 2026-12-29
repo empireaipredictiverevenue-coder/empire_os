@@ -1,0 +1,64 @@
+# Empire AI Universal Harness & Agent Workflow Standard
+
+**Status:** Proposed additive standard on a feature branch. **Engineering owner:** ATHENA. Founder retains reserved approvals.
+
+## Purpose
+Create a reusable intelligence and execution contract that improves existing agents without multiplying platforms. A harness is a versioned specialist environment/configuration, not an agent, daemon, container, orchestrator or separate product.
+
+## Responsibility boundaries
+- AgentOS: agent identity, workforce and capability inventory.
+- EmpireOS: operating environment and execution.
+- ATHENA: accountable engineering architecture.
+- ORVEX: governed workflows, audit and recovery.
+- WARDEN/Governor: security, policy, permissions and approvals.
+- EmpireDB and approved owners: canonical data.
+- JEVOS: browser/desktop control.
+- Open Commander: connectivity and MCP routing.
+- Skills Forge: reusable atomic capabilities.
+- Vertical harness: specialist domain environment.
+- Agent workflow: task-specific procedure and state transitions.
+
+This standard grants no new permissions and does not replace existing systems.
+
+## Architecture
+1. Existing runtime and platforms.
+2. Universal harness contract: metadata, evidence, tools, policy, evaluation and lifecycle.
+3. Vertical harness: ontology, knowledge, methods, specialist tools, constraints and benchmarks.
+4. Agent profile: existing identity, responsibility, capabilities, model route and permissions.
+5. Workflow: trigger, inputs, steps, outputs, acceptance, recovery and approvals.
+6. Skills: reusable atomic capabilities referenced rather than copied.
+7. Evaluation and learning: independent quality measurement and governed improvement proposals.
+
+Agents can use multiple harnesses; harnesses can serve multiple agents; workflows can compose multiple harnesses subject to their policies.
+
+## Harness contract
+Every harness declares stable ID/version, title, owner, lifecycle status, domain scope and exclusions; ontology; knowledge sources and provenance/freshness; methods; approved tools and least-privilege access; input/output schemas; workflow and skill references; evaluation metrics and thresholds; failure/retry/escalation/recovery rules; security, privacy and tenant boundaries; approval requirements; observability and cost/latency; learning policy; compatibility, deprecation and rollback.
+
+## Workflow contract
+Every workflow declares stable ID/version, objective, existing accountable agent owner(s), trigger, inputs and preconditions, harness/skill dependencies, ordered or conditional steps, explicit completion criteria, approved tool gateways, output/evidence schema, retry/time budget, failure and escalation rules, idempotency/recovery where state changes, human approval gates, evaluation metrics and cost/latency budget.
+
+Lifecycle: draft → validated → approved → active → deprecated. A valid schema does not prove runtime deployment.
+
+## Evidence and evaluation
+Material outputs should retain source IDs, retrieval time, authority, supporting observation, fact-versus-inference labels, confidence, limitations, independent validation and agent/harness/workflow/model/tool versions.
+
+Measure task acceptance, factual/domain accuracy, evidence completeness, safety, recovery, generalisation, latency, compute cost per accepted result, cost per verified outcome and user/customer/scientific outcome. Compare candidates against frozen baselines and prohibit critical safety regressions.
+
+## AutoResearch and post-training
+Separate knowledge/retrieval improvement, workflow/skill improvement, model adaptation (fine-tuning, preference optimisation, distillation) and research advancement. Operational logs are not automatically training data. Training requires lawful and contractual authority, consent where applicable, minimisation, secret/PII filtering, tenant isolation, quality review, lineage and an authorised gate. Preserve holdout evaluations.
+
+AutoResearch may propose and run bounded isolated experiments. It cannot promote changes, spend money, alter production, publish or change model weights without approval.
+
+## Cross-vertical composition
+Keep specialist evidence and assumptions distinct; expose contradictions; do not average incompatible estimates; apply the strictest applicable privacy and permission constraints; produce explicit confidence, risks and decision dependencies; escalate regulated or consequential decisions for qualified review.
+
+## Initial vertical catalogue
+AI/AGI research; scientific discovery; software engineering and security; data and knowledge intelligence; human behaviour and psychology; marketing and pain-point engineering; GTM engineering and revenue operations; finance and predictive intelligence; business operations and transformation; commerce and product intelligence; property and geographic intelligence; robotics and industrial systems.
+
+These are design targets, not claims of active implementations.
+
+## Delivery rules
+Inventory existing agents, workflows, harness-like assets and skills before creating replacements. Map existing work to this contract and mark gaps. Start with read-only workflows and evaluation. Keep changes additive and backwards compatible. Use feature branches, tests, code review and approval gates. No deployment, migration, production restart, external publication or paid compute is implied.
+
+## Definition of done
+A vertical is complete only when its contract, owned workflows, evidence policy, permissions, tests, benchmark results, recovery behaviour and runtime owner are verified.
