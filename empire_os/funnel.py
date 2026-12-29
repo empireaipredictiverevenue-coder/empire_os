@@ -25,8 +25,8 @@ from typing import Any, Optional
 # when the parent shell didn't source .env. Idempotent: existing
 # os.environ keys are not overwritten.
 _ENV_PATH = Path("/root/empire_os/.env")
-if _ENV_PATH.exists():
-    try:
+try:
+    if _ENV_PATH.exists():
         for _ln in _ENV_PATH.read_text().splitlines():
             _ln = _ln.strip()
             if not _ln or _ln.startswith("#") or "=" not in _ln:
@@ -36,8 +36,10 @@ if _ENV_PATH.exists():
             _v = _v.strip().strip('"').strip("'")
             if _k and _k not in os.environ:
                 os.environ[_k] = _v
-    except Exception:
-        pass
+except OSError:
+    # The root-owned runtime env file may be inaccessible in CI or local
+    # development. Importing the package must not depend on that file.
+    pass
 
 
 class FunnelState(str, Enum):
