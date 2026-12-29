@@ -1,0 +1,40 @@
+name: Harness contract tests
+
+on:
+  pull_request:
+    paths:
+      - "empire_os/harness/**"
+      - "config/harness_catalog.json"
+      - "config/workflow_catalog.json"
+      - "config/agent_workflow_map.json"
+      - "config/agent_registry.json"
+      - "tests/test_harness_contracts.py"
+      - ".github/workflows/harness-contracts.yml"
+  push:
+    branches: [main]
+    paths:
+      - "empire_os/harness/**"
+      - "config/harness_catalog.json"
+      - "config/workflow_catalog.json"
+      - "config/agent_workflow_map.json"
+      - "config/agent_registry.json"
+      - "tests/test_harness_contracts.py"
+      - ".github/workflows/harness-contracts.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  harness-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test runner
+        run: python -m pip install --upgrade pip pytest
+      - name: Run harness contract tests
+        env:
+          PYTHONPATH: .
+        run: python -m pytest -q tests/test_harness_contracts.py
