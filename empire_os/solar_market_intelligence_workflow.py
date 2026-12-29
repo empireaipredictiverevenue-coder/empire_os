@@ -67,6 +67,7 @@ class SolarMarketIntelligenceWorkflow:
         workflow_loader: Callable[[str], Mapping[str, Any]] | None = None,
         source_snapshot: Callable[..., Mapping[str, Any]] = build_solar_source_intelligence_snapshot,
         store_factory: Callable[[], Any] | None = None,
+        policy_authorizer: Callable[..., Mapping[str, Any]] | None = None,
     ) -> None:
         self.repo_root = Path(repo_root or REPO_ROOT)
         self._workflow_loader = workflow_loader or (
@@ -74,6 +75,7 @@ class SolarMarketIntelligenceWorkflow:
         )
         self._source_snapshot = source_snapshot
         self._store_factory = store_factory
+        self._policy_authorizer = policy_authorizer
 
     def _store(self):
         if self._store_factory is not None:
@@ -96,11 +98,29 @@ class SolarMarketIntelligenceWorkflow:
             "time_horizon": "latest available source run; no forecast horizon assumed",
         }
         run = WorkflowRun(workflow, run_id or uuid.uuid4().hex, inputs)
-        # The activation gate runs before store construction or source access.
+        # Activation and WARDEN authorization both fail closed before source access.
         run.start()
+        if self._policy_authorizer is None:
+            raise WorkflowStateError("WARDEN policy authorization is unavailable")
         store = self._store()
+        tenant_id = store.current_tenant_id()
+        decision = self._policy_authorizer(
+            tenant_id=tenant_id,
+            purpose="solar_market_intelligence",
+            workflow=workflow,
+            inputs=inputs,
+        )
+        if (
+            not isinstance(decision, Mapping)
+            or decision.get("allowed") is not True
+            or decision.get("tenant_id") != tenant_id
+            or decision.get("purpose") != "solar_market_intelligence"
+            or not isinstance(decision.get("policy_ref"), str)
+            or not decision.get("policy_ref").strip()
+        ):
+            raise WorkflowStateError("WARDEN policy denied or returned an invalid decision")
         store.save_for_current_tenant(run)
-        context: dict[str, Any] = {}
+        context: dict[str, Any] = {"policy_decision": dict(decision)}
         for step in workflow["steps"]:
             previous_updated_at = run.updated_at
             run.begin_step()
@@ -274,6 +294,11 @@ class SolarMarketIntelligenceWorkflow:
                         and not isinstance(accepted, bool)
                         and accepted > 0
                     )
+                ),
+                "policy_authorization_matches_tenant_and_purpose": (
+                    context.get("policy_decision", {}).get("allowed") is True
+                    and context.get("policy_decision", {}).get("purpose") == "solar_market_intelligence"
+                    and context.get("policy_decision", {}).get("tenant_id") is not None
                 ),
                 "commercial_outcome_not_inferred": (
                     truth.get("commercial_outcome_observed") is False
