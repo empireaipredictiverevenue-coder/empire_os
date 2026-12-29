@@ -58,7 +58,7 @@ class PostgresWorkflowRunStore:
             raise TypeError("run must be a WorkflowRun")
         snapshot = run.snapshot()
         sql = f"""
-            INSERT INTO {self._table}
+            INSERT INTO {self._table} AS stored
                 (tenant_id, run_id, workflow_id, workflow_version, state,
                  snapshot, created_at, updated_at)
             VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s, %s)
@@ -68,8 +68,8 @@ class PostgresWorkflowRunStore:
                 state = EXCLUDED.state,
                 snapshot = EXCLUDED.snapshot,
                 updated_at = EXCLUDED.updated_at
-            WHERE {self._table}.workflow_id = EXCLUDED.workflow_id
-              AND {self._table}.workflow_version = EXCLUDED.workflow_version
+            WHERE stored.workflow_id = EXCLUDED.workflow_id
+              AND stored.workflow_version = EXCLUDED.workflow_version
         """
         connection = self._connection_factory()
         try:
