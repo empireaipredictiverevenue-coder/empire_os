@@ -20,7 +20,7 @@ def _validate_evidence_fields(item: Mapping[str, Any]) -> None:
     if item.get("epistemic_status") not in _EPISTEMIC_STATUSES:
         raise ValueError("evidence epistemic_status is invalid")
     confidence = item.get("confidence")
-    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not math.isfinite(confidence) or not 0 <= confidence <= 1:
+    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1 or (isinstance(confidence, float) and not math.isfinite(confidence)):
         raise ValueError("evidence confidence must be a finite number between 0 and 1")
     limitations = item.get("limitations")
     if not isinstance(limitations, list) or any(not isinstance(value, str) or not value.strip() for value in limitations):
