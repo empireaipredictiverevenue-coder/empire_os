@@ -32,6 +32,14 @@ def validate_harness(harness: Mapping[str, Any]) -> dict[str, Any]:
         "evaluation", "governance", "output_contract"), "harness")
     if harness["status"] not in {"proposed", "implemented", "verified", "retired"}:
         raise ContractError("invalid harness.status")
+    if not isinstance(harness["knowledge_sources"], list) or not harness["knowledge_sources"]:
+        raise ContractError("harness.knowledge_sources must be a non-empty list")
+    if not isinstance(harness["ontology"], list) or not harness["ontology"]:
+        raise ContractError("harness.ontology must be a non-empty list")
+    if not isinstance(harness["methods"], list) or not harness["methods"]:
+        raise ContractError("harness.methods must be a non-empty list")
+    if not isinstance(harness["output_contract"], list) or not harness["output_contract"]:
+        raise ContractError("harness.output_contract must be a non-empty list")
     if not isinstance(harness["knowledge_sources"], list):
         raise ContractError("harness.knowledge_sources must be a list")
     if not isinstance(harness["tools"], list):
