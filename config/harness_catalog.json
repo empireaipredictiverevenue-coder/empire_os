@@ -1,0 +1,708 @@
+{
+  "version": 1,
+  "status": "proposed",
+  "owner": "ATHENA",
+  "note": "Initial composable domain packs. Proposed until domain owners, sources, tool scopes and evaluation sets are verified.",
+  "harnesses": [
+    {
+      "id": "business-ai-transformation",
+      "version": "1.0.0",
+      "status": "proposed",
+      "domain": "Business AI adoption and transformation",
+      "owner": "Business Transformation & Managed Intelligence",
+      "scope": [
+        "AI education",
+        "workflow discovery",
+        "AI value engineering",
+        "pilots",
+        "implementation",
+        "staff enablement",
+        "managed intelligence"
+      ],
+      "knowledge_sources": [
+        "customer-authorised business process data",
+        "approved industry research",
+        "customer-approved baseline metrics"
+      ],
+      "ontology": [
+        "business_process",
+        "pain_point",
+        "workflow",
+        "cost_driver",
+        "revenue_driver",
+        "risk",
+        "ai_intervention",
+        "benefit"
+      ],
+      "methods": [
+        "process mapping",
+        "pain-point interviews",
+        "value-stream analysis",
+        "ROI and payback modelling",
+        "controlled pilot evaluation"
+      ],
+      "tools": [],
+      "workflow_refs": [
+        "business-ai-assessment",
+        "business-ai-pilot",
+        "managed-intelligence-review"
+      ],
+      "evaluation": {
+        "metrics": [
+          "baseline_coverage",
+          "validated_opportunity_rate",
+          "pilot_acceptance_rate",
+          "verified_net_benefit",
+          "adoption_rate"
+        ]
+      },
+      "governance": {
+        "approval_required_for": [
+          "external_communications",
+          "production_changes",
+          "spending",
+          "personal_data_processing"
+        ],
+        "tenant_isolation": true,
+        "data_policy": "Customer-scoped; no cross-tenant reuse or training without lawful permission and explicit authorisation."
+      },
+      "output_contract": [
+        "baseline",
+        "opportunity_register",
+        "value_model",
+        "risk_register",
+        "pilot_plan",
+        "measured_outcomes"
+      ]
+    },
+    {
+      "id": "marketing-behavioural-intelligence",
+      "version": "1.0.0",
+      "status": "proposed",
+      "domain": "Marketing, customer and buyer behaviour intelligence",
+      "owner": "Marketing Intelligence",
+      "scope": [
+        "market research",
+        "customer pain points",
+        "buyer psychology",
+        "segmentation",
+        "positioning",
+        "acquisition",
+        "conversion",
+        "retention"
+      ],
+      "knowledge_sources": [
+        "approved market research",
+        "customer-consented CRM events",
+        "campaign and funnel metrics",
+        "public competitor evidence"
+      ],
+      "ontology": [
+        "market",
+        "segment",
+        "buyer",
+        "trigger",
+        "intent",
+        "pain_point",
+        "offer",
+        "channel",
+        "funnel_stage",
+        "conversion"
+      ],
+      "methods": [
+        "customer discovery",
+        "behavioural segmentation",
+        "competitive analysis",
+        "message testing",
+        "funnel analysis",
+        "controlled experiments"
+      ],
+      "tools": [],
+      "workflow_refs": [
+        "market-intelligence",
+        "marketing-growth-cycle",
+        "conversion-experiment"
+      ],
+      "evaluation": {
+        "metrics": [
+          "source_coverage",
+          "hypothesis_validation_rate",
+          "qualified_lead_rate",
+          "conversion_rate",
+          "customer_acquisition_cost",
+          "retention_rate"
+        ]
+      },
+      "governance": {
+        "approval_required_for": [
+          "external_campaigns",
+          "outbound_messaging",
+          "ad_spend",
+          "personal_data_processing"
+        ],
+        "tenant_isolation": true,
+        "data_policy": "Use consented and lawfully processed customer data; no unapproved profiling or cross-tenant data sharing."
+      },
+      "output_contract": [
+        "market_map",
+        "buyer_segments",
+        "validated_pain_points",
+        "positioning",
+        "experiment_plan",
+        "funnel_report"
+      ]
+    },
+    {
+      "id": "research-scientific-discovery",
+      "version": "1.0.0",
+      "status": "proposed",
+      "domain": "Research and scientific discovery",
+      "owner": "Research",
+      "scope": [
+        "literature discovery",
+        "hypothesis design",
+        "experiments",
+        "reproducibility",
+        "evidence synthesis"
+      ],
+      "knowledge_sources": [
+        "publications with provenance",
+        "approved datasets",
+        "experiment logs",
+        "licensed research corpora"
+      ],
+      "ontology": [
+        "research_question",
+        "claim",
+        "source",
+        "hypothesis",
+        "method",
+        "dataset",
+        "experiment",
+        "result",
+        "limitation"
+      ],
+      "methods": [
+        "systematic search",
+        "evidence grading",
+        "hypothesis testing",
+        "ablation",
+        "replication",
+        "uncertainty analysis"
+      ],
+      "tools": [],
+      "workflow_refs": [
+        "research-cycle",
+        "experiment-cycle",
+        "replication-review"
+      ],
+      "evaluation": {
+        "metrics": [
+          "citation_validity",
+          "evidence_coverage",
+          "replication_rate",
+          "hypothesis_success_rate",
+          "uncertainty_calibration"
+        ]
+      },
+      "governance": {
+        "approval_required_for": [
+          "external_publication",
+          "human_subjects_research",
+          "restricted_data_access",
+          "compute_spend"
+        ],
+        "tenant_isolation": true,
+        "data_policy": "Respect source licences, research ethics, dataset permissions and publication review."
+      },
+      "output_contract": [
+        "research_brief",
+        "evidence_table",
+        "hypotheses",
+        "experiment_protocol",
+        "results",
+        "limitations"
+      ]
+    },
+    {
+      "id": "software-systems-engineering",
+      "version": "1.0.0",
+      "status": "proposed",
+      "domain": "Software and systems engineering",
+      "owner": "Engineering",
+      "scope": [
+        "requirements",
+        "architecture",
+        "implementation",
+        "testing",
+        "security",
+        "release"
+      ],
+      "knowledge_sources": [
+        "approved repositories",
+        "architecture decision records",
+        "test results",
+        "issue and change history"
+      ],
+      "ontology": [
+        "requirement",
+        "component",
+        "dependency",
+        "change",
+        "test",
+        "finding",
+        "release",
+        "rollback"
+      ],
+      "methods": [
+        "impact analysis",
+        "smallest safe change",
+        "test-driven implementation",
+        "code review",
+        "security review",
+        "rollback planning"
+      ],
+      "tools": [],
+      "workflow_refs": [
+        "software-delivery",
+        "security-review"
+      ],
+      "evaluation": {
+        "metrics": [
+          "requirement_coverage",
+          "test_pass_rate",
+          "regression_rate",
+          "security_findings",
+          "change_failure_rate"
+        ]
+      },
+      "governance": {
+        "approval_required_for": [
+          "production_deployment",
+          "schema_migration",
+          "service_restart",
+          "destructive_change"
+        ],
+        "tenant_isolation": true,
+        "data_policy": "Repository and environment permissions apply; secrets excluded from prompts, logs and artifacts."
+      },
+      "output_contract": [
+        "change_plan",
+        "diff",
+        "test_report",
+        "security_report",
+        "requirements_comparison",
+        "rollback_plan"
+      ]
+    },
+    {
+      "id": "predictive-financial-intelligence",
+      "version": "1.0.0",
+      "status": "proposed",
+      "domain": "Predictive and financial intelligence",
+      "owner": "Finance and Predictive Intelligence",
+      "scope": [
+        "forecasting",
+        "scenario analysis",
+        "unit economics",
+        "risk",
+        "financial controls"
+      ],
+      "knowledge_sources": [
+        "authorised financial records",
+        "verified transaction data",
+        "approved market datasets"
+      ],
+      "ontology": [
+        "metric",
+        "forecast",
+        "assumption",
+        "scenario",
+        "cash_flow",
+        "margin",
+        "risk",
+        "confidence"
+      ],
+      "methods": [
+        "time-series analysis",
+        "scenario modelling",
+        "sensitivity analysis",
+        "unit economics",
+        "backtesting"
+      ],
+      "tools": [],
+      "workflow_refs": [
+        "predictive-analysis",
+        "financial-review"
+      ],
+      "evaluation": {
+        "metrics": [
+          "forecast_error",
+          "calibration",
+          "assumption_coverage",
+          "unit_economic_accuracy",
+          "decision_usefulness"
+        ]
+      },
+      "governance": {
+        "approval_required_for": [
+          "payments",
+          "financial_commitments",
+          "investment_actions",
+          "external_reporting"
+        ],
+        "tenant_isolation": true,
+        "data_policy": "Strict financial data access, audit trail and separation of forecast from realised results."
+      },
+      "output_contract": [
+        "baseline",
+        "forecast",
+        "scenarios",
+        "assumptions",
+        "risk_register",
+        "variance_report"
+      ]
+    },
+    {
+      "id": "sales-commercial-operations",
+      "version": "1.0.0",
+      "status": "proposed",
+      "domain": "Sales and commercial operations",
+      "owner": "Sales",
+      "scope": [
+        "qualification",
+        "discovery",
+        "proposals",
+        "CRM",
+        "conversion",
+        "customer success"
+      ],
+      "knowledge_sources": [
+        "consented CRM records",
+        "approved offer catalogue",
+        "verified delivery and billing events"
+      ],
+      "ontology": [
+        "account",
+        "contact",
+        "lead",
+        "qualification",
+        "opportunity",
+        "offer",
+        "stage",
+        "objection",
+        "outcome"
+      ],
+      "methods": [
+        "qualification",
+        "needs discovery",
+        "pipeline analysis",
+        "proposal evaluation",
+        "follow-up prioritisation"
+      ],
+      "tools": [],
+      "workflow_refs": [
+        "sales-conversion",
+        "lead-operations"
+      ],
+      "evaluation": {
+        "metrics": [
+          "qualification_precision",
+          "proposal_acceptance_rate",
+          "win_rate",
+          "sales_cycle_days",
+          "customer_retention"
+        ]
+      },
+      "governance": {
+        "approval_required_for": [
+          "external_messaging",
+          "contractual_commitments",
+          "pricing_exceptions",
+          "billing"
+        ],
+        "tenant_isolation": true,
+        "data_policy": "Respect consent, suppression lists, contract authority and customer-specific access."
+      },
+      "output_contract": [
+        "qualified_opportunity",
+        "needs_summary",
+        "proposal_draft",
+        "next_action",
+        "outcome_record"
+      ]
+    },
+    {
+      "id": "data-knowledge-intelligence",
+      "version": "1.0.0",
+      "status": "proposed",
+      "domain": "Data and knowledge intelligence",
+      "owner": "Data Engineering",
+      "scope": [
+        "data ingestion",
+        "schema intelligence",
+        "provenance",
+        "retrieval",
+        "quality",
+        "knowledge graphs"
+      ],
+      "knowledge_sources": [
+        "approved databases",
+        "licensed data feeds",
+        "source metadata",
+        "data quality reports"
+      ],
+      "ontology": [
+        "dataset",
+        "entity",
+        "schema",
+        "lineage",
+        "claim",
+        "relationship",
+        "freshness",
+        "quality"
+      ],
+      "methods": [
+        "schema profiling",
+        "entity resolution",
+        "data quality tests",
+        "lineage tracing",
+        "retrieval evaluation"
+      ],
+      "tools": [],
+      "workflow_refs": [
+        "data-quality-cycle",
+        "knowledge-curation"
+      ],
+      "evaluation": {
+        "metrics": [
+          "lineage_coverage",
+          "freshness",
+          "entity_resolution_precision",
+          "retrieval_precision",
+          "data_quality_score"
+        ]
+      },
+      "governance": {
+        "approval_required_for": [
+          "data_export",
+          "schema_change",
+          "personal_data_processing",
+          "cross_tenant_access"
+        ],
+        "tenant_isolation": true,
+        "data_policy": "Enforce source permissions, data minimisation, retention and lineage."
+      },
+      "output_contract": [
+        "dataset_profile",
+        "lineage_graph",
+        "quality_report",
+        "retrieval_eval",
+        "change_recommendation"
+      ]
+    },
+    {
+      "id": "security-compliance",
+      "version": "1.0.0",
+      "status": "proposed",
+      "domain": "Cybersecurity, privacy and compliance",
+      "owner": "Security and Governance",
+      "scope": [
+        "threat modelling",
+        "security review",
+        "privacy controls",
+        "policy evidence",
+        "incident analysis"
+      ],
+      "knowledge_sources": [
+        "approved source repositories",
+        "security advisories",
+        "policy documents",
+        "audit evidence"
+      ],
+      "ontology": [
+        "asset",
+        "threat",
+        "vulnerability",
+        "control",
+        "risk",
+        "finding",
+        "remediation",
+        "evidence"
+      ],
+      "methods": [
+        "threat modelling",
+        "least privilege review",
+        "static analysis",
+        "control mapping",
+        "risk-based triage"
+      ],
+      "tools": [],
+      "workflow_refs": [
+        "security-review",
+        "compliance-review"
+      ],
+      "evaluation": {
+        "metrics": [
+          "finding_precision",
+          "critical_issue_recall",
+          "false_positive_rate",
+          "remediation_verification_rate",
+          "control_coverage"
+        ]
+      },
+      "governance": {
+        "approval_required_for": [
+          "security_policy_change",
+          "credential_rotation",
+          "production_remediation",
+          "external_disclosure"
+        ],
+        "tenant_isolation": true,
+        "data_policy": "Do not expose secrets; follow responsible disclosure and evidence handling requirements."
+      },
+      "output_contract": [
+        "scope",
+        "threat_model",
+        "findings",
+        "severity",
+        "remediation",
+        "verification"
+      ]
+    },
+    {
+      "id": "property-geospatial-markets",
+      "version": "1.0.0",
+      "status": "proposed",
+      "domain": "Property, geography and market intelligence",
+      "owner": "Market Intelligence",
+      "scope": [
+        "asset research",
+        "spatial analysis",
+        "supply and demand",
+        "buyer matching",
+        "valuation support"
+      ],
+      "knowledge_sources": [
+        "public property records",
+        "licensed listings",
+        "geospatial datasets",
+        "verified buyer criteria"
+      ],
+      "ontology": [
+        "asset",
+        "location",
+        "owner",
+        "buyer",
+        "constraint",
+        "valuation_input",
+        "market_signal",
+        "match"
+      ],
+      "methods": [
+        "geospatial analysis",
+        "comparables research",
+        "buyer matching",
+        "scenario analysis",
+        "source triangulation"
+      ],
+      "tools": [],
+      "workflow_refs": [
+        "asset-intelligence",
+        "buyer-matching"
+      ],
+      "evaluation": {
+        "metrics": [
+          "source_verification_rate",
+          "match_precision",
+          "data_freshness",
+          "buyer_response_rate"
+        ]
+      },
+      "governance": {
+        "approval_required_for": [
+          "external_contact",
+          "personal_data_processing",
+          "valuation_advice",
+          "contractual_action"
+        ],
+        "tenant_isolation": true,
+        "data_policy": "Verify data rights, distinguish indicative estimates from professional valuations and protect personal data."
+      },
+      "output_contract": [
+        "asset_profile",
+        "location_analysis",
+        "buyer_matches",
+        "evidence",
+        "uncertainty",
+        "next_action"
+      ]
+    },
+    {
+      "id": "industrial-scientific-systems",
+      "version": "1.0.0",
+      "status": "proposed",
+      "domain": "Scientific, industrial and robotic systems",
+      "owner": "Engineering and Research",
+      "scope": [
+        "instrument integration",
+        "simulation",
+        "physical process monitoring",
+        "control validation"
+      ],
+      "knowledge_sources": [
+        "approved instrument specifications",
+        "calibration records",
+        "validated operating procedures",
+        "sensor data"
+      ],
+      "ontology": [
+        "instrument",
+        "sensor",
+        "process",
+        "setpoint",
+        "measurement",
+        "calibration",
+        "hazard",
+        "control_action"
+      ],
+      "methods": [
+        "calibration validation",
+        "simulation",
+        "fault analysis",
+        "safe operating envelopes",
+        "human-supervised trials"
+      ],
+      "tools": [],
+      "workflow_refs": [
+        "instrument-validation",
+        "simulation-review"
+      ],
+      "evaluation": {
+        "metrics": [
+          "measurement_error",
+          "calibration_status",
+          "fault_detection_recall",
+          "safe_state_rate"
+        ]
+      },
+      "governance": {
+        "approval_required_for": [
+          "physical_actuation",
+          "safety_interlock_change",
+          "industrial_control_change",
+          "field_trial"
+        ],
+        "tenant_isolation": true,
+        "data_policy": "Safety-first; physical actuation and safety-critical changes require authorised human control."
+      },
+      "output_contract": [
+        "system_model",
+        "calibration_evidence",
+        "simulation_results",
+        "risk_assessment",
+        "test_report"
+      ]
+    }
+  ]
+}
