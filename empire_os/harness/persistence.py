@@ -93,7 +93,7 @@ class PostgresWorkflowRunStore:
             try:
                 if cursor.rowcount == 0:
                     raise WorkflowRunPersistenceError(
-                        "run_id already belongs to a different workflow/version in this tenant"
+                        "stale workflow update or workflow/version conflict for this tenant/run"
                     )
             finally:
                 cursor.close()
