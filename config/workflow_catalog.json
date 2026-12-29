@@ -1246,6 +1246,117 @@
         "retry_limit": 1,
         "escalate_after": 1
       }
+    },
+    {
+      "id": "ai-education-and-enablement",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "business-agent",
+      "objective": "Teach business owners and employees to use AI safely and identify practical value in their roles.",
+      "risk": "medium",
+      "inputs": [
+        "business_profile",
+        "roles",
+        "ai_maturity",
+        "approved_training_scope"
+      ],
+      "steps": [
+        {
+          "id": "assess",
+          "action": "Assess baseline AI literacy, roles, needs and constraints.",
+          "side_effect": "read"
+        },
+        {
+          "id": "curriculum",
+          "action": "Build role-based learning objectives and practical exercises.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "teach",
+          "action": "Deliver approved training and demonstrations.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "assess_learning",
+          "action": "Measure demonstrated competence and confidence against baseline.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "handover",
+          "action": "Provide role-specific playbooks, safe-use rules and next-step recommendations.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Training is role-specific",
+        "Practical competence is assessed rather than attendance alone",
+        "Data, privacy and human-review boundaries are taught",
+        "Learning gaps and follow-up actions recorded"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "business-ai-implementation",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "engineering-agent",
+      "objective": "Integrate an approved AI workflow into a customer business with measured acceptance and rollback.",
+      "risk": "high",
+      "inputs": [
+        "customer_approval",
+        "solution_design",
+        "system_inventory",
+        "data_permissions",
+        "acceptance_tests"
+      ],
+      "steps": [
+        {
+          "id": "preflight",
+          "action": "Verify scope, access, tenant boundary, data permissions and rollback.",
+          "side_effect": "read"
+        },
+        {
+          "id": "configure",
+          "action": "Configure the workflow in an isolated test environment.",
+          "side_effect": "write"
+        },
+        {
+          "id": "integrate",
+          "action": "Integrate approved systems and validate interfaces.",
+          "side_effect": "write"
+        },
+        {
+          "id": "acceptance",
+          "action": "Run functional, security, user-acceptance and value tests.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "production_change",
+          "action": "Promote to customer production only after explicit approval.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "monitor",
+          "action": "Verify live behaviour against agreed service and outcome metrics.",
+          "side_effect": "read"
+        }
+      ],
+      "acceptance_criteria": [
+        "Customer and data permissions verified",
+        "Test and rollback evidence retained",
+        "Acceptance tests pass",
+        "Production promotion explicitly approved",
+        "Owner handover completed"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
     }
   ]
 }
