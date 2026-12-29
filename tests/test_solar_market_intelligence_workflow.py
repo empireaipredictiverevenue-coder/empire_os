@@ -65,7 +65,7 @@ def test_proposed_catalogue_workflow_cannot_execute_or_read_solar_source(tmp_pat
     store_calls = []
     source_calls = []
     adapter = SolarMarketIntelligenceWorkflow(
-        repo_root=tmp_path,
+        repo_root=Path(__file__).resolve().parents[1],
         store_factory=lambda: store_calls.append("store"),
         source_snapshot=lambda *args, **kwargs: source_calls.append("source"),
     )
