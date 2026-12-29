@@ -446,3 +446,26 @@ def test_workflow_rejects_non_boolean_explicit_approval_flag():
     workflow["steps"][0]["requires_approval"] = "false"
     with pytest.raises(ContractError, match="requires_approval must be boolean"):
         validate_workflow(workflow)
+
+
+def test_workflow_failure_rejects_invalid_reason_and_retryable_type():
+    run = WorkflowRun(sample_workflow(), "run-invalid-failure")
+    run.start()
+    with pytest.raises(ValueError, match="failure reason is required"):
+        run.fail("", retryable=False)
+
+    with pytest.raises(TypeError, match="retryable must be a boolean"):
+        run.fail("worker failed", retryable="false")
+
+
+def test_valid_workflow_failure_snapshot_restores():
+    workflow = sample_workflow()
+    run = WorkflowRun(workflow, "run-failure-round-trip")
+    run.start()
+    run.begin_step()
+    run.fail("source unavailable", retryable=True)
+
+    restored = WorkflowRun.from_snapshot(workflow, run.snapshot())
+    assert restored.state.value == "failed"
+    assert restored.failure["reason"] == "source unavailable"
+    assert restored.failure["retryable"] is True
