@@ -1,3 +1,6 @@
+import pytest
+
+from empire_os.canonical_data_gateway import DataGatewayUnavailable
 from empire_os.buyer_review_materializer import (
     fetch_candidate_rows,
     run_buyer_probe_isolated,
@@ -576,3 +579,26 @@ def test_localized_solar_offer_is_reviewable():
     assert "solar_opportunity_map_gb" in materializer.REVIEWABLE_OFFER_KEYS
     assert "solar_opportunity_map_us" in materializer.REVIEWABLE_OFFER_KEYS
     assert "solar_opportunity_map_de" in materializer.REVIEWABLE_OFFER_KEYS
+
+
+
+def test_buyer_review_materializer_rejects_unavailable_canonical_reads():
+    import empire_os.buyer_review_materializer as materializer
+
+    with pytest.raises(DataGatewayUnavailable):
+        materializer._get(
+            lambda method, path: None,
+            "/rest/v1/prospects",
+            {"select": "id"},
+        )
+
+
+def test_buyer_review_materializer_rejects_malformed_canonical_rows():
+    import empire_os.buyer_review_materializer as materializer
+
+    with pytest.raises(ValueError, match="invalid row"):
+        materializer._get(
+            lambda method, path: [prospect(), None],
+            "/rest/v1/prospects",
+            {"select": "id"},
+        )
