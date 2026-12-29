@@ -134,6 +134,31 @@ def test_postgres_tenant_scope_isolates_identical_run_ids(postgres_store):
     assert absent is None
 
 
+def test_postgres_restore_rejects_snapshot_run_id_key_mismatch(postgres_store):
+    psycopg = pytest.importorskip("psycopg")
+    workflow = sample_workflow()
+    tenant = tenant_id()
+    run = WorkflowRun(workflow, "run-" + uuid.uuid4().hex)
+    postgres_store.save(tenant, run)
+
+    connection = psycopg.connect(DATABASE_URL)
+    try:
+        connection.execute(
+            """
+            UPDATE empire_workflow_runs_test
+            SET snapshot = jsonb_set(snapshot, '{run_id}', '"tampered-run-id"'::jsonb)
+            WHERE tenant_id = %s AND run_id = %s
+            """,
+            (tenant, run.run_id),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    with pytest.raises(WorkflowRunPersistenceError, match="run_id does not match"):
+        postgres_store.load(tenant, run.run_id, workflow)
+
+
 def test_postgres_restore_rejects_workflow_version_mismatch(postgres_store):
     workflow = sample_workflow()
     tenant = tenant_id()
