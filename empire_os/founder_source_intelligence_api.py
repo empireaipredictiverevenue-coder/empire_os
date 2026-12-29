@@ -140,6 +140,7 @@ def build_solar_source_intelligence_snapshot(
     proof = _latest_source_run(log_path, source=selected_source, niche="solar")
     result = proof.get("run_result") or {}
     error_count = result.get("errors")
+    source_error_count = result.get("sources_err")
     reported_candidates = proof.get("candidate_count")
     clean_completed_run = (
         proof.get("available") is True
@@ -147,6 +148,9 @@ def build_solar_source_intelligence_snapshot(
         and isinstance(error_count, int)
         and not isinstance(error_count, bool)
         and error_count == 0
+        and isinstance(source_error_count, int)
+        and not isinstance(source_error_count, bool)
+        and source_error_count == 0
         and isinstance(reported_candidates, int)
         and not isinstance(reported_candidates, bool)
         and reported_candidates >= 0
