@@ -324,8 +324,12 @@ class AgiGenerationService:
                 request_id=request_body.request_id,
                 policy_decision_id=str(decision["decision_id"]),
             )
-            if not isinstance(result, Mapping) or result.get("execution_attempted") is not True:
-                raise AgiGenerationError("gateway_execution_receipt_missing", 502)
+            if (
+                not isinstance(result, Mapping)
+                or result.get("execution_attempted") is not True
+                or result.get("authorization_audit_receipt_id") != audit_receipt_id
+            ):
+                raise AgiGenerationError("gateway_execution_receipt_missing_or_unbound", 502)
             usage = result.get("usage")
             if not isinstance(usage, Mapping):
                 usage = {"input_bytes_upper_bound": MAX_INPUT_BYTES, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"}
