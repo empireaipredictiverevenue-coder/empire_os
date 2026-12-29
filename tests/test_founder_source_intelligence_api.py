@@ -66,6 +66,35 @@ def test_latest_source_run_keeps_canonical_prospects_without_niche(tmp_path):
     }
 
 
+def test_latest_source_run_does_not_mix_interleaved_crawler_runs(tmp_path):
+    log_path = tmp_path / "crawler_runs.jsonl"
+    rows = [
+        {"ts": "2026-12-29T20:00:00+00:00", "run_id": "solar-run-A",
+         "msg": "crawler_run_start", "source": "recc_solar", "dry_run": False},
+        {"ts": "2026-12-29T20:00:01+00:00", "run_id": "other-run-B",
+         "msg": "crawler_run_start", "source": "other_source", "dry_run": False},
+        {"ts": "2026-12-29T20:00:02+00:00", "run_id": "other-run-B",
+         "msg": "prospect_acquired", "source": "other_source", "decision": "created",
+         "name": "Other Source Ltd"},
+        {"ts": "2026-12-29T20:00:03+00:00", "run_id": "other-run-B",
+         "msg": "crawler_run_done", "candidates": 9, "accepted": 1, "errors": 0,
+         "sources_ok": 1, "sources_err": 0},
+        {"ts": "2026-12-29T20:00:04+00:00", "run_id": "solar-run-A",
+         "msg": "prospect_acquired", "source": "recc_solar", "decision": "created",
+         "name": "Solar Source Ltd"},
+        {"ts": "2026-12-29T20:00:05+00:00", "run_id": "solar-run-A",
+         "msg": "crawler_run_done", "candidates": 2, "accepted": 1, "errors": 0,
+         "sources_ok": 1, "sources_err": 0},
+    ]
+    log_path.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n")
+    proof = _latest_source_run(log_path, source="recc_solar", niche="solar")
+    assert proof["run_id"] == "solar-run-A"
+    assert proof["run_identity_verified"] is True
+    assert proof["candidate_count"] == 2
+    assert proof["candidates"][0]["name"] == "Solar Source Ltd"
+    assert proof["observed_event_count"] == 1
+
+
 def _write_run(root, *, canonical_backend="empiredb", canonical_store="canonical_data_gateway", dry_run=False, errors=0, complete=True, event="prospect_acquired", decision="created", reported_candidates=1, accepted=1):
     log_path = root / "runtime" / "feedback" / "crawler_runs.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
