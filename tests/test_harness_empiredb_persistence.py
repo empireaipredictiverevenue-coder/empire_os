@@ -113,3 +113,6 @@ def test_held_migration_enforces_session_user_tenant_boundary():
     assert "NOLOGIN" in sql and "NOBYPASSRLS" in sql
     assert "GRANT LOGIN" not in sql and "GRANT empire_harness_runtime TO" not in sql
     assert "REVOKE ALL" in sql and "append_only" in sql
+    assert "SECURITY DEFINER" in sql
+    assert "FOR ALL TO empiredb_migrator" in sql
+    assert "GRANT SELECT,INSERT,UPDATE ON public.empire_workflow_runs TO empire_harness_runtime" not in sql
