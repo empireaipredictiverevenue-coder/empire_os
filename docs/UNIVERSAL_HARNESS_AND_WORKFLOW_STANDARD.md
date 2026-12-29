@@ -140,3 +140,10 @@ verified. This contract grants no production authority.
 - The universal harness is a reusable workflow/state/evidence contract. It is not a replacement cognitive engine, operator, agent workforce, scheduler, memory store or authority plane.
 - Preserve the founder-approved ten strategic layers and 19-stage cognitive/agentic decomposition in `docs/agi/ATHENA_FRONTIER_INTELLIGENCE_ARCHITECTURE_V1.md`; do not invent a competing layer taxonomy.
 - Institutional is a reserved future product tier; the current product profiles in this contract cover SMB and Enterprise.
+
+
+## Canonical EmpireDB workflow persistence (prepared, not active)
+
+The generic `PostgresWorkflowRunStore` remains a generic PostgreSQL test/integration adapter. Canonical runtime persistence is defined by `EmpireDbWorkflowRunStore` and the allow-listed `EmpireHarnessEmpireDbTransport`. It requires a separate `EMPIRE_HARNESS_DSN` authenticated as a tenant-bound login mapped in `empire_tenant_role_bindings` by migration 018. The database independently compares the supplied tenant UUID with `empire_current_tenant_id()`, resolved from PostgreSQL `session_user`; caller GUCs and `SET ROLE` cannot change that identity.
+
+Migration `081_universal_workflow_run_persistence_held.sql` is prepared only. It defines a dedicated NOLOGIN/NOBYPASSRLS runtime role, tenant RLS, current-state records, append-only snapshot history and three bounded RPCs. It grants no login, role membership or access to `empiredb_app`. A DBA must separately provision each tenant-bound login and grant its membership in the runtime role. The migration is not applied, the DSN is not configured and the canonical store is not live. Activation requires separate migration approval, role provisioning, database-level RLS integration tests and read-back verification.
