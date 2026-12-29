@@ -35,6 +35,8 @@ def allow_policy(*, tenant_id, purpose, workflow, inputs):
         "tenant_id": tenant_id,
         "purpose": purpose,
         "policy_ref": "test://warden/solar-market-intelligence",
+        "authority": "WARDEN",
+        "decision_id": "test-decision-001",
     }
 
 
@@ -116,6 +118,8 @@ def test_active_workflow_rejects_policy_decision_for_another_tenant(tmp_path):
             "tenant_id": "00000000-0000-0000-0000-000000000001",
             "purpose": purpose,
             "policy_ref": "test://warden/wrong-tenant",
+            "authority": "WARDEN",
+            "decision_id": "test-decision-wrong-tenant",
         }
     adapter = SolarMarketIntelligenceWorkflow(
         repo_root=tmp_path,
@@ -146,6 +150,7 @@ def test_active_fixture_completes_read_only_solar_workflow_with_durable_cas(tmp_
     assert result["run"]["workflow_id"] == "market-intelligence"
     assert result["summary"]["validation_passed"] is True
     assert result["summary"]["policy_ref"] == "test://warden/solar-market-intelligence"
+    assert result["summary"]["policy_decision_id"] == "test-decision-001"
     policy_evidence = result["run"]["evidence"]["decompose"]
     assert any(item["source_type"] == "governance_policy_decision" for item in policy_evidence)
     assert result["summary"]["canonical_write_observed"] is True
