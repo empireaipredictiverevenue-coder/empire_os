@@ -1198,6 +1198,7 @@ class LLMGateway:
                 latency_ms=latency_ms,
                 error=error,
                 authorization_audit_receipt_id=authorization_audit_receipt_id,
+                raise_on_failure=True,
             )
         except Exception:
             error = "bounded_gateway_receipt_write_failed"
@@ -1263,6 +1264,7 @@ class LLMGateway:
         failure_class: str = "",
         trace_id: str = "",
         authorization_audit_receipt_id: str = "",
+        raise_on_failure: bool = False,
     ) -> None:
         path = _env(
             "LLM_RECEIPT_PATH",
@@ -1303,8 +1305,10 @@ class LLMGateway:
             with open(path, "a", encoding="utf-8") as fh:
                 fh.write(json.dumps(event) + "\n")
 
-        except Exception:
+        except Exception as exc:
             logger.exception("failed to write llm receipt")
+            if raise_on_failure:
+                raise GatewayError("llm_receipt_write_failed") from exc
 
 
 gateway = LLMGateway()
