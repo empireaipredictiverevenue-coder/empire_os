@@ -1,3 +1,5 @@
+import pytest
+
 import empire_os.solar_economics_apply as apply
 
 
@@ -56,3 +58,27 @@ def test_apply_market_economics_is_idempotent_when_binding_ready():
     assert result["decision"] == "existing_verified"
     assert result["binding_terms_ready"] is True
     assert len(calls) == 1
+
+
+def test_apply_market_economics_fails_closed_when_catalog_read_is_unavailable():
+    from empire_os.canonical_data_gateway import DataGatewayUnavailable
+
+    with pytest.raises(DataGatewayUnavailable, match="get_commercial_product_catalog"):
+        apply.apply_market_economics(
+            "GB",
+            request=lambda method, path, payload=None, **kwargs: None,
+        )
+
+
+def test_apply_market_economics_fails_closed_when_proposal_rpc_is_unavailable():
+    from empire_os.canonical_data_gateway import DataGatewayUnavailable
+
+    def request(method, path, payload=None, **kwargs):
+        if path.endswith("/get_commercial_product_catalog"):
+            return []
+        if path.endswith("/propose_commercial_product_version"):
+            return None
+        raise AssertionError(path)
+
+    with pytest.raises(DataGatewayUnavailable, match="propose_commercial_product_version"):
+        apply.apply_market_economics("GB", request=request)
