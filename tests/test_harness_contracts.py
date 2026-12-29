@@ -263,7 +263,7 @@ def test_workflow_snapshot_rejects_approval_on_unprotected_step():
     workflow = sample_workflow()
     run = WorkflowRun(workflow, "run-invalid-approval")
     snapshot = run.snapshot()
-    snapshot["approvals"] = {"research": {"approved": True, "approver": "owner", "reason": "ok", "at": "now"}}
+    snapshot["approvals"] = {"research": {"approved": True, "approver": "owner", "reason": "ok", "at": "2026-12-29T00:00:00+00:00"}}
     with pytest.raises(ValueError, match="without an approval gate"):
         WorkflowRun.from_snapshot(workflow, snapshot)
 
