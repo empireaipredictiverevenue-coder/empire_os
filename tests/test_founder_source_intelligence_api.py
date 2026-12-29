@@ -109,7 +109,7 @@ def test_legacy_uncorrelated_log_cannot_claim_verified_source_proof(tmp_path):
         {"ts": "2026-12-29T20:00:02+00:00", "msg": "crawler_run_done",
          "candidates": 1, "accepted": 1, "errors": 0, "sources_err": 0},
     ]
-    log_path.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n")
+    log_path.write_text("\n".join(json.dumps(row) for row in rows) + "\\n")
     snapshot = build_solar_source_intelligence_snapshot("GB", repo_root=tmp_path)
     assert snapshot["latest_proof"]["completed"] is True
     assert snapshot["latest_proof"]["run_identity_verified"] is False
