@@ -1434,13 +1434,8 @@ def _verification_request(
             **common,
             "status": "AWAITING_EVIDENCE",
             "handoff_owner": (
-                "AgentOS.DepartmentWorkQueue.read_completed_work -> "
-                "empire_os.agentos_evidence_adapter.read_agentos_completed_work_evidence"
-                if target.get("agentos_work_id")
-                else (
-                    "empire_os.execution_plane_verification.plan_candidate_verification "
-                    "-> candidate_verification.verify_candidate_branch"
-                )
+                "empire_os.execution_plane_verification.plan_candidate_verification "
+                "-> candidate_verification.verify_candidate_branch"
             ),
             "required_evidence_schemas": [
                 "empire.candidate-verification.v1",
@@ -1458,6 +1453,10 @@ def _verification_request(
                 {
                     "agentos_work_id": target["agentos_work_id"],
                     "base_branch": target["base_branch"],
+                    "candidate_readback_source": (
+                        "AgentOS.DepartmentWorkQueue.read_completed_work"
+                    ),
+                    "candidate_readback_is_independent_verification": False,
                     "candidate_readback_is_authenticated": False,
                 }
                 if target.get("agentos_work_id")
@@ -1641,8 +1640,14 @@ def collect_owner_verification_evidence(
         "source_owners": [
             "empire_os.agi_control_plane."
             "review_task_verification_evidence",
-            "AgentOS.DepartmentWorkQueue",
-        ],
+        ] + (
+            ["AgentOS.DepartmentWorkQueue"]
+            if any(
+                row.get("source_owner") == "AgentOS.DepartmentWorkQueue"
+                for row in target_rows
+            )
+            else []
+        ),
         "evidence_authenticity_verified": False,
         "claims_verified": False,
         "actions_performed": False,
@@ -1741,6 +1746,8 @@ def evaluate_plan_decision(
             "step_id",
             "task_key",
             "proposal_branch",
+            "agentos_work_id",
+            "base_branch",
             "collection_status",
             "reason",
             "source_owner",
