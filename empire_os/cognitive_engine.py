@@ -1676,6 +1676,7 @@ def run_cognitive_engine(
             plan,
             completion_snapshot=completion_snapshot,
             evaluated_at=timestamp,
+            tenant_id=tenant_value,
         )
         decision = _run_leased_stage(
             (meta_token, iv_token, decision_token, approval_token),
