@@ -181,7 +181,7 @@ def test_workflow_run_snapshot_round_trip_preserves_inputs_and_approval_state():
     run = WorkflowRun(workflow, "run-round-trip", {"question": "test"})
     run.start()
     run.begin_step()
-    run.complete_step(output={"finding_count": 2}, evidence=[{"ref": "source-1"}])
+    run.complete_step(output={"finding_count": 2}, evidence=[sample_evidence("source-1")])
     assert run.outputs["research"] == {"finding_count": 2}
     assert run.begin_step()["status"] == "approval_required"
 
