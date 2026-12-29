@@ -210,7 +210,8 @@ class SolarMarketIntelligenceWorkflow:
                     (
                         f"Latest proof available={proof.get('available')}; "
                         f"completed={proof.get('completed')}; "
-                        f"observed_candidates={proof.get('candidate_count')}; "
+                        f"run_reported_candidates={proof.get('candidate_count')}; "
+                        f"observed_events={proof.get('observed_event_count')}; "
                         f"errors={(proof.get('run_result') or {}).get('errors')}."
                     ),
                     confidence=1.0 if proof.get("completed") is True else 0.6,
@@ -242,11 +243,17 @@ class SolarMarketIntelligenceWorkflow:
                 "selected_source": (snapshot.get("source_plan") or {}).get("selected_source"),
                 "proof_available": proof.get("available") is True,
                 "proof_completed": proof.get("completed") is True,
-                "observed_candidate_count": proof.get("candidate_count", 0),
+                "run_reported_candidate_count": proof.get("candidate_count"),
+                "observed_prospect_event_count": proof.get("observed_event_count"),
+                "created_prospect_event_count": proof.get("created_count", 0),
+                "matched_prospect_event_count": proof.get("matched_count", 0),
                 "accepted_count": result.get("accepted"),
                 "run_error_count": result.get("errors"),
                 "canonical_write_observed": (
                     (snapshot.get("truth") or {}).get("canonical_write_observed") is True
+                ),
+                "canonical_match_observed": (
+                    (snapshot.get("truth") or {}).get("canonical_match_observed") is True
                 ),
                 "commercial_outcome_observed": False,
                 "recognized_revenue_observed": False,
@@ -279,33 +286,58 @@ class SolarMarketIntelligenceWorkflow:
             run_result = proof.get("run_result") or {}
             accepted = run_result.get("accepted")
             candidate_count = proof.get("candidate_count")
+            errors = run_result.get("errors")
+            created_count = proof.get("created_count", 0)
+            matched_count = proof.get("matched_count", 0)
+            clean_run = (
+                proof.get("available") is True
+                and proof.get("completed") is True
+                and isinstance(errors, int)
+                and not isinstance(errors, bool)
+                and errors == 0
+            )
             checks = {
-                "candidate_count_matches_observed_rows": (
-                    isinstance(candidate_count, int)
-                    and not isinstance(candidate_count, bool)
-                    and candidate_count >= 0
-                    and candidate_count == len(candidates)
+                "reported_candidate_count_matches_run_summary": (
+                    proof.get("completed") is not True
+                    or (
+                        isinstance(candidate_count, int)
+                        and not isinstance(candidate_count, bool)
+                        and candidate_count >= 0
+                        and candidate_count == run_result.get("candidates")
+                    )
+                ),
+                "observed_event_count_matches_event_rows": (
+                    proof.get("observed_event_count") == len(candidates)
                 ),
                 "verified_source_proof_requires_completed_clean_run": (
                     truth.get("verified_source_proof") is not True
                     or (
-                        proof.get("available") is True
-                        and proof.get("completed") is True
-                        and candidate_count > 0
-                        and run_result.get("errors") == 0
+                        clean_run
+                        and isinstance(candidate_count, int)
+                        and not isinstance(candidate_count, bool)
+                        and candidate_count >= 0
                     )
                 ),
-                "canonical_write_requires_empiredb_proof": (
+                "canonical_write_requires_empiredb_created_event": (
                     truth.get("canonical_write_observed") is not True
                     or (
-                        proof.get("available") is True
-                        and proof.get("completed") is True
+                        clean_run
                         and proof.get("dry_run") is False
-                        and str(proof.get("canonical_store") or "").lower() == "empiredb"
-                        and run_result.get("errors") == 0
-                        and isinstance(accepted, int)
-                        and not isinstance(accepted, bool)
-                        and accepted > 0
+                        and str(proof.get("canonical_backend") or "").lower() == "empiredb"
+                        and isinstance(created_count, int)
+                        and not isinstance(created_count, bool)
+                        and created_count > 0
+                    )
+                ),
+                "canonical_match_requires_empiredb_match_event": (
+                    truth.get("canonical_match_observed") is not True
+                    or (
+                        clean_run
+                        and proof.get("dry_run") is False
+                        and str(proof.get("canonical_backend") or "").lower() == "empiredb"
+                        and isinstance(matched_count, int)
+                        and not isinstance(matched_count, bool)
+                        and matched_count > 0
                     )
                 ),
                 "policy_authorization_matches_tenant_and_purpose": (
@@ -358,10 +390,14 @@ class SolarMarketIntelligenceWorkflow:
                     "completed" if analysis.get("proof_completed") else
                     "incomplete" if analysis.get("proof_available") else "unavailable"
                 ),
-                "observed_candidate_count": analysis.get("observed_candidate_count", 0),
+                "run_reported_candidate_count": analysis.get("run_reported_candidate_count"),
+                "observed_prospect_event_count": analysis.get("observed_prospect_event_count"),
+                "created_prospect_event_count": analysis.get("created_prospect_event_count", 0),
+                "matched_prospect_event_count": analysis.get("matched_prospect_event_count", 0),
                 "accepted_count": analysis.get("accepted_count"),
                 "run_error_count": analysis.get("run_error_count"),
                 "canonical_write_observed": analysis.get("canonical_write_observed") is True,
+                "canonical_match_observed": analysis.get("canonical_match_observed") is True,
                 "market_anchor_count": snapshot.get("market_anchor_count"),
                 "validation_passed": validation.get("passed") is True,
                 "policy_ref": (context.get("policy_decision") or {}).get("policy_ref"),
