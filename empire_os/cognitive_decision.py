@@ -13,9 +13,14 @@ existing owner schemas but their authenticity is never assumed.
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 import re
 from typing import Any, Mapping, Sequence
 
+from empire_os.agentos_evidence_adapter import (
+    AgentOSWorkEvidenceError,
+    read_agentos_completed_work_evidence,
+)
 from empire_os.agi_control_plane import (
     review_cognitive_result,
     review_task_verification_evidence,
@@ -1350,21 +1355,43 @@ def _selected_verification_targets(
                 raise ValueError("plan_verification_target_invalid")
             if not allowed_paths or not required_tests:
                 raise ValueError("plan_verification_target_invalid")
+            agentos_work_id = target.get("agentos_work_id")
+            base_branch = target.get("base_branch")
+            if agentos_work_id is not None or base_branch is not None:
+                if (
+                    not isinstance(agentos_work_id, str)
+                    or not agentos_work_id.strip()
+                    or len(agentos_work_id) > 128
+                    or any(
+                        not (char.isalnum() or char in "_-")
+                        for char in agentos_work_id
+                    )
+                    or not isinstance(base_branch, str)
+                    or not base_branch.strip()
+                    or len(base_branch) > 200
+                    or base_branch.startswith("/")
+                    or base_branch.endswith("/")
+                    or ".." in base_branch
+                    or any(char.isspace() for char in base_branch)
+                ):
+                    raise ValueError("plan_agentos_evidence_binding_invalid")
             key = f"repository_candidate:{proposal_branch.strip()}"
             if key in seen:
                 continue
             seen.add(key)
-            targets.append(
-                {
-                    "target_key": key,
-                    "target_kind": "repository_candidate",
-                    "step_id": step_id,
-                    "proposal_branch": proposal_branch.strip(),
-                    "allowed_paths": allowed_paths,
-                    "required_tests": required_tests,
-                    "ai_behavior_change": ai_behavior_change,
-                }
-            )
+            row = {
+                "target_key": key,
+                "target_kind": "repository_candidate",
+                "step_id": step_id,
+                "proposal_branch": proposal_branch.strip(),
+                "allowed_paths": allowed_paths,
+                "required_tests": required_tests,
+                "ai_behavior_change": ai_behavior_change,
+            }
+            if agentos_work_id is not None:
+                row["agentos_work_id"] = agentos_work_id.strip()
+                row["base_branch"] = base_branch.strip()
+            targets.append(row)
         elif kind == "completion_task":
             task_key = target.get("task_key")
             if not isinstance(task_key, str) or TASK_KEY_PATTERN.fullmatch(task_key) is None:
@@ -1407,8 +1434,13 @@ def _verification_request(
             **common,
             "status": "AWAITING_EVIDENCE",
             "handoff_owner": (
-                "empire_os.execution_plane_verification.plan_candidate_verification "
-                "-> candidate_verification.verify_candidate_branch"
+                "AgentOS.DepartmentWorkQueue.read_completed_work -> "
+                "empire_os.agentos_evidence_adapter.read_agentos_completed_work_evidence"
+                if target.get("agentos_work_id")
+                else (
+                    "empire_os.execution_plane_verification.plan_candidate_verification "
+                    "-> candidate_verification.verify_candidate_branch"
+                )
             ),
             "required_evidence_schemas": [
                 "empire.candidate-verification.v1",
@@ -1422,6 +1454,15 @@ def _verification_request(
             "existing_verification_plan_available": existing_plan is not None,
             "existing_verification_plan": existing_plan,
             "existing_verification_plan_unavailable_reason": unavailable_reason,
+            **(
+                {
+                    "agentos_work_id": target["agentos_work_id"],
+                    "base_branch": target["base_branch"],
+                    "candidate_readback_is_authenticated": False,
+                }
+                if target.get("agentos_work_id")
+                else {}
+            ),
         }
     return {
         **common,
@@ -1454,37 +1495,65 @@ def collect_owner_verification_evidence(
     *,
     completion_snapshot: Mapping[str, Any] | None = None,
     evaluated_at: str | None = None,
+    tenant_id: str | None = None,
 ) -> dict[str, Any]:
     """Collect verification evidence from existing owners, read-only.
 
     Completion-task targets are collected through the existing
     ``review_task_verification_evidence`` owner from the canonical completion
-    monitor snapshot supplied by the read-only monitor provider. Repository
-    candidate targets need an execution-owner verification run and remain
-    unavailable here. Nothing collected is authenticated evidence.
+    monitor snapshot. Repository candidate targets may receive a separate,
+    unauthenticated readback from AgentOS DepartmentWorkQueue. That readback
+    is surfaced for inspection only; it is not independent verification and
+    cannot satisfy a candidate target. Nothing collected is authenticated.
     """
     validated = _validate_plan(plan)
     timestamp = _timestamp(evaluated_at)
     targets = _selected_verification_targets(plan)
     packets: list[dict[str, Any]] = []
+    candidate_readbacks: list[dict[str, Any]] = []
     target_rows: list[dict[str, Any]] = []
     for target in targets:
         if target["target_kind"] == "repository_candidate":
-            target_rows.append({
+            row: dict[str, Any] = {
                 "target_key": target["target_key"],
                 "target_kind": target["target_kind"],
                 "step_id": target.get("step_id"),
                 "proposal_branch": target["proposal_branch"],
                 "collection_status": "NOT_AVAILABLE_REQUIRES_EXECUTION_OWNER",
-                "reason": (
-                    "repository_candidate_verification_requires_"
-                    "execution_owner_run"
-                ),
+                "reason": "repository_candidate_verification_requires_execution_owner_run",
                 "source_owner": None,
                 "evidence_ref": None,
                 "owner_record_authenticated": False,
                 "execution_authority": "none",
-            })
+            }
+            work_id = target.get("agentos_work_id")
+            if work_id and not (isinstance(tenant_id, str) and tenant_id.strip()):
+                row["reason"] = "trusted_tenant_context_unavailable"
+            elif work_id:
+                try:
+                    readback = read_agentos_completed_work_evidence(
+                        Path(__file__).resolve().parents[1],
+                        work_id=work_id,
+                        expected_tenant_id=tenant_id.strip(),
+                        expected_proposal_branch=target["proposal_branch"],
+                        expected_base_branch=target["base_branch"],
+                        expected_allowed_paths=target["allowed_paths"],
+                        expected_required_tests=target["required_tests"],
+                    )
+                except AgentOSWorkEvidenceError as exc:
+                    row["reason"] = str(exc) or "agentos_candidate_readback_unavailable"
+                    row["source_owner"] = "AgentOS.DepartmentWorkQueue"
+                else:
+                    candidate_readbacks.append(readback)
+                    row.update({
+                        "collection_status": "READ_BACK_UNAUTHENTICATED",
+                        "reason": "candidate_gate_readback_is_not_independent_or_authenticated",
+                        "source_owner": "AgentOS.DepartmentWorkQueue",
+                        "evidence_ref": f"agentos_work:{work_id}",
+                        "candidate_gate_reported_passed": True,
+                        "candidate_gate_authenticity_verified": False,
+                    })
+            target_rows.append(row)
             continue
         task_key = target["task_key"]
         row: dict[str, Any] = {
@@ -1552,6 +1621,10 @@ def collect_owner_verification_evidence(
     collected_count = sum(
         row["collection_status"] == "COLLECTED" for row in target_rows
     )
+    readback_count = sum(
+        row["collection_status"] == "READ_BACK_UNAUTHENTICATED"
+        for row in target_rows
+    )
     return {
         "schema_version": COLLECTION_SCHEMA_VERSION,
         "collected_at": timestamp,
@@ -1560,12 +1633,15 @@ def collect_owner_verification_evidence(
         "plan_digest": validated["plan_digest"],
         "targets": target_rows,
         "packets": packets,
+        "candidate_readbacks": candidate_readbacks,
         "target_count": len(target_rows),
         "collected_count": collected_count,
-        "unavailable_count": len(target_rows) - collected_count,
+        "readback_count": readback_count,
+        "unavailable_count": len(target_rows) - collected_count - readback_count,
         "source_owners": [
             "empire_os.agi_control_plane."
-            "review_task_verification_evidence"
+            "review_task_verification_evidence",
+            "AgentOS.DepartmentWorkQueue",
         ],
         "evidence_authenticity_verified": False,
         "claims_verified": False,
@@ -1670,6 +1746,8 @@ def evaluate_plan_decision(
             "source_owner",
             "evidence_ref",
             "task_verification_review_state",
+            "candidate_gate_reported_passed",
+            "candidate_gate_authenticity_verified",
             "owner_record_authenticated",
             "execution_authority",
         )
@@ -1679,6 +1757,7 @@ def evaluate_plan_decision(
             "target_count": collection.get("target_count"),
             "collected_count": collection.get("collected_count"),
             "unavailable_count": collection.get("unavailable_count"),
+            "readback_count": collection.get("readback_count", 0),
             "targets": [
                 {
                     key: row[key]
