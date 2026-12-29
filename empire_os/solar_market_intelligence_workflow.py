@@ -242,6 +242,7 @@ class SolarMarketIntelligenceWorkflow:
             analysis = {
                 "selected_source": (snapshot.get("source_plan") or {}).get("selected_source"),
                 "proof_available": proof.get("available") is True,
+                "run_identity_verified": proof.get("run_identity_verified") is True,
                 "proof_completed": proof.get("completed") is True,
                 "run_reported_candidate_count": proof.get("candidate_count"),
                 "observed_prospect_event_count": proof.get("observed_event_count"),
@@ -405,8 +406,9 @@ class SolarMarketIntelligenceWorkflow:
                 "title": f"Solar source intelligence — {country}",
                 "selected_source": analysis.get("selected_source"),
                 "latest_run_state": (
-                    "completed" if analysis.get("proof_completed") else
-                    "incomplete" if analysis.get("proof_available") else "unavailable"
+                    "unavailable" if not analysis.get("proof_available") else
+                    "unverified" if not analysis.get("run_identity_verified") else
+                    "completed" if analysis.get("proof_completed") else "incomplete"
                 ),
                 "run_reported_candidate_count": analysis.get("run_reported_candidate_count"),
                 "observed_prospect_event_count": analysis.get("observed_prospect_event_count"),
@@ -427,6 +429,7 @@ class SolarMarketIntelligenceWorkflow:
                     "No external contact, approval, payment or publication occurred.",
                 ],
                 "run_started_at": run.created_at,
+                "source_run_id": proof.get("run_id"),
                 "source_run_started_at": proof.get("started_at"),
             }
             context["brief"] = brief
