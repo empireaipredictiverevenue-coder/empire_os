@@ -1543,7 +1543,37 @@ def collect_owner_verification_evidence(
                     row["reason"] = str(exc) or "agentos_candidate_readback_unavailable"
                     row["source_owner"] = "AgentOS.DepartmentWorkQueue"
                 else:
-                    candidate_readbacks.append(readback)
+                    candidate = readback.get("candidate")
+                    trust = readback.get("trust")
+                    if (
+                        not isinstance(candidate, Mapping)
+                        or not isinstance(trust, Mapping)
+                        or readback.get("schema_version")
+                        != "empire.athena.agentos_candidate_evidence.v1"
+                        or readback.get("status")
+                        != "UNAUTHENTICATED_CANDIDATE_READBACK"
+                        or readback.get("source_owner")
+                        != "AgentOS.DepartmentWorkQueue"
+                        or readback.get("tenant_id") != tenant_id.strip()
+                        or readback.get("execution_authority") != "none"
+                        or candidate.get("proposal_branch")
+                        != target["proposal_branch"]
+                        or candidate.get("base_branch") != target["base_branch"]
+                        or candidate.get("allowed_paths") != target["allowed_paths"]
+                        or candidate.get("required_tests") != target["required_tests"]
+                        or candidate.get("candidate_gate_reported_passed") is not True
+                        or trust.get("candidate_gate_authenticity_verified") is not False
+                        or trust.get("worker_identity_verified") is not False
+                        or trust.get("warden_authorization_verified") is not False
+                        or trust.get("founder_release_verified") is not False
+                        or trust.get("production_promotion_allowed") is not False
+                        or trust.get("learning_acceptance_allowed") is not False
+                    ):
+                        row["reason"] = "agentos_candidate_readback_contract_invalid"
+                        row["source_owner"] = "AgentOS.DepartmentWorkQueue"
+                        target_rows.append(row)
+                        continue
+                    candidate_readbacks.append(dict(readback))
                     row.update({
                         "collection_status": "READ_BACK_UNAUTHENTICATED",
                         "reason": "candidate_gate_readback_is_not_independent_or_authenticated",
