@@ -462,3 +462,29 @@ Source-backed baseline on this branch. Status distinguishes code and focused tes
 - **Integration verification:** an offline integration test composes the real `AgiGenerationService` with the existing `LLMGateway` methods and a fake provider client, verifying one provider call and matching authorization-audit correlation without network access.
 - **Hosted verification:** GitHub Actions run [#52565798588](https://github.com/empireaipredictiverevenue-coder/empire_os/actions/runs/52565798588) passed on code/test commit `f4c9ff844c2137b531a1184d0cfab40c5378eaa9`: 584 Python tests passed; frontend lint and production build passed. The identity adapter and gateway integration tests are included in `.github/workflows/athena-ci.yml`.
 - **Authority:** no migration, credential provisioning, role grant, merge, deployment or external action was performed.
+
+## ATHENA generation control-owner recovery — 29 December 2026
+
+A second, targeted recovery pass inspected the current branch implementations and their stated ownership. The following components are real but deliberately narrower than ATHENA's required generation controls:
+
+| Existing component | Verified scope | Why it is not the ATHENA generation owner |
+|---|---|---|
+| `empire_os/department_budget_ledger.py` | Durable, file-locked, idempotent reservations for ASTRA department work, measured in model tokens and external-cost cents; policy is read from department/company configuration. | Reservation identity is work ID + attempt; policy and accounting are department/company scoped, not tenant + subject + generation request. It uses a local JSONL ledger and does not provide the required canonical EmpireDB tenant USD ledger or settlement receipt contract. Preserve it for ASTRA. |
+| `empire_os/saas_freshness.py` and `saas_usage_billing.py` | Tenant-keyed freshness/quota review and evidence-only billing preview. | Inputs are already-observed usage, subscription and isolation evidence. No atomic pre-execution reservation, concurrency control, or generation settlement lifecycle exists here. |
+| `empire_os/commercial_usage_metering.py` | Evidence-first commercial usage observations; machine usage explicitly blocks without a canonical completion receipt. | It is billable-observation logic, not an inference resource budget or authorisation ledger. |
+| `empire_os/enterprise_controls.py` | Typed tenant-keyed evidence for access, isolation, auditability, monitoring, backup/DR, reliability and compliance. | It records pass/fail/unknown evidence; it does not evaluate a generation action or issue a signed/ durable WARDEN decision. |
+| `empire_os/control_fabric.py` | Side-effect-free event/component registry and orchestration metadata. | It is explicitly orchestration glue, not authentication, policy evaluation or a policy decision point. |
+| `empire_os/commercial_adaptive_event_journal.py` | Crash-resilient, privacy-minimal, change-only journal for one existing commercial operations cycle. | Its schema is intentionally fixed to commercial gate changes and forbids execution authority. It is not a general generation authorization audit sink. |
+| `empire_os/outbound_governor.py` and executor | Domain-specific outbound contact, suppression, evidence and Sales Director approval controls. | It governs outbound communication. Reusing it for model generation would conflate distinct policy domains and grant no universal WARDEN semantics. |
+
+The branch tree contains no dedicated generation rate-limiter or distributed quota owner. Process-local bounded gateway route receipts are replay/call controls, not per-tenant request-rate enforcement. The current ATHENA service correctly requires a distinct rate-limit callback and fails readiness when it is absent.
+
+### Integration decision
+
+- Do not adapt the ASTRA department ledger, SaaS quota preview, commercial journal, outbound Governor or control fabric into a universal ATHENA control plane.
+- Keep the Authentik + exact tenant-membership adapter as identity proof only; it is not permission to invoke generation or transmit prompt data.
+- Keep the existing `LLMGateway` as the sole bounded model execution owner.
+- Keep generation disabled and the Hub uninjected until the canonical owners provide: (1) a tenant-scoped WARDEN generation decision and durable decision receipt; (2) distributed per-tenant rate limiting; (3) atomic tenant USD reservation plus idempotent settlement/release receipts; (4) a durable, privacy-minimal authorization audit sink; and (5) a data-processing policy decision covering purpose, classification, lawful basis/consent where applicable, provider-specific processing/retention, and revocation.
+- These are integration contracts and ownership gaps, not approval to create parallel platforms or activate migrations. Any missing canonical owner must be escalated as an explicit architecture dependency rather than silently substituted.
+
+No runtime wiring, database migration, policy grant, provider call, spend, merge or deployment was performed in this recovery increment.
