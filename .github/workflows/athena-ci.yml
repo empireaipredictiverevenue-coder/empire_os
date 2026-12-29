@@ -77,6 +77,41 @@ jobs:
           tests/test_authentik_oidc.py
           tests/test_rsi_evidence_receipts.py
 
+  postgresql-18-validation:
+    name: PostgreSQL 18 atomic recovery integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: empiredb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d empiredb"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ATHENA_TEST_POSTGRES_ADMIN_DSN: postgresql://postgres:postgres@127.0.0.1:5432/empiredb
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project, test and PostgreSQL driver dependencies
+        run: python -m pip install -e ".[dev,payment-ops]"
+      - name: Run live PostgreSQL 18 atomic stage recovery tests
+        run: >-
+          python -m pytest -q
+          tests/test_athena_postgresql_atomic_stage_recovery.py
+
   frontend-build:
     name: ATHENA OpenUI production build
     runs-on: ubuntu-latest

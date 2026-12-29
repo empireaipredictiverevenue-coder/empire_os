@@ -142,6 +142,7 @@ DECLARE
   v_version integer := p_expected_version + 1;
   v_existing public.athena_cognitive_run_checkpoints%ROWTYPE;
   v_run public.athena_cognitive_runs%ROWTYPE;
+  v_inserted integer := 0;
   v_digest text := p_checkpoint->>'checkpoint_digest';
   v_prev text := p_checkpoint->>'previous_checkpoint_digest';
   v_sub text := p_checkpoint->>'submission_digest';
@@ -177,16 +178,17 @@ BEGIN
       COALESCE((p_checkpoint->>'recorded_at')::timestamptz, clock_timestamp()),
       COALESCE((p_checkpoint->>'recorded_at')::timestamptz, clock_timestamp())
     ) ON CONFLICT (tenant_id, cognitive_run_id) DO NOTHING;
+    GET DIAGNOSTICS v_inserted = ROW_COUNT;
     SELECT * INTO v_run FROM public.athena_cognitive_runs
       WHERE tenant_id = p_tenant_id AND cognitive_run_id = p_cognitive_run_id
       FOR UPDATE;
-    IF v_run.latest_checkpoint_version >= 1 THEN
-      SELECT * INTO v_existing FROM public.athena_cognitive_run_checkpoints
-        WHERE tenant_id = p_tenant_id AND cognitive_run_id = p_cognitive_run_id
-          AND checkpoint_version = 1;
-      IF FOUND THEN
-        RETURN jsonb_build_object('created', false, 'checkpoint', v_existing.checkpoint);
-      END IF;
+    SELECT * INTO v_existing FROM public.athena_cognitive_run_checkpoints
+      WHERE tenant_id = p_tenant_id AND cognitive_run_id = p_cognitive_run_id
+        AND checkpoint_version = 1;
+    IF FOUND THEN
+      RETURN jsonb_build_object('created', false, 'checkpoint', v_existing.checkpoint);
+    END IF;
+    IF v_inserted = 0 OR v_run.latest_checkpoint_version <> 1 THEN
       RAISE EXCEPTION 'stale_checkpoint_version';
     END IF;
     INSERT INTO public.athena_cognitive_run_checkpoints (

@@ -949,6 +949,15 @@ def test_40_migration_080_atomic_recovery_rpc_contract_and_guards():
         "public.athena_recover_expired_cognitive_stage_lease("
     ) == 1
     assert "athena_reclaim_expired_cognitive_stage" not in migration
+    # Regression guards from live PostgreSQL 18 validation.
+    assert "GET DIAGNOSTICS v_inserted = ROW_COUNT;" in migration
+    assert (
+        "IF v_inserted = 0 OR v_run.latest_checkpoint_version <> 1 THEN"
+        in migration
+    )
+    assert "IF v_run.latest_checkpoint_version >= 1 THEN" not in migration
+    assert "COALESCE((other.event->>'attempt')::integer, 0)" in body
+    assert "p_checkpoint->>'task_id' IS DISTINCT FROM v_run.task_id" in body
     assert STAGE_PLAN[0] == "intake"
 
 
