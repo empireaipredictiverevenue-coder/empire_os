@@ -406,6 +406,7 @@ class SolarMarketIntelligenceWorkflow:
             brief = {
                 "title": f"Solar source intelligence — {country}",
                 "selected_source": analysis.get("selected_source"),
+                "run_identity_verified": analysis.get("run_identity_verified") is True,
                 "latest_run_state": (
                     "unavailable" if not analysis.get("proof_available") else
                     "unverified" if not analysis.get("run_identity_verified") else
