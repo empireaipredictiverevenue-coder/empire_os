@@ -115,8 +115,11 @@ class SolarMarketIntelligenceWorkflow:
             or decision.get("allowed") is not True
             or decision.get("tenant_id") != tenant_id
             or decision.get("purpose") != "solar_market_intelligence"
+            or decision.get("authority") != "WARDEN"
             or not isinstance(decision.get("policy_ref"), str)
             or not decision.get("policy_ref").strip()
+            or not isinstance(decision.get("decision_id"), str)
+            or not decision.get("decision_id").strip()
         ):
             raise WorkflowStateError("WARDEN policy denied or returned an invalid decision")
         store.save_for_current_tenant(run)
@@ -184,8 +187,8 @@ class SolarMarketIntelligenceWorkflow:
                     _evidence(
                         str(policy.get("policy_ref") or "internal://missing-policy-reference"),
                         "governance_policy_decision",
-                        "WARDEN policy gateway",
-                        "Tenant-bound purpose authorization allowed the read-only Solar market-intelligence workflow.",
+                        str(policy.get("authority") or "unknown_policy_authority"),
+                        "Tenant-bound purpose authorization decision " + str(policy.get("decision_id")) + " allowed the read-only Solar market-intelligence workflow.",
                         limitations=["Authorization does not grant external contact, commercial approval or payment authority."],
                     ),
                 ],
@@ -309,7 +312,9 @@ class SolarMarketIntelligenceWorkflow:
                     context.get("policy_decision", {}).get("allowed") is True
                     and context.get("policy_decision", {}).get("purpose") == "solar_market_intelligence"
                     and context.get("policy_decision", {}).get("tenant_id") is not None
+                    and context.get("policy_decision", {}).get("authority") == "WARDEN"
                     and bool(context.get("policy_decision", {}).get("policy_ref"))
+                    and bool(context.get("policy_decision", {}).get("decision_id"))
                 ),
                 "commercial_outcome_not_inferred": (
                     truth.get("commercial_outcome_observed") is False
@@ -360,6 +365,7 @@ class SolarMarketIntelligenceWorkflow:
                 "market_anchor_count": snapshot.get("market_anchor_count"),
                 "validation_passed": validation.get("passed") is True,
                 "policy_ref": (context.get("policy_decision") or {}).get("policy_ref"),
+                "policy_decision_id": (context.get("policy_decision") or {}).get("decision_id"),
                 "limitations": [
                     "Observed source candidates are not verified buyers or confirmed buyer intent.",
                     "Market anchors are not market size or demand estimates.",
