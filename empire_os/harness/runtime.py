@@ -137,7 +137,7 @@ class WorkflowRun:
         step = self.current_step
         if self.state != RunState.WAITING_APPROVAL or step is None or step["id"] != step_id:
             raise WorkflowStateError("approval does not match the blocked step")
-        if not approver.strip() or not reason.strip():
+        if not isinstance(approver, str) or not approver.strip() or not isinstance(reason, str) or not reason.strip():
             raise ValueError("approver and approval reason are required")
         self.approvals[step_id] = {"approved": True, "approver": approver,
             "reason": reason, "at": self._now()}
@@ -176,7 +176,11 @@ class WorkflowRun:
     def fail(self, reason: str, retryable: bool = False) -> dict[str, Any]:
         if self.state not in {RunState.RUNNING, RunState.WAITING_APPROVAL}:
             raise WorkflowStateError("only active runs can fail")
-        self.failure = {"reason": reason, "retryable": bool(retryable), "at": self._now()}
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("failure reason is required")
+        if not isinstance(retryable, bool):
+            raise TypeError("retryable must be a boolean")
+        self.failure = {"reason": reason.strip(), "retryable": retryable, "at": self._now()}
         if self.current_step:
             self.step_states[self.current_step["id"]] = "failed"
         self.state = RunState.FAILED
