@@ -334,7 +334,10 @@ class SolarMarketIntelligenceWorkflow:
                         and str(proof.get("canonical_backend") or "").lower() == "empiredb"
                         and isinstance(created_count, int)
                         and not isinstance(created_count, bool)
-                        and created_count > 0
+                        and isinstance(run_result.get("accepted"), int)
+                    and not isinstance(run_result.get("accepted"), bool)
+                    and run_result.get("accepted", 0) >= created_count + matched_count
+                    and created_count > 0
                     )
                 ),
                 "canonical_match_requires_empiredb_match_event": (
@@ -345,7 +348,10 @@ class SolarMarketIntelligenceWorkflow:
                         and str(proof.get("canonical_backend") or "").lower() == "empiredb"
                         and isinstance(matched_count, int)
                         and not isinstance(matched_count, bool)
-                        and matched_count > 0
+                        and isinstance(run_result.get("accepted"), int)
+                    and not isinstance(run_result.get("accepted"), bool)
+                    and run_result.get("accepted", 0) >= created_count + matched_count
+                    and matched_count > 0
                     )
                 ),
                 "policy_authorization_matches_tenant_and_purpose": (
