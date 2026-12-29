@@ -105,3 +105,11 @@ def test_recc_source_withholds_all_candidates_on_partial_detail_failure(monkeypa
     assert error.value.attempted == 2
     assert error.value.fetched == 1
     assert error.value.failed == 1
+
+
+
+def test_solar_automation_rejects_malformed_rows():
+    from empire_os.solar_opportunity_map_automation import _read_rows
+
+    with pytest.raises(ValueError, match="invalid row"):
+        _read_rows(lambda *args, **kwargs: [{"id": "valid"}, None], "/rest/v1/prospects")
