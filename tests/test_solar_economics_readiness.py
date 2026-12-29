@@ -1,3 +1,5 @@
+import pytest
+
 import empire_os.solar_economics_readiness as readiness
 
 
@@ -59,3 +61,60 @@ def test_mixed_product_observations_do_not_assume_one_margin_policy():
     assert result["margin_policy_state"] == "UNKNOWN"
     assert result["margin_policy_evidence"] is None
     assert "founder_margin_policy_unverified" in result["readiness_blockers"]
+
+
+
+def test_missing_observation_directory_is_a_valid_empty_state(tmp_path):
+    result = readiness.load_observations(root=tmp_path / "not-created")
+
+    assert result == []
+
+
+def test_malformed_observation_file_fails_closed(tmp_path):
+    (tmp_path / "broken.json").write_text("{not-json", encoding="utf-8")
+
+    with pytest.raises(readiness.EconomicsObservationLoadError) as captured:
+        readiness.load_observations(root=tmp_path)
+
+    assert captured.value.attempted == 1
+    assert captured.value.loaded == 0
+    assert len(captured.value.failures) == 1
+    assert "broken.json:JSONDecodeError" in str(captured.value)
+
+
+def test_non_object_observation_json_fails_closed(tmp_path):
+    (tmp_path / "array.json").write_text("[]", encoding="utf-8")
+
+    with pytest.raises(readiness.EconomicsObservationLoadError) as captured:
+        readiness.load_observations(root=tmp_path)
+
+    assert captured.value.attempted == 1
+    assert captured.value.loaded == 0
+    assert "array.json:ValueError" in str(captured.value)
+
+
+def test_observation_loader_withholds_partial_rows_on_read_failure(
+    tmp_path,
+    monkeypatch,
+):
+    good = tmp_path / "good.json"
+    bad = tmp_path / "bad.json"
+    good.write_text('{"status":"success","product_code":"solar_opportunity_map_gb"}', encoding="utf-8")
+    bad.write_text('{"status":"success","product_code":"solar_opportunity_map_gb"}', encoding="utf-8")
+
+    original_read = readiness._read
+
+    def read_with_failure(path):
+        if path.name == "bad.json":
+            raise PermissionError("simulated unreadable observation")
+        return original_read(path)
+
+    monkeypatch.setattr(readiness, "_read", read_with_failure)
+
+    with pytest.raises(readiness.EconomicsObservationLoadError) as captured:
+        readiness.load_observations(root=tmp_path)
+
+    assert captured.value.attempted == 2
+    assert captured.value.loaded == 1
+    assert len(captured.value.failures) == 1
+    assert "bad.json:PermissionError" in str(captured.value)
