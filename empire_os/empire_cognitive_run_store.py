@@ -13,6 +13,7 @@ from typing import Any, Mapping
 from empire_os.cognitive_run_store import (
     CognitiveRunConflict,
     CognitiveRunNotFound,
+    CognitiveRunRetired,
     CognitiveRunStorageError,
     CognitiveRunStorageUnavailable,
     CognitiveRunStoreError,
@@ -20,6 +21,7 @@ from empire_os.cognitive_run_store import (
     LIST_SCHEMA_VERSION,
     MAX_CHECKPOINTS_PER_RUN,
     MAX_RETURNED_RUNS,
+    STAGE_LEASE_RECOVERY_RESULT_SCHEMA_VERSION,
     StageLeaseConflict,
     StageLeaseNotFound,
     _lease_id,
@@ -83,10 +85,19 @@ class EmpireDbCognitiveRunStore(FileCognitiveRunStore):
                 raise CognitiveRunNotFound(reason) from None
             if reason == "stage_lease_not_found":
                 raise StageLeaseNotFound(reason) from None
+            if reason == "cognitive_run_retired":
+                raise CognitiveRunRetired(reason) from None
             if reason in {
                 "stale_stage_lease_version",
                 "stage_lease_version_conflict",
                 "stage_lease_conflict",
+                "stage_lease_not_expired",
+                "stage_lease_not_active",
+                "stage_lease_epoch_stale",
+                "stage_lease_engine_revision_stale",
+                "stage_lease_fencing_mismatch",
+                "stage_lease_reconciled",
+                "stage_lease_superseded",
             }:
                 raise StageLeaseConflict(reason) from None
             if reason in {
@@ -104,6 +115,8 @@ class EmpireDbCognitiveRunStore(FileCognitiveRunStore):
                 "stage_lease_version_invalid",
                 "stage_lease_event_invalid",
                 "stage_lease_chain_start_invalid",
+                "stage_lease_recovery_invalid",
+                "interrupted_stage_already_completed",
             }:
                 raise CognitiveRunStoreError(reason) from None
             raise CognitiveRunStorageError("cognitive_run_persistence_failed") from None
@@ -336,6 +349,184 @@ class EmpireDbCognitiveRunStore(FileCognitiveRunStore):
                 raise CognitiveRunStorageError("cognitive_run_persistence_mismatch")
             raise StageLeaseConflict("stage_lease_version_conflict")
         return created, existing
+
+    def recover_expired_stage(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        lease_id: str,
+        *,
+        recovery_owner: str,
+        expected_lease_version: int,
+        expected_checkpoint_version: int,
+        expected_lease_epoch: int,
+        expected_engine_run_revision: int,
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        """Reclaim one expired lease and transition its run in one RPC.
+
+        The single migration-080 RPC locks the run row, validates tenant,
+        lease identity, expiry, epoch, engine revision and fencing under that
+        lock, then inserts the recovery lease event, inserts the
+        RECOVERY_REQUIRED lifecycle checkpoint and updates the run summary in
+        one database transaction.
+        """
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        lease = _lease_id(lease_id)
+        prepared = self._build_stage_recovery(
+            run_id,
+            tenant,
+            lease,
+            recovery_owner=recovery_owner,
+            expected_lease_version=expected_lease_version,
+            expected_checkpoint_version=expected_checkpoint_version,
+            expected_lease_epoch=expected_lease_epoch,
+            expected_engine_run_revision=expected_engine_run_revision,
+            recorded_at=recorded_at,
+        )
+        raw = self._call(
+            "recover_expired_stage_lease",
+            {
+                "p_tenant_id": tenant,
+                "p_cognitive_run_id": run_id,
+                "p_lease_id": lease,
+                "p_recovery_owner": prepared["recovery_owner"],
+                "p_expected_lease_version": prepared["expected_lease_version"],
+                "p_expected_checkpoint_version": prepared[
+                    "expected_checkpoint_version"
+                ],
+                "p_expected_lease_epoch": prepared["expected_lease_epoch"],
+                "p_expected_engine_run_revision": prepared[
+                    "expected_engine_run_revision"
+                ],
+                "p_recorded_at": prepared["recorded_at"],
+                "p_event": prepared["lease_event"],
+                "p_checkpoint": prepared["checkpoint_to_store"],
+            },
+        )
+        return self._validate_stage_recovery_result(raw, prepared=prepared)
+
+    def _validate_stage_recovery_result(
+        self,
+        raw: Any,
+        *,
+        prepared: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        tenant = prepared["tenant_id"]
+        run_id = prepared["cognitive_run_id"]
+        lease = prepared["lease_id"]
+        if not isinstance(raw, Mapping):
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        if raw.get("schema_version") != STAGE_LEASE_RECOVERY_RESULT_SCHEMA_VERSION:
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        for field in (
+            "created",
+            "idempotent_replay",
+            "lease_created",
+            "checkpoint_created",
+            "healed_partial_recovery",
+        ):
+            if not isinstance(raw.get(field), bool):
+                raise CognitiveRunStorageError(
+                    "cognitive_run_persistence_invalid_shape"
+                )
+        if raw.get("storage_atomicity") != "single_database_transaction":
+            raise CognitiveRunStorageError(
+                "cognitive_run_persistence_invalid_shape"
+            )
+        if raw.get("database_transaction") is not True:
+            raise CognitiveRunStorageError(
+                "cognitive_run_persistence_invalid_shape"
+            )
+        if raw.get("run_lifecycle_state") != "RECOVERY_REQUIRED":
+            raise CognitiveRunStorageError(
+                "cognitive_run_persistence_invalid_shape"
+            )
+        if (
+            raw.get("reconciliation_performed") is not False
+            or raw.get("stage_replay_performed") is not False
+            or raw.get("execution_authority") != "none"
+        ):
+            raise CognitiveRunStorageError(
+                "cognitive_run_persistence_invalid_shape"
+            )
+        if raw["idempotent_replay"] == raw["created"]:
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        if raw["created"] != (
+            raw["lease_created"] or raw["checkpoint_created"]
+        ):
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        raw_lease = raw.get("lease")
+        if not isinstance(raw_lease, Mapping):
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        lease_version = raw_lease.get("lease_version")
+        if isinstance(lease_version, bool) or not isinstance(lease_version, int):
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        lease_event = self._validate_lease_event(
+            raw_lease,
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            lease_id=lease,
+            expected_version=lease_version,
+        )
+        raw_checkpoint = raw.get("checkpoint")
+        if not isinstance(raw_checkpoint, Mapping):
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        checkpoint_version = raw_checkpoint.get("checkpoint_version")
+        if (
+            isinstance(checkpoint_version, bool)
+            or not isinstance(checkpoint_version, int)
+        ):
+            raise CognitiveRunStorageError("cognitive_run_persistence_invalid_shape")
+        checkpoint = self._validate_checkpoint(
+            raw_checkpoint,
+            tenant_id=tenant,
+            cognitive_run_id=run_id,
+            expected_version=checkpoint_version,
+        )
+        if lease_event["status"] != "RECOVERY_REQUIRED":
+            raise CognitiveRunStorageError("cognitive_run_persistence_mismatch")
+        if checkpoint["lifecycle_state"] != "RECOVERY_REQUIRED":
+            raise CognitiveRunStorageError("cognitive_run_persistence_mismatch")
+        expected_evidence = f"stage_lease:{lease}:v{lease_event['lease_version']}"
+        if raw.get("recovery_evidence_ref") != expected_evidence:
+            raise CognitiveRunStorageError("cognitive_run_persistence_mismatch")
+        if raw.get("recovery_owner") != lease_event.get("recovery_owner"):
+            raise CognitiveRunStorageError("cognitive_run_persistence_mismatch")
+        if raw.get("requested_recovery_owner") != prepared["recovery_owner"]:
+            raise CognitiveRunStorageError("cognitive_run_persistence_mismatch")
+        if raw["lease_created"] is True:
+            if lease_event["lease_version"] != prepared["expected_lease_version"] + 1:
+                raise CognitiveRunStorageError("cognitive_run_persistence_mismatch")
+            if lease_event.get("recovery_owner") != prepared["recovery_owner"]:
+                raise CognitiveRunStorageError("cognitive_run_persistence_mismatch")
+        if raw["checkpoint_created"] is True:
+            prepared_checkpoint = prepared.get("checkpoint_to_store")
+            if (
+                not isinstance(prepared_checkpoint, Mapping)
+                or checkpoint["checkpoint_version"]
+                != prepared["expected_checkpoint_version"] + 1
+                or checkpoint["checkpoint_digest"]
+                != prepared_checkpoint.get("checkpoint_digest")
+                or checkpoint["submission_digest"]
+                != prepared_checkpoint.get("submission_digest")
+                or checkpoint["recovery_state"].get("recovery_owner")
+                != prepared["recovery_owner"]
+            ):
+                raise CognitiveRunStorageError("cognitive_run_persistence_mismatch")
+        result = dict(raw)
+        result["tenant_id"] = tenant
+        result["cognitive_run_id"] = run_id
+        result["lease"] = lease_event
+        result["checkpoint"] = checkpoint
+        result["run_checkpoint"] = checkpoint
+        result["atomic_transaction"] = True
+        result["single_transaction"] = True
+        result["reconciliation_performed"] = False
+        result["stage_replay_performed"] = False
+        result["execution_authority"] = "none"
+        return result
 
     def list_runs(self, tenant_id: str) -> dict[str, Any]:
         tenant = _tenant(tenant_id)

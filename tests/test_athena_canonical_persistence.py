@@ -4,7 +4,9 @@ The EmpireDB adapter tests use an in-memory transport that mirrors the
 bounded migration-080 RPC contract. They do not claim live database
 connectivity; migration 080 is HELD and the production DSN is not configured.
 """
+from datetime import datetime
 from pathlib import Path
+import re
 import threading
 from typing import Any
 
@@ -54,10 +56,13 @@ class InMemoryEmpireDbTransport:
     def __init__(self):
         self.checkpoints: dict[tuple[str, str], list[dict[str, Any]]] = {}
         self.leases: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+        self.calls: list[str] = []
+        self.recovery_fault: Any = None
         self._lock = threading.RLock()
 
     def execute(self, name: str, params: dict[str, Any]) -> Any:
         with self._lock:
+            self.calls.append(name)
             return self._execute(name, params)
 
     def _execute(self, name: str, params: dict[str, Any]) -> Any:
@@ -124,6 +129,19 @@ class InMemoryEmpireDbTransport:
                     raise AthenaPersistenceRequestError("stale_stage_lease_version")
                 if event.get("previous_event_digest") is not None:
                     raise AthenaPersistenceRequestError("stage_lease_chain_start_invalid")
+                lease_epoch = 1
+                run_chain = self.checkpoints.get((tenant, run_id)) or []
+                if run_chain:
+                    for row in run_chain[-1].get("lifecycle_history") or []:
+                        if (
+                            isinstance(row, dict)
+                            and row.get("event")
+                            in {"RUN_INITIALIZED", "RUN_RESTARTED"}
+                            and isinstance(row.get("checkpoint_version"), int)
+                        ):
+                            lease_epoch = max(
+                                lease_epoch, row["checkpoint_version"]
+                            )
                 if event.get("status") == "ACTIVE":
                     for (row_tenant, row_run, _), other_chain in self.leases.items():
                         if (
@@ -134,6 +152,10 @@ class InMemoryEmpireDbTransport:
                             and other_chain[-1].get("stage") == event.get("stage")
                             and other_chain[-1].get("engine_run_revision")
                             == event.get("engine_run_revision")
+                            and int(
+                                other_chain[-1].get("checkpoint_version") or 0
+                            )
+                            >= lease_epoch
                         ):
                             raise AthenaPersistenceRequestError(
                                 "stage_lease_conflict"
@@ -158,7 +180,303 @@ class InMemoryEmpireDbTransport:
                 if row_tenant == tenant and (run_filter is None or run_id == run_filter):
                     rows.extend(chain)
             return rows
+        if name == "recover_expired_stage_lease":
+            return self._recover_expired_stage_lease(params)
         raise AthenaPersistenceRequestError("unsupported_athena_persistence_rpc")
+
+    @staticmethod
+    def _parse_ts(value: Any) -> datetime:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+
+    @staticmethod
+    def _ts_equal(left: Any, right: Any) -> bool:
+        try:
+            return InMemoryEmpireDbTransport._parse_ts(
+                left
+            ) == InMemoryEmpireDbTransport._parse_ts(right)
+        except (TypeError, ValueError):
+            return False
+
+    def _recover_expired_stage_lease(self, params: dict[str, Any]) -> dict[str, Any]:
+        tenant = params["p_tenant_id"]
+        run_id = params["p_cognitive_run_id"]
+        lease_id = params["p_lease_id"]
+        owner = params["p_recovery_owner"]
+        expected_lease_version = params["p_expected_lease_version"]
+        expected_checkpoint_version = params["p_expected_checkpoint_version"]
+        expected_epoch = params["p_expected_lease_epoch"]
+        expected_revision = params["p_expected_engine_run_revision"]
+        recorded_at = params["p_recorded_at"]
+        event = params["p_event"]
+        checkpoint = params["p_checkpoint"]
+        if (
+            not isinstance(tenant, str)
+            or not tenant.strip()
+            or len(tenant) > 256
+            or not isinstance(run_id, str)
+            or re.fullmatch(r"athena-crun:[0-9a-f]{32}", run_id) is None
+            or not isinstance(lease_id, str)
+            or re.fullmatch(r"athena-lease:[0-9a-f]{32}", lease_id) is None
+            or not isinstance(owner, str)
+            or not owner.strip()
+            or len(owner) > 256
+            or isinstance(expected_lease_version, bool)
+            or not isinstance(expected_lease_version, int)
+            or expected_lease_version < 1
+            or isinstance(expected_checkpoint_version, bool)
+            or not isinstance(expected_checkpoint_version, int)
+            or not 1 <= expected_checkpoint_version <= 512
+            or isinstance(expected_epoch, bool)
+            or not isinstance(expected_epoch, int)
+            or not 1 <= expected_epoch <= 512
+            or isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or not 1 <= expected_revision <= 1000
+            or not isinstance(recorded_at, str)
+            or not isinstance(event, dict)
+        ):
+            raise AthenaPersistenceRequestError("stage_lease_recovery_invalid")
+        owner = owner.strip()
+        recorded_dt = self._parse_ts(recorded_at)
+        chain = self.checkpoints.get((tenant, run_id))
+        if not chain:
+            raise AthenaPersistenceRequestError("cognitive_run_not_found")
+        latest = chain[-1]
+        if latest["lifecycle_state"] == "RETIRED":
+            raise AthenaPersistenceRequestError("cognitive_run_retired")
+        lease_epoch = 1
+        for row in latest.get("lifecycle_history") or []:
+            if (
+                isinstance(row, dict)
+                and row.get("event") in {"RUN_INITIALIZED", "RUN_RESTARTED"}
+                and isinstance(row.get("checkpoint_version"), int)
+            ):
+                lease_epoch = max(lease_epoch, row["checkpoint_version"])
+        if expected_epoch != lease_epoch:
+            raise AthenaPersistenceRequestError("stage_lease_epoch_stale")
+        if expected_revision != latest["engine_run_revision"]:
+            raise AthenaPersistenceRequestError("stage_lease_engine_revision_stale")
+        if (
+            event.get("schema_version") != "athena.cognitive_stage_lease_event.v1"
+            or event.get("tenant_id") != tenant
+            or event.get("cognitive_run_id") != run_id
+            or event.get("lease_id") != lease_id
+            or event.get("status") != "RECOVERY_REQUIRED"
+            or event.get("execution_authority") != "none"
+        ):
+            raise AthenaPersistenceRequestError("stage_lease_event_invalid")
+        lease_chain = self.leases.get((tenant, run_id, lease_id), [])
+        if not lease_chain:
+            raise AthenaPersistenceRequestError("stage_lease_not_found")
+        latest_lease = lease_chain[-1]
+        stage = latest_lease.get("stage")
+        if latest_lease.get("engine_run_revision") != expected_revision:
+            raise AthenaPersistenceRequestError("stage_lease_engine_revision_stale")
+        lease_checkpoint_version = latest_lease.get("checkpoint_version")
+        if (
+            not isinstance(lease_checkpoint_version, int)
+            or lease_checkpoint_version < lease_epoch
+        ):
+            raise AthenaPersistenceRequestError("stage_lease_epoch_stale")
+        if latest_lease.get("status") in {"ACTIVE", "RECOVERY_REQUIRED"}:
+            for (row_tenant, row_run, other_id), other_chain in self.leases.items():
+                if (
+                    row_tenant != tenant
+                    or row_run != run_id
+                    or other_id == lease_id
+                    or not other_chain
+                ):
+                    continue
+                other = other_chain[-1]
+                if (
+                    other.get("stage") == stage
+                    and other.get("engine_run_revision") == expected_revision
+                    and int(other.get("checkpoint_version") or 0) >= lease_epoch
+                    and int(other.get("attempt") or 0)
+                    > int(latest_lease.get("attempt") or 0)
+                ):
+                    raise AthenaPersistenceRequestError("stage_lease_superseded")
+            for row in latest.get("lifecycle_history") or []:
+                if (
+                    isinstance(row, dict)
+                    and row.get("event") == "INTERRUPTION_RECONCILED"
+                    and row.get("stage") == stage
+                    and isinstance(row.get("recorded_at"), str)
+                    and self._parse_ts(row["recorded_at"])
+                    > self._parse_ts(latest_lease.get("recorded_at"))
+                ):
+                    raise AthenaPersistenceRequestError("stage_lease_reconciled")
+        lease_created = False
+        checkpoint_created = False
+        healed = False
+        new_event = None
+        new_checkpoint = None
+        if latest_lease.get("status") == "ACTIVE":
+            if latest_lease.get("lease_version") != expected_lease_version:
+                raise AthenaPersistenceRequestError("stale_stage_lease_version")
+            if not (
+                event.get("stage") == stage
+                and event.get("worker_id") == latest_lease.get("worker_id")
+                and event.get("attempt") == latest_lease.get("attempt")
+                and event.get("stage_digest") == latest_lease.get("stage_digest")
+                and event.get("lease_version")
+                == latest_lease["lease_version"] + 1
+                and event.get("previous_event_digest")
+                == latest_lease.get("event_digest")
+                and event.get("engine_run_revision")
+                == latest_lease.get("engine_run_revision")
+                and event.get("checkpoint_version")
+                == latest_lease.get("checkpoint_version")
+                and self._ts_equal(
+                    event.get("expires_at"), latest_lease.get("expires_at")
+                )
+                and self._ts_equal(
+                    event.get("acquired_at"), latest_lease.get("acquired_at")
+                )
+                and event.get("lease_ttl_seconds")
+                == latest_lease.get("lease_ttl_seconds")
+                and event.get("recovery_owner") == owner
+                and event.get("reason") == "stage_lease_expired"
+                and self._ts_equal(event.get("recorded_at"), recorded_at)
+                and isinstance(event.get("event_digest"), str)
+                and len(event["event_digest"]) == 64
+            ):
+                raise AthenaPersistenceRequestError("stage_lease_fencing_mismatch")
+            if self._parse_ts(latest_lease["expires_at"]) > recorded_dt:
+                raise AthenaPersistenceRequestError("stage_lease_not_expired")
+            lease_version_after = latest_lease["lease_version"] + 1
+            if lease_version_after > 200:
+                raise AthenaPersistenceRequestError("stage_lease_version_invalid")
+            evidence_ref = f"stage_lease:{lease_id}:v{lease_version_after}"
+            result_lease = dict(event)
+            lease_created = True
+            new_event = dict(event)
+        elif latest_lease.get("status") == "RECOVERY_REQUIRED":
+            if expected_lease_version > latest_lease["lease_version"]:
+                raise AthenaPersistenceRequestError("stale_stage_lease_version")
+            lease_version_after = latest_lease["lease_version"]
+            evidence_ref = f"stage_lease:{lease_id}:v{lease_version_after}"
+            result_lease = dict(latest_lease)
+        else:
+            raise AthenaPersistenceRequestError("stage_lease_not_active")
+
+        if latest["lifecycle_state"] == "RECOVERY_REQUIRED":
+            result_checkpoint = dict(latest)
+        else:
+            if latest["checkpoint_version"] != expected_checkpoint_version:
+                raise AthenaPersistenceRequestError("stale_checkpoint_version")
+            if latest["checkpoint_version"] >= 512:
+                raise AthenaPersistenceRequestError("checkpoint_version_invalid")
+            if not isinstance(checkpoint, dict):
+                raise AthenaPersistenceRequestError("stage_lease_recovery_invalid")
+            recovery_state = checkpoint.get("recovery_state")
+            lifecycle_history = checkpoint.get("lifecycle_history")
+            engine_record = checkpoint.get("engine_record")
+            if (
+                not isinstance(recovery_state, dict)
+                or not isinstance(lifecycle_history, list)
+                or not lifecycle_history
+                or not isinstance(lifecycle_history[-1], dict)
+                or not isinstance(engine_record, dict)
+                or not isinstance(engine_record.get("stages"), list)
+            ):
+                raise AthenaPersistenceRequestError("stage_lease_recovery_invalid")
+            last_lifecycle = lifecycle_history[-1]
+            if not (
+                checkpoint.get("schema_version")
+                == "athena.cognitive_checkpoint.v1"
+                and checkpoint.get("tenant_id") == tenant
+                and checkpoint.get("cognitive_run_id") == run_id
+                and checkpoint.get("checkpoint_version")
+                == latest["checkpoint_version"] + 1
+                and checkpoint.get("previous_checkpoint_digest")
+                == latest["checkpoint_digest"]
+                and checkpoint.get("lifecycle_state") == "RECOVERY_REQUIRED"
+                and isinstance(checkpoint.get("checkpoint_digest"), str)
+                and len(checkpoint["checkpoint_digest"]) == 64
+                and isinstance(checkpoint.get("submission_digest"), str)
+                and len(checkpoint["submission_digest"]) == 64
+                and checkpoint.get("engine_run_revision")
+                == latest["engine_run_revision"]
+                and engine_record == latest["engine_record"]
+                and recovery_state.get("state") == "RECONCILIATION_REQUIRED"
+                and recovery_state.get("interrupted_stage") == stage
+                and recovery_state.get("reason") == "stage_lease_expired"
+                and recovery_state.get("recovery_owner") == owner
+                and recovery_state.get("recovery_evidence_ref") == evidence_ref
+                and recovery_state.get("previous_lifecycle_state")
+                == latest["lifecycle_state"]
+                and recovery_state.get("execution_authority") == "none"
+                and recovery_state.get("stage_completion_known") is False
+                and recovery_state.get("requires_evidence_for_resolution") is True
+                and self._ts_equal(
+                    recovery_state.get("recorded_at"), recorded_at
+                )
+                and self._ts_equal(checkpoint.get("recorded_at"), recorded_at)
+                and last_lifecycle.get("event") == "STAGE_INTERRUPTED"
+                and last_lifecycle.get("stage") == stage
+                and last_lifecycle.get("reason") == "stage_lease_expired"
+                and last_lifecycle.get("evidence_ref") == evidence_ref
+                and last_lifecycle.get("lifecycle_state") == "RECOVERY_REQUIRED"
+                and last_lifecycle.get("checkpoint_version")
+                == latest["checkpoint_version"] + 1
+            ):
+                raise AthenaPersistenceRequestError("stage_lease_recovery_invalid")
+            stage_rows = [
+                row
+                for row in engine_record["stages"]
+                if isinstance(row, dict) and row.get("stage") == stage
+            ]
+            if not stage_rows:
+                raise AthenaPersistenceRequestError("stage_lease_recovery_invalid")
+            if not any(row.get("status") != "COMPLETED" for row in stage_rows):
+                raise AthenaPersistenceRequestError(
+                    "interrupted_stage_already_completed"
+                )
+            result_checkpoint = dict(checkpoint)
+            checkpoint_created = True
+            healed = latest_lease.get("status") == "RECOVERY_REQUIRED"
+            new_checkpoint = dict(checkpoint)
+
+        if self.recovery_fault is not None:
+            self.recovery_fault(
+                {
+                    "lease": new_event,
+                    "checkpoint": new_checkpoint,
+                    "stage": stage,
+                }
+            )
+        # Staged writes commit together only after every check succeeds.
+        if new_event is not None:
+            lease_chain.append(new_event)
+        if new_checkpoint is not None:
+            chain.append(new_checkpoint)
+        created = lease_created or checkpoint_created
+        return {
+            "schema_version": "athena.cognitive_stage_lease_recovery_result.v1",
+            "created": created,
+            "idempotent_replay": not created,
+            "lease_created": lease_created,
+            "checkpoint_created": checkpoint_created,
+            "healed_partial_recovery": healed,
+            "lease": result_lease,
+            "checkpoint": result_checkpoint,
+            "run_lifecycle_state": "RECOVERY_REQUIRED",
+            "run_checkpoint_version": result_checkpoint["checkpoint_version"],
+            "recovery_evidence_ref": evidence_ref,
+            "recovery_owner": result_lease.get("recovery_owner") or owner,
+            "requested_recovery_owner": owner,
+            "expected_lease_version": expected_lease_version,
+            "expected_lease_epoch": expected_epoch,
+            "expected_engine_run_revision": expected_revision,
+            "storage_atomicity": "single_database_transaction",
+            "database_transaction": True,
+            "single_transaction": True,
+            "atomic_transaction": True,
+            "reconciliation_performed": False,
+            "stage_replay_performed": False,
+            "execution_authority": "none",
+        }
 
 
 def start_db_run(transport, *, key="db-run", task_id="athena-db-1"):

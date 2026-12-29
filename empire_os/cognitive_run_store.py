@@ -14,7 +14,10 @@ Design properties:
   publication (temp file + fsync + hard-link + exclusive fallback);
 - idempotent replay of an identical submission, stale/gap version rejection;
 - explicit ``RECOVERY_REQUIRED`` / reconciliation lifecycle for interrupted
-  stages (a stage is never silently marked complete);
+  stages (a stage is never silently marked complete), including one
+  tenant-scoped idempotent ``recover_expired_stage`` operation that fences an
+  expired lease and requires run recovery; the file adapter serializes that
+  operation and reports that it has no database transaction guarantee;
 - explicit ``RETIRED`` lifecycle state and bounded retention;
 - tenant-scoped directories plus stored tenant validation on every read;
 - fail-closed validation of schema, authority flags and lineage continuity.
@@ -33,6 +36,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import threading
 from typing import Any, Mapping
 from uuid import uuid4
 
@@ -44,6 +48,9 @@ LIST_SCHEMA_VERSION = "athena.cognitive_run_store_list.v1"
 STAGE_LEASE_SCHEMA_VERSION = "athena.cognitive_stage_lease_event.v1"
 STAGE_LEASE_RESULT_SCHEMA_VERSION = "athena.cognitive_stage_lease_result.v1"
 STAGE_LEASE_LIST_SCHEMA_VERSION = "athena.cognitive_stage_lease_list.v1"
+STAGE_LEASE_RECOVERY_RESULT_SCHEMA_VERSION = (
+    "athena.cognitive_stage_lease_recovery_result.v1"
+)
 ENGINE_SCHEMA_VERSION = "athena.cognitive_run.v1"
 PROVISIONAL_ENGINE_STATUS = "IN_PROGRESS"
 FINAL_ENGINE_STATUSES = frozenset({
@@ -244,6 +251,18 @@ def _at_or_before(left: str, right: str) -> bool:
     )
 
 
+def _run_lease_epoch(checkpoint: Mapping[str, Any]) -> int:
+    epoch = 1
+    for row in checkpoint.get("lifecycle_history") or []:
+        if (
+            isinstance(row, Mapping)
+            and row.get("event") in {"RUN_INITIALIZED", "RUN_RESTARTED"}
+            and isinstance(row.get("checkpoint_version"), int)
+        ):
+            epoch = max(epoch, row["checkpoint_version"])
+    return epoch
+
+
 def _strip_volatile(value: Any) -> Any:
     if isinstance(value, Mapping):
         return {
@@ -348,6 +367,9 @@ class FileCognitiveRunStore:
             else self.repo_root / "runtime" / "athena" / "cognitive_runs"
         )
         self._clock = clock
+        self._recovery_lock_stripes = tuple(
+            threading.RLock() for _ in range(32)
+        )
 
     @staticmethod
     def make_run_id(
@@ -1439,6 +1461,318 @@ class FileCognitiveRunStore:
         )
         return self._lease_result(stored, created=created)
 
+    def _stage_recovery_lock(self, tenant: str, run_id: str) -> threading.RLock:
+        token = sha256(f"{tenant}\x00{run_id}".encode("utf-8")).hexdigest()
+        index = int(token[:8], 16) % len(self._recovery_lock_stripes)
+        return self._recovery_lock_stripes[index]
+
+    def _build_stage_recovery(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        lease_id: str,
+        *,
+        recovery_owner: str,
+        expected_lease_version: int,
+        expected_checkpoint_version: int,
+        expected_lease_epoch: int,
+        expected_engine_run_revision: int,
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        """Validate fencing and build the recovery lease event and checkpoint.
+
+        Nothing is written here. Both payloads are fully validated before the
+        adapter publishes either record so validation failures never create a
+        partial recovery.
+        """
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        lease = _lease_id(lease_id)
+        owner = _text(recovery_owner, "recovery_owner", max_length=256)
+        expected_lease = _lease_version(
+            expected_lease_version, "expected_lease_version"
+        )
+        expected_checkpoint = _version_number(
+            expected_checkpoint_version, "expected_checkpoint_version"
+        )
+        expected_epoch = _version_number(
+            expected_lease_epoch, "expected_lease_epoch"
+        )
+        expected_revision = _version_number(
+            expected_engine_run_revision, "expected_engine_run_revision"
+        )
+        timestamp = self._now(recorded_at)
+        chain = self._read_chain(tenant, run_id)
+        latest = chain[-1]
+        if latest["lifecycle_state"] == "RETIRED":
+            raise CognitiveRunRetired("cognitive_run_retired")
+        current_epoch = _run_lease_epoch(latest)
+        if expected_epoch != current_epoch:
+            raise StageLeaseConflict("stage_lease_epoch_stale")
+        if expected_revision != latest["engine_run_revision"]:
+            raise StageLeaseConflict("stage_lease_engine_revision_stale")
+        events = self._load_all_lease_events(tenant, run_id)
+        lease_chain = [row for row in events if row["lease_id"] == lease]
+        if not lease_chain:
+            raise StageLeaseNotFound("stage_lease_not_found")
+        current = lease_chain[-1]
+        if current.get("engine_run_revision") != expected_revision:
+            raise StageLeaseConflict("stage_lease_engine_revision_stale")
+        if int(current.get("checkpoint_version") or 0) < current_epoch:
+            raise StageLeaseConflict("stage_lease_epoch_stale")
+        if current["status"] in {"ACTIVE", "RECOVERY_REQUIRED"}:
+            latest_leases = self._latest_lease_events(events)
+            if any(
+                event["lease_id"] != lease
+                and event["stage"] == current["stage"]
+                and event.get("engine_run_revision") == expected_revision
+                and int(event.get("checkpoint_version") or 0) >= current_epoch
+                and int(event.get("attempt") or 0)
+                > int(current.get("attempt") or 0)
+                for event in latest_leases.values()
+            ):
+                raise StageLeaseConflict("stage_lease_superseded")
+            if self._stage_reconciled_after(
+                latest, current["stage"], current["recorded_at"]
+            ):
+                raise StageLeaseConflict("stage_lease_reconciled")
+        lease_event_created = False
+        healed_lease = False
+        if current["status"] == "ACTIVE":
+            if current["lease_version"] != expected_lease:
+                raise StageLeaseConflict("stale_stage_lease_version")
+            if _after(current["expires_at"], timestamp):
+                raise StageLeaseConflict("stage_lease_not_expired")
+            lease_version = _lease_version(
+                current["lease_version"] + 1, "lease_version"
+            )
+            event: dict[str, Any] = {
+                "schema_version": STAGE_LEASE_SCHEMA_VERSION,
+                "tenant_id": tenant,
+                "cognitive_run_id": run_id,
+                "lease_id": lease,
+                "lease_version": lease_version,
+                "previous_event_digest": current["event_digest"],
+                "stage": current["stage"],
+                "stage_digest": current["stage_digest"],
+                "worker_id": current["worker_id"],
+                "attempt": current["attempt"],
+                "engine_run_revision": current["engine_run_revision"],
+                "status": "RECOVERY_REQUIRED",
+                "checkpoint_version": current["checkpoint_version"],
+                "acquired_at": current["acquired_at"],
+                "recorded_at": timestamp,
+                "heartbeat_at": current.get("heartbeat_at"),
+                "expires_at": current["expires_at"],
+                "lease_ttl_seconds": current["lease_ttl_seconds"],
+                "recovery_owner": owner,
+                "reason": "stage_lease_expired",
+                "execution_authority": "none",
+            }
+            event["event_digest"] = _digest(event)
+            self._validate_lease_event(
+                event,
+                tenant_id=tenant,
+                cognitive_run_id=run_id,
+                lease_id=lease,
+                expected_version=lease_version,
+            )
+            lease_event = event
+            lease_event_created = True
+        elif current["status"] == "RECOVERY_REQUIRED":
+            if expected_lease > current["lease_version"]:
+                raise StageLeaseConflict("stale_stage_lease_version")
+            lease_event = dict(current)
+            healed_lease = True
+        else:
+            raise StageLeaseConflict("stage_lease_not_active")
+        recovered_version = lease_event["lease_version"]
+        evidence_ref = f"stage_lease:{lease}:v{recovered_version}"
+
+        checkpoint_to_store: dict[str, Any] | None = None
+        checkpoint_created = False
+        healed_partial = False
+        if latest["lifecycle_state"] == "RECOVERY_REQUIRED":
+            run_checkpoint = latest
+        else:
+            if latest["checkpoint_version"] != expected_checkpoint:
+                raise CognitiveRunConflict("stale_checkpoint_version")
+            stage_name = str(lease_event["stage"])
+            stage_rows = [
+                row
+                for row in latest["engine_record"].get("stages") or []
+                if isinstance(row, Mapping) and row.get("stage") == stage_name
+            ]
+            if not stage_rows:
+                raise CognitiveRunStoreError("interrupted_stage_not_found")
+            if all(row.get("status") == "COMPLETED" for row in stage_rows):
+                raise CognitiveRunStoreError("interrupted_stage_already_completed")
+            version = latest["checkpoint_version"] + 1
+            if version > MAX_CHECKPOINTS_PER_RUN:
+                raise CognitiveRunStoreError("checkpoint_retention_limit_exceeded")
+            recovery_state = {
+                "state": "RECONCILIATION_REQUIRED",
+                "interrupted_stage": stage_name,
+                "stage_completion_known": False,
+                "reason": "stage_lease_expired",
+                "recovery_owner": owner,
+                "recovery_evidence_ref": evidence_ref,
+                "recorded_at": timestamp,
+                "requires_evidence_for_resolution": True,
+                "previous_lifecycle_state": latest["lifecycle_state"],
+                "execution_authority": "none",
+            }
+            checkpoint_to_store = self._build_checkpoint(
+                version=version,
+                previous=latest,
+                tenant_id=tenant,
+                cognitive_run_id=run_id,
+                engine_record=self._record_copy(latest["engine_record"]),
+                lifecycle_state="RECOVERY_REQUIRED",
+                recovery_state=recovery_state,
+                event="STAGE_INTERRUPTED",
+                stage=stage_name,
+                reason="stage_lease_expired",
+                resolution=None,
+                evidence_ref=evidence_ref,
+                idempotency_key=None,
+                recorded_at=timestamp,
+            )
+            self._validate_checkpoint(
+                checkpoint_to_store,
+                tenant_id=tenant,
+                cognitive_run_id=run_id,
+                expected_version=version,
+            )
+            checkpoint_created = True
+            healed_partial = healed_lease
+            run_checkpoint = checkpoint_to_store
+        return {
+            "tenant_id": tenant,
+            "cognitive_run_id": run_id,
+            "lease_id": lease,
+            "recovery_owner": owner,
+            "recorded_at": timestamp,
+            "expected_lease_version": expected_lease,
+            "expected_checkpoint_version": expected_checkpoint,
+            "expected_lease_epoch": expected_epoch,
+            "expected_engine_run_revision": expected_revision,
+            "lease_event": lease_event,
+            "lease_event_created": lease_event_created,
+            "checkpoint": run_checkpoint,
+            "checkpoint_to_store": checkpoint_to_store,
+            "checkpoint_created": checkpoint_created,
+            "healed_partial_recovery": healed_partial,
+            "recovery_evidence_ref": evidence_ref,
+        }
+
+    def recover_expired_stage(
+        self,
+        cognitive_run_id: str,
+        tenant_id: str,
+        lease_id: str,
+        *,
+        recovery_owner: str,
+        expected_lease_version: int,
+        expected_checkpoint_version: int,
+        expected_lease_epoch: int,
+        expected_engine_run_revision: int,
+        recorded_at: str | None = None,
+    ) -> dict[str, Any]:
+        """Reclaim one expired lease and require run recovery in one operation.
+
+        The file adapter serializes recovery per run and validates both
+        records before publishing either immutable file. It cannot provide
+        database transaction semantics: a crash between the lease event and
+        the lifecycle checkpoint leaves a recoverable partial state that a
+        repeated call heals without duplicating either record.
+        """
+        tenant = _tenant(tenant_id)
+        run_id = _run_id(cognitive_run_id)
+        lease = _lease_id(lease_id)
+        with self._stage_recovery_lock(tenant, run_id):
+            prepared = self._build_stage_recovery(
+                run_id,
+                tenant,
+                lease,
+                recovery_owner=recovery_owner,
+                expected_lease_version=expected_lease_version,
+                expected_checkpoint_version=expected_checkpoint_version,
+                expected_lease_epoch=expected_lease_epoch,
+                expected_engine_run_revision=expected_engine_run_revision,
+                recorded_at=recorded_at,
+            )
+            lease_created = False
+            lease_event = dict(prepared["lease_event"])
+            if prepared["lease_event_created"]:
+                created, stored = self._persist_lease_event(
+                    tenant_id=tenant,
+                    cognitive_run_id=run_id,
+                    lease_id=lease,
+                    expected_version=lease_event["lease_version"] - 1,
+                    event=lease_event,
+                )
+                lease_created = created
+                lease_event = dict(stored)
+            checkpoint = dict(prepared["checkpoint"])
+            checkpoint_created = False
+            if prepared["checkpoint_created"]:
+                current = self.load_latest(run_id, tenant)
+                if current["lifecycle_state"] == "RECOVERY_REQUIRED":
+                    checkpoint = current
+                else:
+                    try:
+                        published = self._publish(
+                            tenant_id=tenant,
+                            cognitive_run_id=run_id,
+                            version=prepared["checkpoint_to_store"][
+                                "checkpoint_version"
+                            ],
+                            checkpoint=prepared["checkpoint_to_store"],
+                        )
+                    except CognitiveRunConflict:
+                        refreshed = self.load_latest(run_id, tenant)
+                        if refreshed["lifecycle_state"] != "RECOVERY_REQUIRED":
+                            raise
+                        checkpoint = refreshed
+                    else:
+                        checkpoint = published["checkpoint"]
+                        checkpoint_created = bool(published["created"])
+            healed_partial = checkpoint_created and not lease_created
+            created = lease_created or checkpoint_created
+            return {
+                "schema_version": STAGE_LEASE_RECOVERY_RESULT_SCHEMA_VERSION,
+                "created": created,
+                "idempotent_replay": not created,
+                "lease_created": lease_created,
+                "checkpoint_created": checkpoint_created,
+                "healed_partial_recovery": healed_partial,
+                "lease": lease_event,
+                "checkpoint": checkpoint,
+                "run_checkpoint": checkpoint,
+                "run_lifecycle_state": "RECOVERY_REQUIRED",
+                "run_checkpoint_version": checkpoint["checkpoint_version"],
+                "recovery_evidence_ref": prepared["recovery_evidence_ref"],
+                "recovery_owner": lease_event.get("recovery_owner") or prepared[
+                    "recovery_owner"
+                ],
+                "requested_recovery_owner": prepared["recovery_owner"],
+                "expected_lease_version": prepared["expected_lease_version"],
+                "expected_lease_epoch": prepared["expected_lease_epoch"],
+                "expected_engine_run_revision": prepared[
+                    "expected_engine_run_revision"
+                ],
+                "storage_atomicity": (
+                    "serialized_file_publication_with_crash_recovery_window"
+                ),
+                "database_transaction": False,
+                "single_transaction": False,
+                "atomic_transaction": False,
+                "reconciliation_performed": False,
+                "stage_replay_performed": False,
+                "execution_authority": "none",
+            }
+
     def reclaim_expired_stage(
         self,
         cognitive_run_id: str,
@@ -1449,86 +1783,21 @@ class FileCognitiveRunStore:
         expected_lease_version: int,
         recorded_at: str | None = None,
     ) -> dict[str, Any]:
-        """Assign recovery ownership for an expired active stage lease."""
+        """Backward-compatible wrapper for the atomic stage recovery call."""
         tenant = _tenant(tenant_id)
         run_id = _run_id(cognitive_run_id)
-        lease = _lease_id(lease_id)
-        owner = _text(recovery_owner, "recovery_owner", max_length=256)
-        timestamp = self._now(recorded_at)
         latest = self.load_latest(run_id, tenant)
-        if latest["lifecycle_state"] == "RETIRED":
-            raise CognitiveRunRetired("cognitive_run_retired")
-        events = self._load_all_lease_events(tenant, run_id)
-        chain = [event for event in events if event["lease_id"] == lease]
-        if not chain:
-            raise StageLeaseNotFound("stage_lease_not_found")
-        current = chain[-1]
-        expected = _lease_version(expected_lease_version, "expected_lease_version")
-        if current["lease_version"] != expected:
-            raise StageLeaseConflict("stale_stage_lease_version")
-        if current["status"] != "ACTIVE":
-            raise StageLeaseConflict("stage_lease_not_active")
-        if _after(current["expires_at"], timestamp):
-            raise StageLeaseConflict("stage_lease_not_expired")
-        event: dict[str, Any] = {
-            "schema_version": STAGE_LEASE_SCHEMA_VERSION,
-            "tenant_id": tenant,
-            "cognitive_run_id": run_id,
-            "lease_id": lease,
-            "lease_version": current["lease_version"] + 1,
-            "previous_event_digest": current["event_digest"],
-            "stage": current["stage"],
-            "stage_digest": current["stage_digest"],
-            "worker_id": current["worker_id"],
-            "attempt": current["attempt"],
-            "engine_run_revision": current["engine_run_revision"],
-            "status": "RECOVERY_REQUIRED",
-            "checkpoint_version": current["checkpoint_version"],
-            "acquired_at": current["acquired_at"],
-            "recorded_at": timestamp,
-            "heartbeat_at": current.get("heartbeat_at"),
-            "expires_at": current["expires_at"],
-            "lease_ttl_seconds": current["lease_ttl_seconds"],
-            "recovery_owner": owner,
-            "reason": "stage_lease_expired",
-            "execution_authority": "none",
-        }
-        event["event_digest"] = _digest(event)
-        created, stored = self._persist_lease_event(
-            tenant_id=tenant,
-            cognitive_run_id=run_id,
-            lease_id=lease,
-            expected_version=current["lease_version"],
-            event=event,
+        return self.recover_expired_stage(
+            run_id,
+            tenant,
+            lease_id,
+            recovery_owner=recovery_owner,
+            expected_lease_version=expected_lease_version,
+            expected_checkpoint_version=latest["checkpoint_version"],
+            expected_lease_epoch=_run_lease_epoch(latest),
+            expected_engine_run_revision=latest["engine_run_revision"],
+            recorded_at=recorded_at,
         )
-        refreshed = self.load_latest(run_id, tenant)
-        evidence_ref = f"stage_lease:{lease}:v{stored['lease_version']}"
-        transition_checkpoint: dict[str, Any]
-        if refreshed["lifecycle_state"] == "RECOVERY_REQUIRED":
-            transition_checkpoint = refreshed
-        else:
-            try:
-                transition = self.mark_interrupted(
-                    run_id,
-                    tenant,
-                    refreshed["checkpoint_version"],
-                    stage=current["stage"],
-                    reason="stage_lease_expired",
-                    recovery_owner=owner,
-                    evidence_ref=evidence_ref,
-                    recorded_at=timestamp,
-                )
-                transition_checkpoint = transition["checkpoint"]
-            except CognitiveRunConflict as exc:
-                refreshed = self.load_latest(run_id, tenant)
-                if refreshed["lifecycle_state"] != "RECOVERY_REQUIRED":
-                    raise exc
-                transition_checkpoint = refreshed
-        result = self._lease_result(stored, created=created)
-        result["run_checkpoint"] = transition_checkpoint
-        result["run_lifecycle_state"] = "RECOVERY_REQUIRED"
-        result["recovery_evidence_ref"] = evidence_ref
-        return result
 
     def list_stage_leases(
         self,

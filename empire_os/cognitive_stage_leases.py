@@ -3,8 +3,11 @@
 The cognitive engine uses ``CognitiveStageLeaseSession`` to bind each durable
 stage to a lease, fence its result with a stage checkpoint, and complete the
 lease. ``recover_expired_stage_leases`` is a callable bounded recovery
-operation over the existing store lease/reconciliation APIs. It is not a
-scheduler or automatic supervisor.
+operation that invokes each store's atomic ``recover_expired_stage`` operation
+for expired leases. The EmpireDB adapter performs lease reclamation and the
+run transition in one RPC transaction; the local file adapter serializes the
+operation within one process and does not claim database transaction
+semantics. Recovery is not a scheduler or automatic supervisor.
 """
 from __future__ import annotations
 
@@ -16,11 +19,15 @@ from typing import Any, Callable, Mapping, Sequence
 
 from empire_os.cognitive_run_store import (
     CognitiveRunConflict,
+    CognitiveRunNotFound,
     CognitiveRunRetired,
     CognitiveRunStoreError,
+    CognitiveRunStorageError,
+    CognitiveRunStorageUnavailable,
     PROVISIONAL_ENGINE_STATUS,
     StageLeaseConflict,
     StageLeaseExpired,
+    StageLeaseNotFound,
     _tenant,
 )
 
@@ -340,6 +347,18 @@ def _run_checkpoint_summary(
     }
 
 
+def _run_lease_epoch(checkpoint: Mapping[str, Any]) -> int:
+    epoch = 1
+    for row in checkpoint.get("lifecycle_history") or []:
+        if (
+            isinstance(row, Mapping)
+            and row.get("event") in {"RUN_INITIALIZED", "RUN_RESTARTED"}
+            and isinstance(row.get("checkpoint_version"), int)
+        ):
+            epoch = max(epoch, row["checkpoint_version"])
+    return epoch
+
+
 def recover_expired_stage_leases(
     store: Any,
     tenant_id: str,
@@ -356,7 +375,7 @@ def recover_expired_stage_leases(
     """
     for method in (
         "list_stage_leases",
-        "reclaim_expired_stage",
+        "recover_expired_stage",
         "mark_interrupted",
         "list_runs",
         "load_latest",
@@ -404,7 +423,10 @@ def recover_expired_stage_leases(
         idempotent = True
         error_reason = None
         current = dict(row)
-        runs_marked = 0
+        lease_created = False
+        checkpoint_created = False
+        healed_partial = False
+        storage_atomicity = None
         for attempt_number in range(2):
             current = _reload_lease(store, tenant, run_id, lease_id, timestamp) or current
             run_latest = store.load_latest(run_id, tenant)
@@ -412,126 +434,126 @@ def recover_expired_stage_leases(
                 action = "skipped_retired"
                 error_reason = "run_retired"
                 break
-            if current["status"] == "ACTIVE":
-                if not current.get("expired"):
+            current_status = current["status"]
+            if current_status not in {"ACTIVE", "RECOVERY_REQUIRED"}:
+                action = "skipped_terminal_lease"
+                error_reason = f"lease_status_{current_status}"
+                break
+            if current_status == "ACTIVE" and not current.get("expired"):
+                action = "skipped_not_expired"
+                error_reason = "lease_not_expired"
+                break
+            try:
+                result = store.recover_expired_stage(
+                    run_id,
+                    tenant,
+                    lease_id,
+                    recovery_owner=owner,
+                    expected_lease_version=current["lease_version"],
+                    expected_checkpoint_version=run_latest["checkpoint_version"],
+                    expected_lease_epoch=_run_lease_epoch(run_latest),
+                    expected_engine_run_revision=run_latest[
+                        "engine_run_revision"
+                    ],
+                    recorded_at=timestamp,
+                )
+            except (
+                StageLeaseConflict,
+                CognitiveRunConflict,
+                StageLeaseExpired,
+                CognitiveRunRetired,
+            ) as exc:
+                reason = str(exc)
+                if reason in {
+                    "stage_lease_epoch_stale",
+                    "stage_lease_engine_revision_stale",
+                }:
+                    action = "skipped_stale_epoch"
+                    error_reason = reason
+                    break
+                if reason in {
+                    "stage_lease_reconciled",
+                    "stage_lease_superseded",
+                }:
+                    refreshed = _reload_lease(
+                        store, tenant, run_id, lease_id, timestamp
+                    )
+                    if refreshed is not None:
+                        current = dict(refreshed)
+                    if reason == "stage_lease_superseded":
+                        action = "skipped_superseded"
+                        error_reason = "lease_superseded"
+                    else:
+                        action = "skipped_reconciled"
+                        error_reason = "lease_reconciled"
+                    break
+                refreshed = _reload_lease(store, tenant, run_id, lease_id, timestamp)
+                checkpoint = store.load_latest(run_id, tenant)
+                if checkpoint["lifecycle_state"] == "RETIRED":
+                    action = "skipped_retired"
+                    error_reason = "run_retired"
+                    break
+                if refreshed is not None and refreshed.get("reconciled"):
+                    current = dict(refreshed)
+                    action = "skipped_reconciled"
+                    error_reason = "lease_reconciled"
+                    break
+                if (
+                    refreshed is not None
+                    and refreshed["status"] == "RECOVERY_REQUIRED"
+                    and checkpoint["lifecycle_state"] == "RECOVERY_REQUIRED"
+                ):
+                    current = dict(refreshed)
+                    action = "already_recovery_required"
+                    break
+                if (
+                    refreshed is not None
+                    and refreshed["status"] == "ACTIVE"
+                    and not refreshed.get("expired")
+                ):
+                    current = dict(refreshed)
                     action = "skipped_not_expired"
                     error_reason = "lease_not_expired"
                     break
-                try:
-                    result = store.reclaim_expired_stage(
-                        run_id,
-                        tenant,
-                        lease_id,
-                        recovery_owner=owner,
-                        expected_lease_version=current["lease_version"],
-                        recorded_at=timestamp,
-                    )
-                    action = "reclaimed"
-                    idempotent = bool(result.get("idempotent_replay"))
-                    runs_marked = 1
-                    current = dict(result["lease"])
-                    current["lease_version"] = result["lease"]["lease_version"]
-                    break
-                except (
-                    StageLeaseConflict,
-                    CognitiveRunConflict,
-                    StageLeaseExpired,
-                    CognitiveRunRetired,
+                if (
+                    refreshed is not None
+                    and refreshed["status"] in {"COMPLETED", "ABANDONED"}
                 ):
-                    refreshed = _reload_lease(store, tenant, run_id, lease_id, timestamp)
-                    checkpoint = store.load_latest(run_id, tenant)
-                    if checkpoint["lifecycle_state"] == "RETIRED":
-                        action = "skipped_retired"
-                        error_reason = "run_retired"
-                        break
-                    if refreshed is not None and refreshed["status"] == "RECOVERY_REQUIRED":
-                        current = dict(refreshed)
-                        if checkpoint["lifecycle_state"] == "RECOVERY_REQUIRED":
-                            action = "already_recovery_required"
-                        elif checkpoint["lifecycle_state"] == "RETIRED":
-                            action = "skipped_retired"
-                            error_reason = "run_retired"
-                        else:
-                            try:
-                                store.mark_interrupted(
-                                    run_id,
-                                    tenant,
-                                    checkpoint["checkpoint_version"],
-                                    stage=stage,
-                                    reason="stage_lease_expired",
-                                    recovery_owner=owner,
-                                    evidence_ref=(
-                                        f"stage_lease:{lease_id}:"
-                                        f"v{current['lease_version']}"
-                                    ),
-                                    recorded_at=timestamp,
-                                )
-                                action = "run_recovery_recorded"
-                                runs_marked = 1
-                            except CognitiveRunConflict:
-                                refreshed_cp = store.load_latest(run_id, tenant)
-                                if (
-                                    refreshed_cp["lifecycle_state"]
-                                    != "RECOVERY_REQUIRED"
-                                ):
-                                    raise
-                                action = "already_recovery_required"
-                        break
-                    if refreshed is not None and refreshed.get("reconciled"):
-                        current = dict(refreshed)
-                        action = "skipped_reconciled"
-                        error_reason = "lease_reconciled"
-                        break
-                    if (
-                        refreshed is not None
-                        and refreshed["status"] == "ACTIVE"
-                        and not refreshed.get("expired")
-                    ):
-                        current = dict(refreshed)
-                        action = "skipped_not_expired"
-                        error_reason = "lease_not_expired"
-                        break
-                    if attempt_number == 1:
-                        raise
-                    if checkpoint["lifecycle_state"] == "RECOVERY_REQUIRED":
-                        action = "already_recovery_required"
-                        break
-            elif current["status"] == "RECOVERY_REQUIRED":
-                checkpoint = store.load_latest(run_id, tenant)
-                if checkpoint["lifecycle_state"] == "RECOVERY_REQUIRED":
-                    action = "already_recovery_required"
-                elif checkpoint["lifecycle_state"] == "RETIRED":
-                    action = "skipped_retired"
-                    error_reason = "run_retired"
-                else:
-                    try:
-                        store.mark_interrupted(
-                            run_id,
-                            tenant,
-                            checkpoint["checkpoint_version"],
-                            stage=stage,
-                            reason="stage_lease_expired",
-                            recovery_owner=owner,
-                            evidence_ref=(
-                                f"stage_lease:{lease_id}:v{current['lease_version']}"
-                            ),
-                            recorded_at=timestamp,
-                        )
-                        action = "run_recovery_recorded"
-                        runs_marked = 1
-                    except CognitiveRunConflict:
-                        refreshed_cp = store.load_latest(run_id, tenant)
-                        if refreshed_cp["lifecycle_state"] != "RECOVERY_REQUIRED":
-                            raise
-                        action = "already_recovery_required"
+                    current = dict(refreshed)
+                    action = "skipped_terminal_lease"
+                    error_reason = f"lease_status_{refreshed['status']}"
+                    break
+                if attempt_number == 1:
+                    raise
+                continue
+            except (CognitiveRunNotFound, StageLeaseNotFound) as exc:
+                action = "skipped_not_found"
+                error_reason = str(exc)
                 break
+            except CognitiveRunStoreError as exc:
+                if isinstance(
+                    exc, (CognitiveRunStorageError, CognitiveRunStorageUnavailable)
+                ):
+                    raise
+                action = "skipped_store_rejected"
+                error_reason = str(exc)
+                break
+            current = dict(result["lease"])
+            lease_created = bool(result.get("lease_created"))
+            checkpoint_created = bool(result.get("checkpoint_created"))
+            healed_partial = bool(result.get("healed_partial_recovery"))
+            storage_atomicity = result.get("storage_atomicity")
+            if lease_created:
+                action = "reclaimed"
+                idempotent = False
+            elif checkpoint_created:
+                action = "run_recovery_recorded"
+                idempotent = False
             else:
-                action = "skipped_terminal_lease"
-                error_reason = f"lease_status_{current['status']}"
-                break
+                action = "already_recovery_required"
+            break
         if action == "reclaimed":
             reclaimed_count += 1
-            idempotent = False
         elif action in {"already_recovery_required", "run_recovery_recorded"}:
             already_count += 1
         else:
@@ -548,6 +570,10 @@ def recover_expired_stage_leases(
             "lease_version": current["lease_version"],
             "action": action,
             "idempotent": idempotent,
+            "lease_created": lease_created,
+            "checkpoint_created": checkpoint_created,
+            "healed_partial_recovery": healed_partial,
+            "storage_atomicity": storage_atomicity,
             "run_checkpoint": checkpoint_summary,
             "recovery_owner": owner,
             "skipped_reason": error_reason,
@@ -644,6 +670,7 @@ def recover_expired_stage_leases(
         "actions": actions,
         "abandoned_provisional_runs": abandoned_runs,
         "released_orphan_stage_claims": released_orphan_claims,
+        "atomic_lease_recovery_operation": True,
         "reconciliation_performed": False,
         "stage_replay_performed": False,
         "automatic_supervision": False,

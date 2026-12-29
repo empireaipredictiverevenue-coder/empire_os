@@ -56,6 +56,24 @@ _OPERATIONS: dict[str, tuple[str, tuple[str, ...], frozenset[str]]] = {
         ("p_tenant_id", "p_cognitive_run_id"),
         frozenset(),
     ),
+    "recover_expired_stage_lease": (
+        "select public.athena_recover_expired_cognitive_stage_lease("
+        "%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb)",
+        (
+            "p_tenant_id",
+            "p_cognitive_run_id",
+            "p_lease_id",
+            "p_recovery_owner",
+            "p_expected_lease_version",
+            "p_expected_checkpoint_version",
+            "p_expected_lease_epoch",
+            "p_expected_engine_run_revision",
+            "p_recorded_at",
+            "p_event",
+            "p_checkpoint",
+        ),
+        frozenset({"p_event", "p_checkpoint"}),
+    ),
 }
 
 _SAFE_REASONS = frozenset({
@@ -73,6 +91,16 @@ _SAFE_REASONS = frozenset({
     "stage_lease_conflict",
     "stale_stage_lease_version",
     "stage_lease_previous_digest_mismatch",
+    "stage_lease_not_expired",
+    "stage_lease_not_active",
+    "stage_lease_epoch_stale",
+    "stage_lease_engine_revision_stale",
+    "stage_lease_fencing_mismatch",
+    "stage_lease_recovery_invalid",
+    "stage_lease_reconciled",
+    "stage_lease_superseded",
+    "cognitive_run_retired",
+    "interrupted_stage_already_completed",
 })
 
 
@@ -140,8 +168,15 @@ class AthenaEmpireDbTransport:
         for key in keys:
             value = supplied[key]
             if key in json_keys:
-                value = json.dumps(
-                    value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+                value = (
+                    None
+                    if value is None
+                    else json.dumps(
+                        value,
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        ensure_ascii=False,
+                    )
                 )
             values.append(value)
         try:
@@ -173,9 +208,9 @@ class AthenaEmpireDbTransport:
                 ) from exc
             if sqlstate in {"40001", "40P01"}:
                 raise AthenaPersistenceRequestError(
-                    "stale_checkpoint_version"
-                    if name != "append_stage_lease_event"
-                    else "stale_stage_lease_version"
+                    "stale_stage_lease_version"
+                    if name in {"append_stage_lease_event", "recover_expired_stage_lease"}
+                    else "stale_checkpoint_version"
                 ) from exc
             if sqlstate == "23505":
                 raise AthenaPersistenceRequestError(

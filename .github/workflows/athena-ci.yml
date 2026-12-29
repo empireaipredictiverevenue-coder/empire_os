@@ -50,6 +50,7 @@ jobs:
           tests/test_athena_persistent_lifecycle.py
           tests/test_athena_canonical_persistence.py
           tests/test_athena_stage_recovery_integration.py
+          tests/test_athena_atomic_stage_recovery.py
           tests/test_intelligence_router.py
           tests/test_model_router_health_fallback.py
           tests/test_llm_gateway_fallback.py
