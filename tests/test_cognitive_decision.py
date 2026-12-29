@@ -713,12 +713,21 @@ def test_agentos_candidate_readback_is_visible_but_never_satisfies_verification(
         "schema_version": "empire.athena.agentos_candidate_evidence.v1",
         "status": "UNAUTHENTICATED_CANDIDATE_READBACK",
         "source_owner": "AgentOS.DepartmentWorkQueue",
-        "candidate": {"candidate_gate_reported_passed": True},
+        "tenant_id": "tenant-alpha",
+        "candidate": {
+            "proposal_branch": "proposal/athena-test",
+            "base_branch": "integration",
+            "allowed_paths": ["empire_os/cognitive_planner.py"],
+            "required_tests": ["tests/test_cognitive_planner.py"],
+            "candidate_gate_reported_passed": True,
+        },
         "trust": {
             "candidate_gate_authenticity_verified": False,
             "worker_identity_verified": False,
             "warden_authorization_verified": False,
             "founder_release_verified": False,
+            "production_promotion_allowed": False,
+            "learning_acceptance_allowed": False,
         },
         "execution_authority": "none",
     }
