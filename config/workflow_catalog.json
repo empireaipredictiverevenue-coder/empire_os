@@ -17,32 +17,32 @@
         "baseline_data"
       ],
       "steps": [
-        [
-          "scope",
-          "Confirm business objectives, scope, data boundaries and decision owners.",
-          "read"
-        ],
-        [
-          "discover",
-          "Map processes, pain points, costs, risks and customer journeys.",
-          "compute"
-        ],
-        [
-          "quantify",
-          "Model value, implementation cost, risk and payback with assumptions.",
-          "compute"
-        ],
-        [
-          "prioritise",
-          "Rank opportunities by value, feasibility, risk and time-to-value.",
-          "compute"
-        ],
-        [
-          "present",
-          "Deliver findings and obtain customer decision.",
-          "external",
-          true
-        ]
+        {
+          "id": "scope",
+          "action": "Confirm business objectives, scope, data boundaries and decision owners.",
+          "side_effect": "read"
+        },
+        {
+          "id": "discover",
+          "action": "Map processes, pain points, costs, risks and customer journeys.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "quantify",
+          "action": "Model value, implementation cost, risk and payback with assumptions.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "prioritise",
+          "action": "Rank opportunities by value, feasibility, risk and time-to-value.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "present",
+          "action": "Deliver findings and obtain customer decision.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
       ],
       "acceptance_criteria": [
         "Baseline and assumptions documented",
@@ -69,33 +69,33 @@
         "success_metrics"
       ],
       "steps": [
-        [
-          "design",
-          "Define pilot scope, baseline, metrics, rollback and human oversight.",
-          "compute"
-        ],
-        [
-          "approve",
-          "Obtain customer approval for data, access and pilot execution.",
-          "external",
-          true
-        ],
-        [
-          "implement",
-          "Configure the bounded workflow in a test environment.",
-          "write"
-        ],
-        [
-          "evaluate",
-          "Compare pilot outcomes against baseline and safety criteria.",
-          "compute"
-        ],
-        [
-          "recommend",
-          "Present measured outcome and implementation decision.",
-          "external",
-          true
-        ]
+        {
+          "id": "design",
+          "action": "Define pilot scope, baseline, metrics, rollback and human oversight.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "approve",
+          "action": "Obtain customer approval for data, access and pilot execution.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "implement",
+          "action": "Configure the bounded workflow in a test environment.",
+          "side_effect": "write"
+        },
+        {
+          "id": "evaluate",
+          "action": "Compare pilot outcomes against baseline and safety criteria.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "recommend",
+          "action": "Present measured outcome and implementation decision.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
       ],
       "acceptance_criteria": [
         "Pilot is bounded and reversible",
@@ -122,33 +122,33 @@
         "commercial_baseline"
       ],
       "steps": [
-        [
-          "measure",
-          "Collect tenant-scoped performance and adoption metrics.",
-          "read"
-        ],
-        [
-          "diagnose",
-          "Identify reliability, value and adoption gaps.",
-          "compute"
-        ],
-        [
-          "improve",
-          "Propose prioritised workflow or capability changes.",
-          "compute"
-        ],
-        [
-          "approve",
-          "Obtain approval for any billable or production changes.",
-          "external",
-          true
-        ],
-        [
-          "report",
-          "Deliver a verified performance and value report.",
-          "external",
-          true
-        ]
+        {
+          "id": "measure",
+          "action": "Collect tenant-scoped performance and adoption metrics.",
+          "side_effect": "read"
+        },
+        {
+          "id": "diagnose",
+          "action": "Identify reliability, value and adoption gaps.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "improve",
+          "action": "Propose prioritised workflow or capability changes.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "approve",
+          "action": "Obtain approval for any billable or production changes.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "report",
+          "action": "Deliver a verified performance and value report.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
       ],
       "acceptance_criteria": [
         "Metrics have provenance",
@@ -174,31 +174,31 @@
         "time_horizon"
       ],
       "steps": [
-        [
-          "decompose",
-          "Translate question into testable research questions.",
-          "compute"
-        ],
-        [
-          "gather",
-          "Collect primary and secondary evidence with provenance.",
-          "read"
-        ],
-        [
-          "analyse",
-          "Assess buyer pain, market structure, competitors and uncertainty.",
-          "compute"
-        ],
-        [
-          "validate",
-          "Triangulate important claims and identify evidence gaps.",
-          "compute"
-        ],
-        [
-          "brief",
-          "Produce a sourced decision brief.",
-          "write"
-        ]
+        {
+          "id": "decompose",
+          "action": "Translate question into testable research questions.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "gather",
+          "action": "Collect primary and secondary evidence with provenance.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Assess buyer pain, market structure, competitors and uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "validate",
+          "action": "Triangulate important claims and identify evidence gaps.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "brief",
+          "action": "Produce a sourced decision brief.",
+          "side_effect": "write"
+        }
       ],
       "acceptance_criteria": [
         "Claims trace to sources",
@@ -224,37 +224,37 @@
         "funnel_baseline"
       ],
       "steps": [
-        [
-          "research",
-          "Validate customer pain, buyer behaviour and alternatives.",
-          "read"
-        ],
-        [
-          "position",
-          "Develop segment-specific positioning and offer hypotheses.",
-          "compute"
-        ],
-        [
-          "instrument",
-          "Define funnel events, attribution and baseline metrics.",
-          "write"
-        ],
-        [
-          "experiment",
-          "Design controlled tests and pre-register success criteria.",
-          "compute"
-        ],
-        [
-          "launch",
-          "Launch approved campaign or external communication.",
-          "external",
-          true
-        ],
-        [
-          "optimise",
-          "Evaluate conversion, CAC, retention and gross-profit impact.",
-          "compute"
-        ]
+        {
+          "id": "research",
+          "action": "Validate customer pain, buyer behaviour and alternatives.",
+          "side_effect": "read"
+        },
+        {
+          "id": "position",
+          "action": "Develop segment-specific positioning and offer hypotheses.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "instrument",
+          "action": "Define funnel events, attribution and baseline metrics.",
+          "side_effect": "write"
+        },
+        {
+          "id": "experiment",
+          "action": "Design controlled tests and pre-register success criteria.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "launch",
+          "action": "Launch approved campaign or external communication.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "optimise",
+          "action": "Evaluate conversion, CAC, retention and gross-profit impact.",
+          "side_effect": "compute"
+        }
       ],
       "acceptance_criteria": [
         "Pain point supported by evidence",
@@ -281,32 +281,32 @@
         "variants"
       ],
       "steps": [
-        [
-          "pre_register",
-          "Record hypothesis, primary metric, sample plan and guardrails.",
-          "write"
-        ],
-        [
-          "validate",
-          "Check variants and instrumentation before exposure.",
-          "compute"
-        ],
-        [
-          "approve",
-          "Obtain campaign and spend approval where required.",
-          "external",
-          true
-        ],
-        [
-          "analyse",
-          "Evaluate results and uncertainty without peeking-driven claims.",
-          "compute"
-        ],
-        [
-          "recommend",
-          "Recommend retain, reject or replicate.",
-          "write"
-        ]
+        {
+          "id": "pre_register",
+          "action": "Record hypothesis, primary metric, sample plan and guardrails.",
+          "side_effect": "write"
+        },
+        {
+          "id": "validate",
+          "action": "Check variants and instrumentation before exposure.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "approve",
+          "action": "Obtain campaign and spend approval where required.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "analyse",
+          "action": "Evaluate results and uncertainty without peeking-driven claims.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "recommend",
+          "action": "Recommend retain, reject or replicate.",
+          "side_effect": "write"
+        }
       ],
       "acceptance_criteria": [
         "Experiment has control and defined metric",
@@ -331,31 +331,31 @@
         "source_constraints"
       ],
       "steps": [
-        [
-          "decompose",
-          "Generate falsifiable subquestions and search plan.",
-          "compute"
-        ],
-        [
-          "retrieve",
-          "Gather sources and record metadata and provenance.",
-          "read"
-        ],
-        [
-          "synthesise",
-          "Compare evidence, claims, methods and limitations.",
-          "compute"
-        ],
-        [
-          "verify",
-          "Check key claims against independent sources or replication.",
-          "compute"
-        ],
-        [
-          "publish",
-          "Produce a cited research artifact.",
-          "write"
-        ]
+        {
+          "id": "decompose",
+          "action": "Generate falsifiable subquestions and search plan.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "retrieve",
+          "action": "Gather sources and record metadata and provenance.",
+          "side_effect": "read"
+        },
+        {
+          "id": "synthesise",
+          "action": "Compare evidence, claims, methods and limitations.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check key claims against independent sources or replication.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "publish",
+          "action": "Produce a cited research artifact.",
+          "side_effect": "write"
+        }
       ],
       "acceptance_criteria": [
         "Source references resolve",
@@ -382,37 +382,37 @@
         "metrics"
       ],
       "steps": [
-        [
-          "freeze",
-          "Record code, data, model, config, seed and budget.",
-          "write"
-        ],
-        [
-          "baseline",
-          "Run baseline under fixed evaluation conditions.",
-          "compute"
-        ],
-        [
-          "intervene",
-          "Change one declared variable in an isolated experiment branch.",
-          "write"
-        ],
-        [
-          "run",
-          "Execute within approved compute and time budgets.",
-          "compute"
-        ],
-        [
-          "compare",
-          "Compare against baseline and held-out evaluation.",
-          "compute"
-        ],
-        [
-          "review",
-          "Submit findings for independent review and approval.",
-          "external",
-          true
-        ]
+        {
+          "id": "freeze",
+          "action": "Record code, data, model, config, seed and budget.",
+          "side_effect": "write"
+        },
+        {
+          "id": "baseline",
+          "action": "Run baseline under fixed evaluation conditions.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "intervene",
+          "action": "Change one declared variable in an isolated experiment branch.",
+          "side_effect": "write"
+        },
+        {
+          "id": "run",
+          "action": "Execute within approved compute and time budgets.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "compare",
+          "action": "Compare against baseline and held-out evaluation.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "review",
+          "action": "Submit findings for independent review and approval.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
       ],
       "acceptance_criteria": [
         "Baseline reproducible",
@@ -440,37 +440,37 @@
         "acceptance_tests"
       ],
       "steps": [
-        [
-          "retrieve",
-          "Inspect repository instructions, architecture, ownership and existing changes.",
-          "read"
-        ],
-        [
-          "impact",
-          "Map affected components, interfaces and rollback path.",
-          "compute"
-        ],
-        [
-          "implement",
-          "Make the smallest scoped change on an isolated branch.",
-          "write"
-        ],
-        [
-          "test",
-          "Run focused tests, regression checks and security checks.",
-          "compute"
-        ],
-        [
-          "review",
-          "Compare implementation with requirements and inspect diff.",
-          "compute"
-        ],
-        [
-          "release",
-          "Deploy or merge only after explicit approval.",
-          "external",
-          true
-        ]
+        {
+          "id": "retrieve",
+          "action": "Inspect repository instructions, architecture, ownership and existing changes.",
+          "side_effect": "read"
+        },
+        {
+          "id": "impact",
+          "action": "Map affected components, interfaces and rollback path.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "implement",
+          "action": "Make the smallest scoped change on an isolated branch.",
+          "side_effect": "write"
+        },
+        {
+          "id": "test",
+          "action": "Run focused tests, regression checks and security checks.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "review",
+          "action": "Compare implementation with requirements and inspect diff.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "release",
+          "action": "Deploy or merge only after explicit approval.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
       ],
       "acceptance_criteria": [
         "Requirements traced to changed code",
@@ -497,37 +497,37 @@
         "threat_context"
       ],
       "steps": [
-        [
-          "scope",
-          "Confirm authorised scope and exclusions.",
-          "read"
-        ],
-        [
-          "model",
-          "Identify assets, trust boundaries and threat paths.",
-          "compute"
-        ],
-        [
-          "scan",
-          "Run approved read-only analysis.",
-          "compute"
-        ],
-        [
-          "triage",
-          "Validate findings, exploitability and impact.",
-          "compute"
-        ],
-        [
-          "remediate",
-          "Propose minimal fix and test plan.",
-          "write"
-        ],
-        [
-          "verify",
-          "Independently verify remediation; production changes require approval.",
-          "external",
-          true
-        ]
+        {
+          "id": "scope",
+          "action": "Confirm authorised scope and exclusions.",
+          "side_effect": "read"
+        },
+        {
+          "id": "model",
+          "action": "Identify assets, trust boundaries and threat paths.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "scan",
+          "action": "Run approved read-only analysis.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "triage",
+          "action": "Validate findings, exploitability and impact.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "remediate",
+          "action": "Propose minimal fix and test plan.",
+          "side_effect": "write"
+        },
+        {
+          "id": "verify",
+          "action": "Independently verify remediation; production changes require approval.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
       ],
       "acceptance_criteria": [
         "Scope is authorised",
@@ -553,37 +553,37 @@
         "consent_context"
       ],
       "steps": [
-        [
-          "qualify",
-          "Assess fit, need, authority, urgency and consent.",
-          "compute"
-        ],
-        [
-          "discover",
-          "Capture business outcome, constraints and decision process.",
-          "read"
-        ],
-        [
-          "match",
-          "Match need to verified offer and delivery capability.",
-          "compute"
-        ],
-        [
-          "draft",
-          "Prepare proposal and next-step recommendation.",
-          "write"
-        ],
-        [
-          "contact",
-          "Send approved communication or schedule approved follow-up.",
-          "external",
-          true
-        ],
-        [
-          "record",
-          "Update outcome and evidence in the authorised CRM.",
-          "write"
-        ]
+        {
+          "id": "qualify",
+          "action": "Assess fit, need, authority, urgency and consent.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "discover",
+          "action": "Capture business outcome, constraints and decision process.",
+          "side_effect": "read"
+        },
+        {
+          "id": "match",
+          "action": "Match need to verified offer and delivery capability.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "draft",
+          "action": "Prepare proposal and next-step recommendation.",
+          "side_effect": "write"
+        },
+        {
+          "id": "contact",
+          "action": "Send approved communication or schedule approved follow-up.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "record",
+          "action": "Update outcome and evidence in the authorised CRM.",
+          "side_effect": "write"
+        }
       ],
       "acceptance_criteria": [
         "Qualification evidence present",
@@ -610,37 +610,37 @@
         "buyer_or_tenant"
       ],
       "steps": [
-        [
-          "source_check",
-          "Verify source rights, permitted use and freshness.",
-          "read"
-        ],
-        [
-          "acquire",
-          "Collect only fields required for the declared purpose.",
-          "read"
-        ],
-        [
-          "validate",
-          "Normalise, deduplicate and verify records.",
-          "compute"
-        ],
-        [
-          "qualify",
-          "Score against explicit criteria and record reasons.",
-          "compute"
-        ],
-        [
-          "route",
-          "Queue records for authorised human or downstream review.",
-          "write"
-        ],
-        [
-          "deliver",
-          "Transmit or bill only with buyer, consent and policy approval.",
-          "external",
-          true
-        ]
+        {
+          "id": "source_check",
+          "action": "Verify source rights, permitted use and freshness.",
+          "side_effect": "read"
+        },
+        {
+          "id": "acquire",
+          "action": "Collect only fields required for the declared purpose.",
+          "side_effect": "read"
+        },
+        {
+          "id": "validate",
+          "action": "Normalise, deduplicate and verify records.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "qualify",
+          "action": "Score against explicit criteria and record reasons.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "route",
+          "action": "Queue records for authorised human or downstream review.",
+          "side_effect": "write"
+        },
+        {
+          "id": "deliver",
+          "action": "Transmit or bill only with buyer, consent and policy approval.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
       ],
       "acceptance_criteria": [
         "Source provenance retained",
@@ -667,31 +667,31 @@
         "assumptions"
       ],
       "steps": [
-        [
-          "profile",
-          "Check completeness, leakage, outliers and freshness.",
-          "compute"
-        ],
-        [
-          "baseline",
-          "Establish naive and incumbent baselines.",
-          "compute"
-        ],
-        [
-          "model",
-          "Generate forecast and scenario ranges.",
-          "compute"
-        ],
-        [
-          "backtest",
-          "Evaluate historical performance and calibration.",
-          "compute"
-        ],
-        [
-          "report",
-          "Publish forecast with limitations and decision context.",
-          "write"
-        ]
+        {
+          "id": "profile",
+          "action": "Check completeness, leakage, outliers and freshness.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "baseline",
+          "action": "Establish naive and incumbent baselines.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "model",
+          "action": "Generate forecast and scenario ranges.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "backtest",
+          "action": "Evaluate historical performance and calibration.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "report",
+          "action": "Publish forecast with limitations and decision context.",
+          "side_effect": "write"
+        }
       ],
       "acceptance_criteria": [
         "Baseline comparison included",
@@ -717,32 +717,32 @@
         "claims_evidence"
       ],
       "steps": [
-        [
-          "brief",
-          "Confirm audience, objective, channel and constraints.",
-          "read"
-        ],
-        [
-          "research",
-          "Validate claims and customer language.",
-          "read"
-        ],
-        [
-          "draft",
-          "Create content variants and source references.",
-          "compute"
-        ],
-        [
-          "review",
-          "Check factual, brand, legal and accessibility requirements.",
-          "compute"
-        ],
-        [
-          "publish",
-          "Publish only with explicit approval.",
-          "external",
-          true
-        ]
+        {
+          "id": "brief",
+          "action": "Confirm audience, objective, channel and constraints.",
+          "side_effect": "read"
+        },
+        {
+          "id": "research",
+          "action": "Validate claims and customer language.",
+          "side_effect": "read"
+        },
+        {
+          "id": "draft",
+          "action": "Create content variants and source references.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "review",
+          "action": "Check factual, brand, legal and accessibility requirements.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "publish",
+          "action": "Publish only with explicit approval.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
       ],
       "acceptance_criteria": [
         "Claims substantiated",
@@ -767,31 +767,31 @@
         "decision_question"
       ],
       "steps": [
-        [
-          "reconcile",
-          "Check data completeness and reconcile totals.",
-          "read"
-        ],
-        [
-          "analyse",
-          "Calculate margins, cash flow and unit economics.",
-          "compute"
-        ],
-        [
-          "scenario",
-          "Model sensitivities and downside cases.",
-          "compute"
-        ],
-        [
-          "review",
-          "Identify assumptions, risks and anomalies.",
-          "compute"
-        ],
-        [
-          "report",
-          "Deliver decision-support report; no funds movement.",
-          "write"
-        ]
+        {
+          "id": "reconcile",
+          "action": "Check data completeness and reconcile totals.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Calculate margins, cash flow and unit economics.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "scenario",
+          "action": "Model sensitivities and downside cases.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "review",
+          "action": "Identify assumptions, risks and anomalies.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "report",
+          "action": "Deliver decision-support report; no funds movement.",
+          "side_effect": "write"
+        }
       ],
       "acceptance_criteria": [
         "Source data reconciled",
@@ -816,31 +816,31 @@
         "constraints"
       ],
       "steps": [
-        [
-          "intake",
-          "Clarify task, owner, scope and acceptance criteria.",
-          "read"
-        ],
-        [
-          "plan",
-          "Break work into bounded dependencies and checkpoints.",
-          "compute"
-        ],
-        [
-          "execute",
-          "Perform authorised internal work.",
-          "write"
-        ],
-        [
-          "verify",
-          "Check outcome against acceptance criteria.",
-          "compute"
-        ],
-        [
-          "close",
-          "Record evidence, unresolved risks and handoff.",
-          "write"
-        ]
+        {
+          "id": "intake",
+          "action": "Clarify task, owner, scope and acceptance criteria.",
+          "side_effect": "read"
+        },
+        {
+          "id": "plan",
+          "action": "Break work into bounded dependencies and checkpoints.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "execute",
+          "action": "Perform authorised internal work.",
+          "side_effect": "write"
+        },
+        {
+          "id": "verify",
+          "action": "Check outcome against acceptance criteria.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "close",
+          "action": "Record evidence, unresolved risks and handoff.",
+          "side_effect": "write"
+        }
       ],
       "acceptance_criteria": [
         "Single accountable owner",
@@ -865,31 +865,31 @@
         "constraints"
       ],
       "steps": [
-        [
-          "decompose",
-          "Break objective into bounded work packages.",
-          "compute"
-        ],
-        [
-          "assign",
-          "Assign each package to one accountable agent.",
-          "write"
-        ],
-        [
-          "monitor",
-          "Track dependencies, evidence and blockers.",
-          "read"
-        ],
-        [
-          "reconcile",
-          "Resolve conflicts and surface specialist disagreements.",
-          "compute"
-        ],
-        [
-          "handoff",
-          "Return integrated result with provenance and outstanding decisions.",
-          "write"
-        ]
+        {
+          "id": "decompose",
+          "action": "Break objective into bounded work packages.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "assign",
+          "action": "Assign each package to one accountable agent.",
+          "side_effect": "write"
+        },
+        {
+          "id": "monitor",
+          "action": "Track dependencies, evidence and blockers.",
+          "side_effect": "read"
+        },
+        {
+          "id": "reconcile",
+          "action": "Resolve conflicts and surface specialist disagreements.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "handoff",
+          "action": "Return integrated result with provenance and outstanding decisions.",
+          "side_effect": "write"
+        }
       ],
       "acceptance_criteria": [
         "One owner per work package",
@@ -914,26 +914,26 @@
         "source_permissions"
       ],
       "steps": [
-        [
-          "profile",
-          "Inspect schema, nulls, distributions and freshness.",
-          "read"
-        ],
-        [
-          "lineage",
-          "Record source, transformations and permissions.",
-          "compute"
-        ],
-        [
-          "test",
-          "Run quality and integrity checks.",
-          "compute"
-        ],
-        [
-          "report",
-          "Publish issues and permitted remediation recommendations.",
-          "write"
-        ]
+        {
+          "id": "profile",
+          "action": "Inspect schema, nulls, distributions and freshness.",
+          "side_effect": "read"
+        },
+        {
+          "id": "lineage",
+          "action": "Record source, transformations and permissions.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "test",
+          "action": "Run quality and integrity checks.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "report",
+          "action": "Publish issues and permitted remediation recommendations.",
+          "side_effect": "write"
+        }
       ],
       "acceptance_criteria": [
         "Data provenance known",
@@ -958,31 +958,289 @@
         "data_types"
       ],
       "steps": [
-        [
-          "scope",
-          "Identify jurisdiction, data and activity scope.",
-          "read"
-        ],
-        [
-          "map",
-          "Map relevant obligations and internal policies.",
-          "compute"
-        ],
-        [
-          "assess",
-          "Identify gaps, uncertainty and required controls.",
-          "compute"
-        ],
-        [
-          "recommend",
-          "Provide evidence-backed controls and escalation points.",
-          "write"
-        ]
+        {
+          "id": "scope",
+          "action": "Identify jurisdiction, data and activity scope.",
+          "side_effect": "read"
+        },
+        {
+          "id": "map",
+          "action": "Map relevant obligations and internal policies.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "assess",
+          "action": "Identify gaps, uncertainty and required controls.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "recommend",
+          "action": "Provide evidence-backed controls and escalation points.",
+          "side_effect": "write"
+        }
       ],
       "acceptance_criteria": [
         "Jurisdiction and scope explicit",
         "Sources and uncertainty recorded",
         "Specialist legal advice boundary disclosed"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "replication-review",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "research-agent",
+      "objective": "Verify a reported research result independently.",
+      "risk": "medium",
+      "inputs": [
+        "scoped_request",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm scope, permissions and evidence requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Perform domain-specific analysis and record provenance.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check critical findings and identify uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "deliver",
+          "action": "Produce a reviewable evidence-backed artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope and permissions recorded",
+        "Evidence and uncertainty recorded",
+        "Output reviewed against acceptance criteria"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "buyer-matching",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "sales-agent",
+      "objective": "Match verified buyer requirements to qualified assets or opportunities.",
+      "risk": "medium",
+      "inputs": [
+        "scoped_request",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm scope, permissions and evidence requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Perform domain-specific analysis and record provenance.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check critical findings and identify uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "deliver",
+          "action": "Produce a reviewable evidence-backed artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope and permissions recorded",
+        "Evidence and uncertainty recorded",
+        "Output reviewed against acceptance criteria"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "asset-intelligence",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "deep-research",
+      "objective": "Build a provenance-backed property or asset intelligence profile.",
+      "risk": "medium",
+      "inputs": [
+        "scoped_request",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm scope, permissions and evidence requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Perform domain-specific analysis and record provenance.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check critical findings and identify uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "deliver",
+          "action": "Produce a reviewable evidence-backed artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope and permissions recorded",
+        "Evidence and uncertainty recorded",
+        "Output reviewed against acceptance criteria"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "instrument-validation",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "engineering-agent",
+      "objective": "Validate an instrument and its measurement chain.",
+      "risk": "medium",
+      "inputs": [
+        "scoped_request",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm scope, permissions and evidence requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Perform domain-specific analysis and record provenance.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check critical findings and identify uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "deliver",
+          "action": "Produce a reviewable evidence-backed artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope and permissions recorded",
+        "Evidence and uncertainty recorded",
+        "Output reviewed against acceptance criteria"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "simulation-review",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "research-agent",
+      "objective": "Review simulation assumptions, boundaries and results.",
+      "risk": "medium",
+      "inputs": [
+        "scoped_request",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm scope, permissions and evidence requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Perform domain-specific analysis and record provenance.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check critical findings and identify uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "deliver",
+          "action": "Produce a reviewable evidence-backed artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope and permissions recorded",
+        "Evidence and uncertainty recorded",
+        "Output reviewed against acceptance criteria"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "knowledge-curation",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "data-analysis-agent",
+      "objective": "Curate knowledge with provenance, freshness and permissions.",
+      "risk": "medium",
+      "inputs": [
+        "scoped_request",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm scope, permissions and evidence requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Perform domain-specific analysis and record provenance.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check critical findings and identify uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "deliver",
+          "action": "Produce a reviewable evidence-backed artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope and permissions recorded",
+        "Evidence and uncertainty recorded",
+        "Output reviewed against acceptance criteria"
       ],
       "failure_policy": {
         "retry_limit": 1,
