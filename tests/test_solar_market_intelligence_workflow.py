@@ -168,6 +168,7 @@ def test_incomplete_solar_source_run_remains_incomplete_in_brief(tmp_path):
         workflow_loader=lambda _workflow_id: workflow,
         source_snapshot=lambda *args, **kwargs: payload,
         store_factory=lambda: store,
+        policy_authorizer=allow_policy,
     )
     result = adapter.run(country="GB", run_id="solar-market-incomplete")
     assert result["summary"]["latest_run_state"] == "incomplete"
