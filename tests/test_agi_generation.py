@@ -330,3 +330,16 @@ def test_generation_maps_identity_dependency_outage_to_service_unavailable():
     assert error.value.code == "athena_generation_identity_unavailable"
     assert not any(isinstance(event, tuple) and event[0] == "reserved" for event in events)
     assert not any(isinstance(event, tuple) and event[0] == "generated" for event in events)
+
+
+def test_generation_rejects_gateway_receipt_not_bound_to_authorization_audit():
+    service, events = build_service()
+    service.bounded_generate = lambda **_kwargs: {
+        "execution_attempted": True,
+        "authorization_audit_receipt_id": "different-audit-receipt",
+    }
+    with pytest.raises(AgiGenerationError) as error:
+        service.generate(AgiGenerationRequest(prompt="Render status"), None)
+    assert error.value.code == "gateway_execution_receipt_missing_or_unbound"
+    assert any(isinstance(event, tuple) and event[0] == "settled" for event in events)
+    assert not any(isinstance(event, tuple) and event[0] == "released" for event in events)
