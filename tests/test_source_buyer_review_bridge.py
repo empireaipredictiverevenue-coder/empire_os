@@ -1,4 +1,7 @@
+import pytest
+
 import empire_os.source_buyer_review_bridge as bridge
+from empire_os.canonical_data_gateway import DataGatewayUnavailable
 from empire_os.source_buyer_review_bridge import (
     fetch_hot_source_prospect_ids,
 )
@@ -253,3 +256,22 @@ def test_source_review_exact_subset_is_intersected_with_hot_source_ids(monkeypat
     assert result["prospect_ids"] == [P2]
     assert result["selected_hot_prospects"] == 1
     assert captured["prospect_ids"] == [P2]
+
+
+
+def test_source_buyer_bridge_rejects_unavailable_canonical_reads():
+    with pytest.raises(DataGatewayUnavailable):
+        bridge._get(
+            lambda method, path: None,
+            "/rest/v1/prospect_acquisitions",
+            {"select": "prospect_id"},
+        )
+
+
+def test_source_buyer_bridge_rejects_malformed_canonical_rows():
+    with pytest.raises(ValueError, match="invalid row"):
+        bridge._get(
+            lambda method, path: [{"prospect_id": P1}, None],
+            "/rest/v1/prospect_acquisitions",
+            {"select": "prospect_id"},
+        )
