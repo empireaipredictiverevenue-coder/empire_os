@@ -286,6 +286,7 @@ class SolarMarketIntelligenceWorkflow:
             run_result = proof.get("run_result") or {}
             candidate_count = proof.get("candidate_count")
             errors = run_result.get("errors")
+            source_errors = run_result.get("sources_err")
             created_count = proof.get("created_count", 0)
             matched_count = proof.get("matched_count", 0)
             clean_run = (
@@ -294,6 +295,9 @@ class SolarMarketIntelligenceWorkflow:
                 and isinstance(errors, int)
                 and not isinstance(errors, bool)
                 and errors == 0
+                and isinstance(source_errors, int)
+                and not isinstance(source_errors, bool)
+                and source_errors == 0
             )
             checks = {
                 "reported_candidate_count_matches_run_summary": (
