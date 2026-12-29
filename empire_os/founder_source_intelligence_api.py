@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from empire_os.geo_registry import acquisition_markets
 from empire_os.source_intelligence import source_plan
@@ -188,7 +188,10 @@ def build_solar_source_intelligence_snapshot(
 
 def create_founder_source_intelligence_router(
     repo_root: Path | None = None,
+    *,
+    authorizer: Any | None = None,
 ) -> APIRouter:
+    """Create the read-only route; no Founder auth provider means fail closed."""
     root = repo_root or Path(__file__).resolve().parents[1]
     router = APIRouter(
         prefix="/v1/founder-source-intelligence",
@@ -196,7 +199,21 @@ def create_founder_source_intelligence_router(
     )
 
     @router.get("/solar")
-    def solar(country: str = Query(default="GB", min_length=2, max_length=2)):
+    def solar(
+        request: Request,
+        country: str = Query(default="GB", min_length=2, max_length=2),
+    ):
+        if authorizer is None:
+            raise HTTPException(status_code=503, detail="founder_auth_not_configured")
+        authorize = getattr(authorizer, "authorize", None)
+        try:
+            authorized = authorize(request) if callable(authorize) else (
+                authorizer(request) if callable(authorizer) else False
+            )
+        except Exception:
+            raise HTTPException(status_code=503, detail="founder_auth_unavailable") from None
+        if authorized is not True:
+            raise HTTPException(status_code=401, detail="founder_auth_required")
         return build_solar_source_intelligence_snapshot(country, repo_root=root)
 
     return router
