@@ -106,6 +106,10 @@ class WorkflowRun:
     def _now() -> str:
         return datetime.now(timezone.utc).isoformat()
 
+    def _require_active_workflow(self) -> None:
+        if self.workflow.get("status") != "active":
+            raise WorkflowStateError("workflow must be active to execute")
+
     @property
     def current_step(self) -> dict[str, Any] | None:
         return self.workflow["steps"][self.step_index] if self.step_index < len(self.workflow["steps"]) else None
@@ -113,6 +117,7 @@ class WorkflowRun:
     def start(self) -> dict[str, Any]:
         if self.state != RunState.PENDING:
             raise WorkflowStateError("only pending runs can be started")
+        self._require_active_workflow()
         self.state = RunState.RUNNING
         self.updated_at = self._now()
         return self.snapshot()
@@ -120,6 +125,7 @@ class WorkflowRun:
     def begin_step(self) -> dict[str, Any]:
         if self.state != RunState.RUNNING:
             raise WorkflowStateError("run must be running to begin a step")
+        self._require_active_workflow()
         step = self.current_step
         if step is None:
             raise WorkflowStateError("workflow has no remaining steps")
@@ -139,6 +145,7 @@ class WorkflowRun:
         step = self.current_step
         if self.state != RunState.WAITING_APPROVAL or step is None or step["id"] != step_id:
             raise WorkflowStateError("approval does not match the blocked step")
+        self._require_active_workflow()
         if not isinstance(approver, str) or not approver.strip() or not isinstance(reason, str) or not reason.strip():
             raise ValueError("approver and approval reason are required")
         self.approvals[step_id] = {"approved": True, "approver": approver,
@@ -151,6 +158,7 @@ class WorkflowRun:
                       evidence: list[Mapping[str, Any]] | None = None) -> dict[str, Any]:
         if self.state != RunState.RUNNING:
             raise WorkflowStateError("run must be running to complete a step")
+        self._require_active_workflow()
         step = self.current_step
         if step is None or self.step_states[step["id"]] != "running":
             raise WorkflowStateError("current step has not been started")
