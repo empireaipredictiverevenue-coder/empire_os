@@ -62,16 +62,16 @@ def _write_run(root, *, canonical_backend="empiredb", canonical_store="canonical
     log_path = root / "runtime" / "feedback" / "crawler_runs.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     rows = [
-        {"ts": "2026-12-29T20:00:00+00:00", "msg": "crawler_run_start",
+        {"ts": "2026-12-29T20:00:00+00:00", "run_id": "run-fixture-1", "msg": "crawler_run_start",
          "source": "recc_solar", "dry_run": dry_run,
          "canonical_store": canonical_store, "canonical_backend": canonical_backend,
          "max_candidates": 20},
-        {"ts": "2026-12-29T20:00:01+00:00", "msg": event,
+        {"ts": "2026-12-29T20:00:01+00:00", "run_id": "run-fixture-1", "msg": event,
          "source": "recc_solar", "name": "Solar Example Ltd", "prospect_id": "p-1",
          "decision": decision},
     ]
     if complete:
-        rows.append({"ts": "2026-12-29T20:00:02+00:00", "msg": "crawler_run_done",
+        rows.append({"ts": "2026-12-29T20:00:02+00:00", "run_id": "run-fixture-1", "msg": "crawler_run_done",
                      "candidates": reported_candidates, "accepted": accepted, "errors": errors,
                      "sources_ok": 1, "sources_err": 0})
     log_path.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
@@ -87,6 +87,26 @@ def test_latest_source_run_does_not_treat_incomplete_run_as_complete(tmp_path):
     assert proof["available"] is True
     assert proof["completed"] is False
     assert proof["reason"] == "crawler_run_incomplete"
+
+
+def test_legacy_uncorrelated_log_cannot_claim_verified_source_proof(tmp_path):
+    log_path = tmp_path / "runtime" / "feedback" / "crawler_runs.jsonl"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    rows = [
+        {"ts": "2026-12-29T20:00:00+00:00", "msg": "crawler_run_start",
+         "source": "recc_solar", "canonical_store": "canonical_data_gateway",
+         "canonical_backend": "empiredb", "dry_run": False},
+        {"ts": "2026-12-29T20:00:01+00:00", "msg": "prospect_acquired",
+         "source": "recc_solar", "decision": "created", "prospect_id": "p-1"},
+        {"ts": "2026-12-29T20:00:02+00:00", "msg": "crawler_run_done",
+         "candidates": 1, "accepted": 1, "errors": 0, "sources_err": 0},
+    ]
+    log_path.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n")
+    snapshot = build_solar_source_intelligence_snapshot("GB", repo_root=tmp_path)
+    assert snapshot["latest_proof"]["completed"] is True
+    assert snapshot["latest_proof"]["run_identity_verified"] is False
+    assert snapshot["truth"]["verified_source_proof"] is False
+    assert snapshot["truth"]["canonical_write_observed"] is False
 
 
 def test_solar_truth_flags_require_completed_clean_empiredb_write(tmp_path):
@@ -155,12 +175,12 @@ def test_solar_truth_flags_reject_errors_dry_run_and_unknown_dry_run(tmp_path):
     assert dry_run["truth"]["canonical_write_observed"] is False
 
     rows = [
-        {"ts": "2026-12-29T20:00:00+00:00", "msg": "crawler_run_start",
+        {"ts": "2026-12-29T20:00:00+00:00", "run_id": "run-fixture-unknown", "msg": "crawler_run_start",
          "source": "recc_solar", "canonical_store": "canonical_data_gateway",
          "canonical_backend": "empiredb"},
-        {"ts": "2026-12-29T20:00:01+00:00", "msg": "prospect_acquired",
+        {"ts": "2026-12-29T20:00:01+00:00", "run_id": "run-fixture-unknown", "msg": "prospect_acquired",
          "source": "recc_solar", "name": "Solar Example Ltd", "prospect_id": "p-1"},
-        {"ts": "2026-12-29T20:00:02+00:00", "msg": "crawler_run_done",
+        {"ts": "2026-12-29T20:00:02+00:00", "run_id": "run-fixture-unknown", "msg": "crawler_run_done",
          "candidates": 1, "accepted": 1, "errors": 0},
     ]
     log_path.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
