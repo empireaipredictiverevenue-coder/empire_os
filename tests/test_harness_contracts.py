@@ -169,6 +169,27 @@ def test_workflow_snapshot_rejects_malformed_identity_and_state_types(field, val
     with pytest.raises(ValueError, match=message):
         WorkflowRun.from_snapshot(workflow, snapshot)
 
+@pytest.mark.parametrize("field, value, message", [
+    ("step_states", {"research": "pending", "publish": "running"}, "progressed steps beyond step_index"),
+    ("evidence", {"research": [{"ref": "unearned"}]}, "evidence must exist only for completed steps"),
+    ("outputs", {"research": {}}, "outputs must exist for every completed workflow step"),
+    ("failure", {"reason": "", "retryable": "yes", "at": "now"}, "failure record is invalid"),
+])
+def test_workflow_snapshot_rejects_orphaned_or_impossible_records(field, value, message):
+    workflow = sample_workflow()
+    snapshot = WorkflowRun(workflow, "run-orphan-record").snapshot()
+    snapshot[field] = value
+    with pytest.raises(ValueError, match=message):
+        WorkflowRun.from_snapshot(workflow, snapshot)
+
+
+def test_workflow_snapshot_rejects_approval_for_future_step():
+    workflow = sample_workflow()
+    snapshot = WorkflowRun(workflow, "run-future-approval").snapshot()
+    snapshot["approvals"] = {"publish": {"approved": True, "approver": "owner", "reason": "ok", "at": "now"}}
+    with pytest.raises(ValueError, match="future step"):
+        WorkflowRun.from_snapshot(workflow, snapshot)
+
 def test_workflow_snapshot_rejects_approval_on_unprotected_step():
     workflow = sample_workflow()
     run = WorkflowRun(workflow, "run-invalid-approval")
