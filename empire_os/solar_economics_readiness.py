@@ -12,6 +12,8 @@ from pathlib import Path
 from statistics import median
 from typing import Any, Mapping
 
+from empire_os.solar_economics_policy import build_market_economics_proposal
+
 
 OBSERVATION_ROOT = Path(os.getenv(
     "EMPIRE_SOLAR_ECONOMICS_DIR",
@@ -80,6 +82,32 @@ def _median(rows: list[Mapping[str, Any]], key: str) -> float | None:
     return round(float(median(values)), 6) if values else None
 
 
+def _approved_margin_policy(product_code: str | None) -> dict[str, Any] | None:
+    if not product_code:
+        return None
+    proposal = build_market_economics_proposal()
+    market = next(
+        (
+            row for row in proposal.get("markets", [])
+            if str(row.get("product_code") or "") == product_code
+        ),
+        None,
+    )
+    if not isinstance(market, Mapping) or market.get("founder_approved") is not True:
+        return None
+    policy = market.get("margin_policy")
+    if (
+        not isinstance(policy, Mapping)
+        or str(policy.get("state") or "").upper() != "FOUNDER_APPROVED"
+    ):
+        return None
+    return {
+        **dict(policy),
+        "approval_date": proposal.get("founder_approval_date"),
+        "source": "empire_os.solar_economics_policy",
+    }
+
+
 def build_economics_readiness(
     observations: list[Mapping[str, Any]],
     *,
@@ -122,6 +150,16 @@ def build_economics_readiness(
         for row in success
     )
 
+    observed_product_codes = {
+        str(row.get("product_code") or "").strip()
+        for row in matching
+        if str(row.get("product_code") or "").strip()
+    }
+    policy_product_code = product_code
+    if not policy_product_code and len(observed_product_codes) == 1:
+        policy_product_code = next(iter(observed_product_codes))
+    approved_margin_policy = _approved_margin_policy(policy_product_code)
+
     blockers = []
     if not success:
         blockers.append("no_successful_fulfilment_resource_observation")
@@ -129,7 +167,8 @@ def build_economics_readiness(
         blockers.append("cash_allocation_rule_unverified")
     if not acquisition_cost_known:
         blockers.append("acquisition_cost_basis_unverified")
-    blockers.append("founder_margin_policy_unverified")
+    if not approved_margin_policy:
+        blockers.append("founder_margin_policy_unverified")
 
     return {
         "schema_version": "empire.solar-economics-readiness.v1",
@@ -176,7 +215,15 @@ def build_economics_readiness(
             if acquisition_cost_known
             else "UNKNOWN"
         ),
-        "margin_policy_state": "UNKNOWN",
+        "margin_policy_state": (
+            approved_margin_policy["state"]
+            if approved_margin_policy
+            else "UNKNOWN"
+        ),
+        "margin_policy_evidence": approved_margin_policy,
+        "margin_policy_product_code": (
+            policy_product_code if approved_margin_policy else None
+        ),
         "binding_economics_ready": not blockers,
         "readiness_blockers": blockers,
         "cost_inferred_from_resource_usage": False,
