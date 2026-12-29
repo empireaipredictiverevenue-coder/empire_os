@@ -705,6 +705,123 @@
         "risk_assessment",
         "test_report"
       ]
+    },
+    {
+      "id": "gtm-engineering",
+      "version": "1.0.0",
+      "status": "proposed",
+      "domain": "Go-to-market engineering and revenue operations",
+      "owner": "Growth and Commercial Operations",
+      "scope": [
+        "market selection",
+        "ideal customer profile and buyer intelligence",
+        "pain-point validation",
+        "offer and pricing design",
+        "positioning and messaging",
+        "distribution and channel strategy",
+        "acquisition and qualification",
+        "funnel instrumentation and conversion",
+        "onboarding and activation",
+        "retention and expansion",
+        "revenue operations and forecasting",
+        "experimentation and unit economics"
+      ],
+      "knowledge_sources": [
+        "approved public market and competitor evidence",
+        "customer-consented research and interviews",
+        "authorised CRM and funnel events",
+        "approved campaign and channel analytics",
+        "authorised finance and cohort records"
+      ],
+      "ontology": [
+        "market",
+        "category",
+        "segment",
+        "ideal_customer_profile",
+        "buying_committee",
+        "trigger",
+        "intent",
+        "pain_point",
+        "alternative",
+        "offer",
+        "positioning",
+        "channel",
+        "campaign",
+        "lead",
+        "opportunity",
+        "funnel_stage",
+        "conversion",
+        "activation",
+        "retention",
+        "expansion",
+        "revenue",
+        "gross_margin",
+        "customer_acquisition_cost",
+        "payback",
+        "lifetime_value",
+        "experiment"
+      ],
+      "methods": [
+        "market segmentation",
+        "voice-of-customer research",
+        "buyer-behaviour analysis",
+        "offer engineering",
+        "message testing",
+        "channel experiments",
+        "funnel and cohort analysis",
+        "attribution analysis",
+        "unit economics",
+        "revenue forecasting"
+      ],
+      "tools": [],
+      "workflow_refs": [
+        "gtm-opportunity-design",
+        "gtm-funnel-diagnostics",
+        "gtm-experiment-engineering",
+        "gtm-unit-economics-review",
+        "gtm-customer-lifecycle"
+      ],
+      "evaluation": {
+        "metrics": [
+          "qualified_pipeline",
+          "lead_to_opportunity_rate",
+          "win_rate",
+          "sales_cycle",
+          "customer_acquisition_cost",
+          "cac_payback",
+          "gross_margin",
+          "activation_rate",
+          "time_to_value",
+          "retention_rate",
+          "net_revenue_retention",
+          "incremental_gross_profit",
+          "experiment_lift"
+        ]
+      },
+      "governance": {
+        "approval_required_for": [
+          "external_communications",
+          "paid_campaigns",
+          "spending",
+          "pricing_changes",
+          "customer_commitments",
+          "personal_data_processing",
+          "production_changes"
+        ],
+        "tenant_isolation": true,
+        "data_policy": "Use authorised first-party and lawfully processed data. Keep client tenants isolated; no cross-client reuse or model training without lawful basis, contractual authority and explicit authorisation."
+      },
+      "output_contract": [
+        "market_opportunity_register",
+        "icp_and_buyer_model",
+        "validated_pain_point_register",
+        "offer_and_positioning_brief",
+        "channel_and_experiment_plan",
+        "funnel_diagnostic",
+        "unit_economics_model",
+        "lifecycle_and_retention_report",
+        "measured_revenue_outcomes"
+      ]
     }
   ]
 }
