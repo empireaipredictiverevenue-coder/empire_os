@@ -58,3 +58,7 @@ Record hypothesis, segment, intervention, baseline/control, sample and duration 
 
 ## Definition of done
 A GTM system is operational only when target segment, offer, channels, funnel definitions, CRM/event instrumentation, unit economics, owners, experiments, compliance and reporting are tested against real data. A strategy document is not proof of traction.
+
+
+## Canonical Empire OS integration
+GTM Engineering is represented by the `gtm-engineering` harness in the existing `config/harness_catalog.json`, with dedicated opportunity design, funnel diagnostics, experiment engineering, unit-economics review and customer-lifecycle workflows in `config/workflow_catalog.json`. Existing agent mappings are provisional and require owner verification; this does not create a new GTM agent or separate platform.
