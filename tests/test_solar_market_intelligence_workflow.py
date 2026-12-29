@@ -60,7 +60,7 @@ def source_snapshot(_country, *, repo_root):
             "created_count": 1,
             "matched_count": 0,
             "candidates": [{"event": "prospect_acquired", "decision": "created", "name": "Example Solar Ltd"}],
-            "run_result": {"candidates": 1, "accepted": 1, "errors": 0},
+            "run_result": {"candidates": 1, "accepted": 1, "errors": 0, "sources_err": 0},
         },
         "source_provenance": [
             {"source_ref": "internal://source-plan", "source_type": "source_registry", "authority": "EmpireOS"},
