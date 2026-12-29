@@ -126,6 +126,9 @@ class AuthentikAthenaGenerationAuthenticator:
         except InvalidTokenError as exc:
             raise ValueError("athena_generation_bearer_untrusted") from exc
 
+        if claims.get("iss") != self._issuer or claims.get("aud") != self._audience:
+            raise ValueError("athena_generation_issuer_or_audience_mismatch")
+
         subject = claims.get("sub")
         issued_at = claims.get("iat")
         expires_at = claims.get("exp")
