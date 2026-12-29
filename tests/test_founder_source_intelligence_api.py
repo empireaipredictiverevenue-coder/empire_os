@@ -53,6 +53,8 @@ def test_latest_source_run_keeps_canonical_prospects_without_niche(tmp_path):
         "candidates": 1,
         "accepted": 1,
         "errors": 0,
+        "sources_ok": None,
+        "sources_err": None,
     }
 
 
