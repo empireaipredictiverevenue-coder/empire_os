@@ -119,6 +119,7 @@ def test_held_migration_081_executes_and_enforces_session_user_tenant_scope(monk
         from empire_os.harness.empiredb_store import (
             EmpireDbWorkflowRunStore,
             EmpireDbWorkflowRunStoreError,
+            EmpireDbWorkflowRunStoreConflict,
         )
         from empire_os.harness.runtime import WorkflowRun
         from empire_os.solar_market_intelligence_workflow import _load_workflow
@@ -144,10 +145,15 @@ def test_held_migration_081_executes_and_enforces_session_user_tenant_scope(monk
         run.start()
         assert store_a.current_tenant_id() == tenant_a
         assert store_a.save_for_current_tenant(run) == 1
+        previous_updated_at = run.updated_at
+        run.begin_step()
+        assert store_a.save_for_current_tenant(run, expected_updated_at=previous_updated_at) == 2
+        with pytest.raises(EmpireDbWorkflowRunStoreConflict):
+            store_a.save_for_current_tenant(run, expected_updated_at=previous_updated_at)
         loaded = store_a.load_for_current_tenant(run.run_id, workflow)
         assert loaded is not None and loaded.state.value == "running"
         history = store_a.history_for_current_tenant(run.run_id, workflow)
-        assert len(history) == 1 and history[0]["revision"] == 1
+        assert len(history) == 2 and [event["revision"] for event in history] == [1, 2]
 
         store_b_dsn = tenant_dsn("harness_tenant_b")
         monkeypatch.setenv("EMPIRE_HARNESS_DSN", store_b_dsn)
