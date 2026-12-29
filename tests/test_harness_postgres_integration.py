@@ -68,6 +68,19 @@ def sample_workflow(version="1.0.0"):
     }
 
 
+
+def sample_evidence(source_ref):
+    return {
+        "source_ref": source_ref,
+        "source_type": "test_fixture",
+        "retrieved_at": "2026-12-29T00:00:00+00:00",
+        "authority": "synthetic test fixture",
+        "observation": "Deterministic evidence used only by automated tests.",
+        "epistemic_status": "observed",
+        "confidence": 1.0,
+        "limitations": ["Synthetic fixture; not real-world evidence."],
+    }
+
 def tenant_id():
     return "ci-tenant-" + uuid.uuid4().hex
 
@@ -85,7 +98,7 @@ def test_postgres_round_trip_and_state_update(postgres_store):
     run.begin_step()
     run.complete_step(
         output={"verified": True},
-        evidence=[{"ref": "integration-test"}],
+        evidence=[sample_evidence("integration-test")],
     )
     postgres_store.save(tenant, run, expected_updated_at=last_read)
 
