@@ -129,6 +129,10 @@ class PostgresWorkflowRunStore:
                 snapshot = raw
             if not isinstance(snapshot, Mapping):
                 raise WorkflowRunPersistenceError("stored workflow snapshot is not a JSON object")
+            if snapshot.get("run_id") != run_id.strip():
+                raise WorkflowRunPersistenceError(
+                    "stored workflow snapshot run_id does not match its tenant/run key"
+                )
             try:
                 return WorkflowRun.from_snapshot(workflow, snapshot)
             except (TypeError, ValueError) as exc:
