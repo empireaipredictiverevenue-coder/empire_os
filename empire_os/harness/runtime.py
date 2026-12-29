@@ -172,6 +172,10 @@ class WorkflowRun:
                 for field in ("approver", "reason", "at")
             ):
                 raise ValueError("snapshot approval record is invalid")
+            try:
+                datetime.fromisoformat(approval["at"].replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("snapshot approval timestamp must be ISO-8601") from exc
         if not isinstance(evidence, dict) or not set(evidence) <= step_ids:
             raise ValueError("snapshot evidence contains unknown steps")
         completed_steps = {step_id for step_id, value in step_states.items() if value == "completed"}
@@ -200,6 +204,11 @@ class WorkflowRun:
             for field in ("reason", "at")
         ) or not isinstance(failure.get("retryable"), bool)):
             raise ValueError("snapshot failure record is invalid")
+        if failure is not None:
+            try:
+                datetime.fromisoformat(failure["at"].replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("snapshot failure timestamp must be ISO-8601") from exc
         if state == RunState.COMPLETED and (step_index != len(steps) or any(value != "completed" for value in step_states.values())):
             raise ValueError("completed snapshot must contain only completed steps")
         if state == RunState.PENDING and (step_index != 0 or any(value != "pending" for value in step_states.values())):
