@@ -13,6 +13,7 @@ ROLE = "empire_harness_runtime"
 ENV_PATH = "/etc/empire_os.env"
 ENV_KEY = "EMPIRE_HARNESS_DSN"
 _OPERATIONS: dict[str, tuple[str, tuple[str, ...], frozenset[str]]] = {
+    "current_tenant": ("select public.empire_harness_current_tenant_id()", (), frozenset()),
     "save_run": (
         "select public.empire_harness_save_workflow_run(%s,%s,%s,%s,%s,%s::jsonb,%s)",
         ("p_tenant_id","p_run_id","p_workflow_id","p_workflow_version","p_state","p_snapshot","p_expected_updated_at"),
