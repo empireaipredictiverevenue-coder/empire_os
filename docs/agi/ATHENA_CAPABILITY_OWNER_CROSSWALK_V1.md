@@ -528,3 +528,58 @@ The repository also contains a separate tenant-aware dashboard/application scaff
 **Decision:** do not import these legacy helpers into ATHENA and do not treat `empire-architect` as the canonical authority owner. Preserve its existing application boundary. The current ATHENA integration decision remains unchanged: reuse the bounded LLMGateway, keep generation disabled, and retrieve the canonical governance, rate-limit, financial-ledger, audit and data-policy owners before wiring.
 
 No source in `empire-architect` was modified. No runtime, schema, migration, credential, permission, provider, deployment or execution changes were made in this inspection.
+
+
+
+## Further canonical-owner recovery — data fabric, knowledge store and agent runtime
+
+Additional candidate repositories were inspected on 29 December 2026. This extends the recovery search; it does not certify an exhaustive audit of every repository, branch, deployed service or external system.
+
+### Empire Native Data Fabric — real data-plane primitives, not generation governance
+
+Repository: `empireaipredictiverevenue-coder/Empire-Native-Data-Fabric`.
+
+Read-back confirmed:
+- `docs/SECURITY_AND_DATA_GOVERNANCE.md` is a mandatory design baseline, not a deployed policy decision service. It explicitly leaves the concrete secret provider open and states that full threat modelling/runtime controls remain in progress.
+- `docs/ARCHITECTURE.md` assigns the engine tenant-aware authorization enforcement at its own integration boundaries, but assigns EmpireDB/PostgreSQL administration and canonical storage policy externally. It says the engine-to-EmpireOS integration is a later phase.
+- `README.md` states P0 implementation in progress; no source connector or production data path exists.
+- `src/empire_data_fabric/postgres.py` implements tenant-context establishment for ingestion events and checkpoints, append/idempotency handling, and optimistic checkpoint compare-and-swap. It requires caller-owned non-autocommit transactions and trusted tenant context.
+- Migrations `001_create_ingestion_events.sql` and `002_create_sync_checkpoints.sql` are explicitly prepared and unapplied.
+
+**Disposition:** preserve this repository as the native integration/data-plane owner for its defined scope. Its RLS, provenance and checkpoint primitives are useful for future approved data integration, but they do not implement ATHENA generation policy, Authentik membership resolution, distributed inference rate limiting, atomic USD reservation/settlement, or durable generation authorization audit. Do not activate its migrations or repurpose its event table as an authorization ledger.
+
+### G-Brain — governance documents are not an authority service
+
+Repository: `empireaipredictiverevenue-coder/g-brain`.
+
+- `system/product_governance.md` describes product-specific operator-review guardrails, no-auto-outbound rules, and review queues. It is a product operating document, not a universal authenticated policy decision point.
+- `system/TRUTH_AUDIT_2026-07-20.md` itself documents material historical data/reporting inaccuracies and calls for DB-backed evidence. The saved documents are not evidence of current service health or deployed enforcement.
+
+**Disposition:** useful knowledge/evidence material only. No canonical WARDEN decision adapter, generation authorization service or financial reservation contract was identified in the inspected files.
+
+### EmpireHermes — agent-local controls and dashboard security, not EmpireOS tenant governance
+
+Repository: `empireaipredictiverevenue-coder/EmpireHermes` (master).
+
+- `agent/iteration_budget.py` is a thread-safe in-process per-agent iteration counter; it is not a distributed tenant budget.
+- `agent/rate_limit_tracker.py` parses provider response headers for display. It observes provider limits after responses and does not enforce a pre-execution tenant rate limit.
+- `gateway/authz_mixin.py` governs inbound user/chat authorization for messaging adapters; it is not an ATHENA generation policy decision.
+- `hermes_cli/dashboard_auth/audit.py` writes dashboard-auth events to a local JSONL file and explicitly logs write failures without raising. It is not a durable fail-closed authorization audit sink.
+- `hermes_cli/dashboard_auth/middleware.py` gates the Hermes dashboard session; it is not tenant membership authorization for EmpireOS generation.
+
+**Disposition:** do not conflate agent-local resource controls or dashboard security with canonical EmpireOS controls. No integration or source changes were made in this repository.
+
+### Current owner-recovery result
+
+| Required ATHENA contract | Result after this pass |
+|---|---|
+| Authentik subject → canonical active tenant membership | Not verified; existing ATHENA adapter still requires the injected canonical membership reader. |
+| Universal WARDEN/Governor generation decision | No compatible canonical service/adapter recovered. Domain-specific product guards and data-fabric design requirements are not substitutes. |
+| Distributed tenant rate limiting | No compatible pre-execution tenant enforcement owner recovered. Hermes provider-header tracking is observational only. |
+| Atomic tenant USD budget reservation/settlement | No compatible canonical financial ledger recovered. In-process iteration counters and post-usage billing observations are not substitutes. |
+| Durable generation authorization audit | No compatible fail-closed durable sink recovered. Local best-effort dashboard logs and ingestion event tables are not substitutes. |
+| AI data-processing policy authority | A data-governance baseline exists in Native Data Fabric, but no operational policy owner/decision service, approved retention schedule, or lifecycle enforcement integration was recovered. |
+
+**Architecture decision:** keep the existing bounded LLMGateway as the only model execution owner. Keep the generation route disabled in Hub. Preserve all missing contracts as explicit fail-closed activation gates. Do not create parallel control services, reuse semantically mismatched stores, apply prepared migrations, or claim that design documents constitute runtime enforcement.
+
+No code outside this documentation file was modified. No credentials, permissions, provider calls, model inference, database migrations, deployment or external action occurred.
