@@ -62,3 +62,7 @@ Inventory existing agents, workflows, harness-like assets and skills before crea
 
 ## Definition of done
 A vertical is complete only when its contract, owned workflows, evidence policy, permissions, tests, benchmark results, recovery behaviour and runtime owner are verified.
+
+
+## Canonical Empire OS implementation
+The canonical implementation lives in the existing `empire_os/harness` package. Its deterministic in-memory workflow state machine requires an owning persistence adapter for durable runs; it does not execute tools itself. The authoritative draft catalogues are `config/harness_catalog.json`, `config/workflow_catalog.json` and `config/agent_workflow_map.json`. Agent assignments remain provisional until owners verify responsibilities, harness fit, tool scopes and compatibility.
