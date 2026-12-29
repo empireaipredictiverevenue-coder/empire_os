@@ -312,3 +312,31 @@ def test_non_uk_solar_map_uses_native_founder_approved_price():
     assert payload["offer"]["price_display"] == "$299"
     assert payload["offer"]["approval_state"] == "FOUNDER_APPROVED"
     assert payload["offer"]["catalog_binding"] is False
+
+
+
+def test_solar_map_rejects_unavailable_canonical_reads():
+    from empire_os.canonical_data_gateway import DataGatewayUnavailable
+
+    def unavailable_request(method, path, payload=None, prefer=None):
+        return None
+
+    try:
+        som._get(
+            unavailable_request,
+            "/rest/v1/prospects",
+            {"id": f"eq.{PID}"},
+        )
+    except DataGatewayUnavailable as exc:
+        assert "must not be treated as an empty result" in str(exc)
+    else:
+        raise AssertionError("unavailable canonical data was treated as an empty result")
+
+
+def test_solar_map_accepts_a_valid_empty_canonical_result():
+    rows = som._get(
+        lambda method, path, payload=None, prefer=None: [],
+        "/rest/v1/prospects",
+        {"id": f"eq.{PID}"},
+    )
+    assert rows == []
