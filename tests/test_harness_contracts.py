@@ -19,6 +19,19 @@ def sample_workflow():
         "failure_policy": {"retry_limit": 1, "escalate_after": 1}}
 
 
+
+def sample_evidence(source_ref):
+    return {
+        "source_ref": source_ref,
+        "source_type": "test_fixture",
+        "retrieved_at": "2026-12-29T00:00:00+00:00",
+        "authority": "synthetic test fixture",
+        "observation": "Deterministic evidence used only by automated tests.",
+        "epistemic_status": "observed",
+        "confidence": 1.0,
+        "limitations": ["Synthetic fixture; not real-world evidence."],
+    }
+
 def test_workflow_rejects_external_side_effect_without_approval():
     workflow = sample_workflow()
     workflow["steps"][1]["requires_approval"] = False
@@ -32,7 +45,7 @@ def test_workflow_requires_evidence_before_step_completion():
     run.begin_step()
     with pytest.raises(WorkflowStateError):
         run.complete_step()
-    run.complete_step(evidence=[{"ref": "source-1"}])
+    run.complete_step(evidence=[sample_evidence("source-1")])
     assert run.state.value == "running"
 
 
@@ -40,11 +53,11 @@ def test_external_step_blocks_until_approval():
     run = WorkflowRun(sample_workflow(), "run-2")
     run.start()
     run.begin_step()
-    run.complete_step(evidence=[{"ref": "source-1"}])
+    run.complete_step(evidence=[sample_evidence("source-1")])
     assert run.begin_step()["status"] == "approval_required"
     run.approve("publish", "owner", "Approved for test")
     run.begin_step()
-    run.complete_step(evidence=[{"ref": "publication-record"}])
+    run.complete_step(evidence=[sample_evidence("publication-record")])
     assert run.state.value == "completed"
 
 
@@ -205,7 +218,7 @@ def test_workflow_run_rejects_non_string_run_id_and_non_mapping_inputs():
 def test_workflow_snapshot_rejects_approval_for_future_step():
     workflow = sample_workflow()
     snapshot = WorkflowRun(workflow, "run-future-approval").snapshot()
-    snapshot["approvals"] = {"publish": {"approved": True, "approver": "owner", "reason": "ok", "at": "now"}}
+    snapshot["approvals"] = {"publish": {"approved": True, "approver": "owner", "reason": "ok", "at": "2026-12-29T00:00:00+00:00"}}
     with pytest.raises(ValueError, match="future step"):
         WorkflowRun.from_snapshot(workflow, snapshot)
 
