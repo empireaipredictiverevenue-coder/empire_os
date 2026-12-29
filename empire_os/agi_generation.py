@@ -29,6 +29,10 @@ or action arguments. Display uncertainty and unavailable capabilities honestly.
 All interactions are typed intents; this interface cannot authorise execution."""
 
 
+class AgiGenerationIdentityUnavailable(RuntimeError):
+    """A trusted identity or canonical tenant-membership dependency is unavailable."""
+
+
 class AgiGenerationError(RuntimeError):
     def __init__(self, code: str, status_code: int = 503) -> None:
         super().__init__(code)
@@ -130,6 +134,8 @@ class AgiGenerationService:
 
         try:
             principal = self.authenticate(request)
+        except AgiGenerationIdentityUnavailable as exc:
+            raise AgiGenerationError("athena_generation_identity_unavailable", 503) from exc
         except Exception as exc:
             raise AgiGenerationError("athena_generation_authentication_failed", 401) from exc
 
