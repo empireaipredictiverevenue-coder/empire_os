@@ -12,7 +12,7 @@ _ALLOWED_EFFECTS = {"read", "compute", "write", "external", "destructive"}
 
 
 def _required(data: Mapping[str, Any], fields: tuple[str, ...], label: str) -> None:
-    missing = [field for field in fields if field not in data or data[field] in (None, "", [])]
+    missing = [field for field in fields if field not in data or data[field] in (None, "")]
     if missing:
         raise ContractError(f"{label} missing required fields: {', '.join(missing)}")
 
@@ -40,8 +40,6 @@ def validate_harness(harness: Mapping[str, Any]) -> dict[str, Any]:
         raise ContractError("harness.methods must be a non-empty list")
     if not isinstance(harness["output_contract"], list) or not harness["output_contract"]:
         raise ContractError("harness.output_contract must be a non-empty list")
-    if not isinstance(harness["knowledge_sources"], list):
-        raise ContractError("harness.knowledge_sources must be a list")
     if not isinstance(harness["tools"], list):
         raise ContractError("harness.tools must be a list")
     if not isinstance(harness["workflow_refs"], list) or not harness["workflow_refs"]:
