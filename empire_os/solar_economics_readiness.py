@@ -25,12 +25,31 @@ SNAPSHOT_PATH = Path(os.getenv(
 ))
 
 
-def _read(path: Path) -> dict[str, Any] | None:
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return value if isinstance(value, dict) else None
+class EconomicsObservationLoadError(RuntimeError):
+    """An observation directory could not be read completely and safely."""
+
+    def __init__(
+        self,
+        *,
+        attempted: int,
+        loaded: int,
+        failures: list[str],
+    ) -> None:
+        self.attempted = attempted
+        self.loaded = loaded
+        self.failures = tuple(failures)
+        super().__init__(
+            "solar economics observations incomplete: "
+            f"attempted={attempted}, loaded={loaded}, failed={len(failures)}; "
+            + "; ".join(failures[:5])
+        )
+
+
+def _read(path: Path) -> dict[str, Any]:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError("observation JSON root must be an object")
+    return value
 
 
 def load_observations(
@@ -40,24 +59,60 @@ def load_observations(
     limit: int = 200,
 ) -> list[dict[str, Any]]:
     target = Path(root or OBSERVATION_ROOT)
-    if not target.exists():
+    try:
+        paths = list(target.glob("*.json"))
+    except FileNotFoundError:
+        # A never-created observation directory is a valid UNKNOWN/empty state.
         return []
+    except OSError as exc:
+        raise EconomicsObservationLoadError(
+            attempted=0,
+            loaded=0,
+            failures=[f"directory:{type(exc).__name__}"],
+        ) from exc
+
     bounded = max(1, min(int(limit), 5000))
+    failures: list[str] = []
+    dated_paths: list[tuple[float, Path]] = []
+    for path in paths:
+        try:
+            dated_paths.append((path.stat().st_mtime, path))
+        except OSError as exc:
+            failures.append(f"{path.name}:{type(exc).__name__}")
+
+    if failures:
+        raise EconomicsObservationLoadError(
+            attempted=0,
+            loaded=0,
+            failures=failures,
+        )
+
+    dated_paths.sort(key=lambda item: item[0], reverse=True)
+    selected = [path for _, path in dated_paths[:bounded]]
     rows: list[dict[str, Any]] = []
-    for path in sorted(
-        target.glob("*.json"),
-        key=lambda item: item.stat().st_mtime,
-        reverse=True,
-    ):
-        row = _read(path)
-        if row is None:
+    attempted = 0
+    loaded = 0
+    for path in selected:
+        attempted += 1
+        try:
+            row = _read(path)
+        except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+            failures.append(f"{path.name}:{type(exc).__name__}")
             continue
+        loaded += 1
         if product_code and str(row.get("product_code") or "") != product_code:
             continue
         row["_path"] = str(path)
         rows.append(row)
-        if len(rows) >= bounded:
-            break
+
+    if failures:
+        # Never publish a partial readiness summary as if the observation
+        # sample were complete.
+        raise EconomicsObservationLoadError(
+            attempted=attempted,
+            loaded=loaded,
+            failures=failures,
+        )
     return rows
 
 
