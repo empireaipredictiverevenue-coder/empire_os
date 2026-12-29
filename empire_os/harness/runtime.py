@@ -150,12 +150,16 @@ class WorkflowRun:
             raise ValueError("snapshot step_states do not match workflow steps")
         if any(step_states[steps[index]["id"]] != "completed" for index in range(step_index)):
             raise ValueError("snapshot completed-step prefix is inconsistent with step_index")
-        if any(step_states[steps[index]["id"]] == "completed" for index in range(step_index, len(steps))):
-            raise ValueError("snapshot contains completed steps beyond step_index")
+        if any(step_states[steps[index]["id"]] != "pending" for index in range(step_index + 1, len(steps))):
+            raise ValueError("snapshot contains progressed steps beyond step_index")
+        if step_index < len(steps) and step_states[steps[step_index]["id"]] not in {"pending", "running", "failed"}:
+            raise ValueError("snapshot current step has an invalid state")
         if not isinstance(approvals, dict) or not set(approvals) <= step_ids:
             raise ValueError("snapshot approvals contain unknown steps")
         for step_id, approval in approvals.items():
             step = next(item for item in steps if item["id"] == step_id)
+            if steps.index(step) > step_index:
+                raise ValueError("snapshot contains approval for a future step")
             if step["side_effect"] not in {"external", "destructive"}:
                 raise ValueError("snapshot approval exists for a step without an approval gate")
             if not isinstance(approval, Mapping) or approval.get("approved") is not True or any(
@@ -165,21 +169,26 @@ class WorkflowRun:
                 raise ValueError("snapshot approval record is invalid")
         if not isinstance(evidence, dict) or not set(evidence) <= step_ids:
             raise ValueError("snapshot evidence contains unknown steps")
-        if any(not isinstance(items, list) or any(not isinstance(item, Mapping) for item in items)
-               for items in evidence.values()):
-            raise ValueError("snapshot evidence must contain lists of objects")
         completed_steps = {step_id for step_id, value in step_states.items() if value == "completed"}
-        if not isinstance(outputs, dict) or not set(outputs) <= completed_steps or any(
+        if set(evidence) != completed_steps or any(
+            not isinstance(items, list) or any(not isinstance(item, Mapping) for item in items)
+            for items in evidence.values()
+        ):
+            raise ValueError("snapshot evidence must exist only for completed steps as lists of objects")
+        if any(not isinstance(outputs, dict) or set(outputs) != completed_steps or any(
             not isinstance(value, Mapping) for value in outputs.values()
         ):
-            raise ValueError("snapshot outputs must be objects for completed workflow steps")
+            raise ValueError("snapshot outputs must exist for every completed workflow step")
         if not isinstance(snapshot.get("inputs"), Mapping):
             raise ValueError("snapshot inputs must be an object")
         if not isinstance(snapshot.get("created_at"), str) or not isinstance(snapshot.get("updated_at"), str):
             raise ValueError("snapshot timestamps are required")
         failure = deepcopy(snapshot.get("failure"))
-        if failure is not None and not isinstance(failure, Mapping):
-            raise ValueError("snapshot failure must be an object or null")
+        if failure is not None and (not isinstance(failure, Mapping) or any(
+            not isinstance(failure.get(field), str) or not failure[field].strip()
+            for field in ("reason", "at")
+        ) or not isinstance(failure.get("retryable"), bool)):
+            raise ValueError("snapshot failure record is invalid")
         if state == RunState.COMPLETED and (step_index != len(steps) or any(value != "completed" for value in step_states.values())):
             raise ValueError("completed snapshot must contain only completed steps")
         if state == RunState.PENDING and (step_index != 0 or any(value != "pending" for value in step_states.values())):
