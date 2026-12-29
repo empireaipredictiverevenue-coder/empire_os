@@ -340,3 +340,17 @@ def test_solar_map_accepts_a_valid_empty_canonical_result():
         {"id": f"eq.{PID}"},
     )
     assert rows == []
+
+
+
+def test_solar_map_rejects_malformed_canonical_rows():
+    try:
+        som._get(
+            lambda method, path, payload=None, prefer=None: [None],
+            "/rest/v1/prospects",
+            {"id": f"eq.{PID}"},
+        )
+    except ValueError as exc:
+        assert "invalid row" in str(exc)
+    else:
+        raise AssertionError("malformed canonical row was silently discarded")
