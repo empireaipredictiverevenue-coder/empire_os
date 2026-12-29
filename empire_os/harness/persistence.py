@@ -1,8 +1,10 @@
-"""PostgreSQL persistence adapter for governed workflow runs.
+"""Generic PostgreSQL test adapter for governed workflow run tests.
 
-The adapter accepts an injected DB-API connection factory. EmpireDB owns the
-connection lifecycle, credentials, schema provisioning and tenant security.
-This module never creates tables or opens a global connection.
+This adapter is not the canonical production store. It accepts an injected
+DB-API connection factory for isolated tests and does not enforce the canonical
+EmpireDB session_user tenant binding. Production must use EmpireDbWorkflowRunStore
+and the dedicated allow-listed EmpireDB transport. This module never opens a
+global connection or provisions schema.
 """
 from __future__ import annotations
 
@@ -18,7 +20,7 @@ class WorkflowRunPersistenceError(RuntimeError):
 
 
 class PostgresWorkflowRunStore:
-    """Tenant-scoped PostgreSQL store using an injected DB-API connection factory.
+    """Test-only PostgreSQL store using an injected DB-API connection factory.
 
     The target table must be provisioned by the canonical EmpireDB migration
     process. Every read/write includes tenant_id; callers must obtain that ID
