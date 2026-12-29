@@ -145,6 +145,9 @@ def test_active_fixture_completes_read_only_solar_workflow_with_durable_cas(tmp_
     assert result["run"]["state"] == "completed"
     assert result["run"]["workflow_id"] == "market-intelligence"
     assert result["summary"]["validation_passed"] is True
+    assert result["summary"]["policy_ref"] == "test://warden/solar-market-intelligence"
+    policy_evidence = result["run"]["evidence"]["decompose"]
+    assert any(item["source_type"] == "governance_policy_decision" for item in policy_evidence)
     assert result["summary"]["canonical_write_observed"] is True
     assert result["recognized_revenue"] is False
     assert result["outbound_sent"] is False
