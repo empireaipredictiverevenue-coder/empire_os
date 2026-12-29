@@ -64,9 +64,16 @@ def _latest_source_run(
     candidates: list[dict[str, Any]] = []
     done: dict[str, Any] | None = None
 
+    run_id = start.get("run_id")
+    run_identity_verified = isinstance(run_id, str) and bool(run_id.strip())
     for row in rows[start_index + 1 :]:
         msg = str(row.get("msg") or "")
-        if msg == "crawler_run_start":
+        if run_identity_verified:
+            if row.get("run_id") != run_id:
+                continue
+        elif msg == "crawler_run_start":
+            # Legacy logs lack correlation IDs; never attribute later events
+            # to an uncorrelated run after another run begins.
             break
         if msg in {"candidate", "prospect_acquired", "prospect_matched"}:
             if str(row.get("source") or "") != source:
@@ -97,6 +104,8 @@ def _latest_source_run(
 
     return {
         "available": True,
+        "run_id": run_id,
+        "run_identity_verified": run_identity_verified,
         "source": source,
         "niche": niche,
         "started_at": start.get("ts"),
@@ -144,6 +153,7 @@ def build_solar_source_intelligence_snapshot(
     reported_candidates = proof.get("candidate_count")
     clean_completed_run = (
         proof.get("available") is True
+        and proof.get("run_identity_verified") is True
         and proof.get("completed") is True
         and isinstance(error_count, int)
         and not isinstance(error_count, bool)
