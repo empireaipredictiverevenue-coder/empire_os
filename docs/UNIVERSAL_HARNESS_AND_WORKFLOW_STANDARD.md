@@ -44,6 +44,24 @@ Material outputs should retain source IDs, retrieval time, authority, supporting
 
 Measure task acceptance, factual/domain accuracy, evidence completeness, safety, recovery, generalisation, latency, compute cost per accepted result, cost per verified outcome and user/customer/scientific outcome. Compare candidates against frozen baselines and prohibit critical safety regressions.
 
+## Evidence record and governance lifecycle
+
+The canonical workflow runtime accepts an evidence record only when it includes:
+- `source_ref`: stable reference to the underlying source or governed evidence object; do not embed secrets or unnecessary personal data.
+- `source_type`: source class (for example, publication, database record, measurement or experiment).
+- `retrieved_at`: ISO-8601 source retrieval time.
+- `authority`: source authority or provenance basis.
+- `observation`: the specific observation supporting the workflow step.
+- `epistemic_status`: `observed`, `inferred`, `hypothesis` or `contradicted`.
+- `confidence`: finite numeric value from 0 to 1, not a substitute for source quality.
+- `limitations`: explicit list of limitations; an empty list must be deliberate.
+
+On step completion the runtime stamps `provenance` with run ID, workflow ID/version, step ID, declared owner agent and recording time. Restoration validates that the stamp matches the run and workflow context. Caller-supplied provenance is overwritten. Evidence is retained only for completed steps, and completed steps must have their required evidence and output records.
+
+This is an attribution and integrity contract, **not** an authorization or privacy engine. The current runtime does not determine whether a caller may access a source, whether consent is valid, whether a legal basis exists, or whether an evidence object has been revoked or reached its retention limit. Those checks must be enforced by the canonical EmpireDB / approved data-access gateway before retrieval and again before evidence is used. The gateway must derive tenant identity from authenticated context, apply purpose and scope restrictions, record consent/authority and expiry, and fail closed on revocation or unavailable policy state. A restored workflow must not bypass those checks by trusting a previously stored evidence reference.
+
+Until the canonical policy interface and tenant/RLS contract are supplied by their owners, workflows remain non-activated templates and evidence references must not be treated as permission to access source data.
+
 ## AutoResearch and post-training
 Separate knowledge/retrieval improvement, workflow/skill improvement, model adaptation (fine-tuning, preference optimisation, distillation) and research advancement. Operational logs are not automatically training data. Training requires lawful and contractual authority, consent where applicable, minimisation, secret/PII filtering, tenant isolation, quality review, lineage and an authorised gate. Preserve holdout evaluations.
 
