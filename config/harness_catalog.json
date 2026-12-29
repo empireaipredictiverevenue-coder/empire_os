@@ -45,7 +45,9 @@
       "workflow_refs": [
         "business-ai-assessment",
         "business-ai-pilot",
-        "managed-intelligence-review"
+        "managed-intelligence-review",
+        "ai-education-and-enablement",
+        "business-ai-implementation"
       ],
       "evaluation": {
         "metrics": [
