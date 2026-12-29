@@ -173,7 +173,7 @@ def test_workflow_snapshot_rejects_malformed_identity_and_state_types(field, val
     ("step_states", {"research": "pending", "publish": "running"}, "progressed steps beyond step_index"),
     ("evidence", {"research": [{"ref": "unearned"}]}, "evidence must exist only for completed steps"),
     ("outputs", {"research": {}}, "outputs must exist for every completed workflow step"),
-    ("failure", {"reason": "", "retryable": "yes", "at": "now"}, "failure record is invalid"),
+    ("failure", {"reason": "", "retryable": "yes", "at": "2026-12-29T00:00:00+00:00"}, "failure record is invalid"),
 ])
 def test_workflow_snapshot_rejects_orphaned_or_impossible_records(field, value, message):
     workflow = sample_workflow()
@@ -182,6 +182,25 @@ def test_workflow_snapshot_rejects_orphaned_or_impossible_records(field, value, 
     with pytest.raises(ValueError, match=message):
         WorkflowRun.from_snapshot(workflow, snapshot)
 
+
+@pytest.mark.parametrize("field, value, message", [
+    ("step_states", [["research", "pending"], ["publish", "pending"]], "step_states must be an object"),
+    ("created_at", "yesterday", "created_at must be an ISO-8601 timestamp"),
+])
+def test_workflow_snapshot_rejects_noncanonical_containers_and_timestamps(field, value, message):
+    workflow = sample_workflow()
+    snapshot = WorkflowRun(workflow, "run-invalid-container").snapshot()
+    snapshot[field] = value
+    with pytest.raises(ValueError, match=message):
+        WorkflowRun.from_snapshot(workflow, snapshot)
+
+
+def test_workflow_run_rejects_non_string_run_id_and_non_mapping_inputs():
+    workflow = sample_workflow()
+    with pytest.raises(ValueError, match="run_id is required"):
+        WorkflowRun(workflow, 123)
+    with pytest.raises(TypeError, match="inputs must be a mapping"):
+        WorkflowRun(workflow, "run-invalid-inputs", ["not", "a", "mapping"])
 
 def test_workflow_snapshot_rejects_approval_for_future_step():
     workflow = sample_workflow()
