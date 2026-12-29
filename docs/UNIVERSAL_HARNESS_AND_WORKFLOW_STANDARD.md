@@ -20,6 +20,12 @@ Create a reusable intelligence and execution contract that improves existing age
 
 This standard grants no new permissions and does not replace existing systems.
 
+## AgentOS binding verification
+
+Agent mappings are not worker identity or execution proof. The legacy `config/agent_registry.json` is a container-discovery inventory; it does not authenticate an AgentOS principal. The `agent_execution_plane.default_worker_registry()` is a capability/routing catalogue, not proof that a worker process is live. Existing managed-process inspection establishes bounded process provenance, not by itself a dedicated signing identity. A DepartmentWorkQueue `DONE` record is work evidence, not proof of worker identity, WARDEN authorization, founder release or production promotion.
+
+An agent-to-workflow assignment can be marked verified only after its canonical AgentOS identity and capability are independently established, the task and tenant scope are bound to authenticated evidence, the exact workflow version is owner-approved, and the required WARDEN decision is verified. No inference from container name, IP address, declared role, health endpoint or completed queue record may substitute for those proofs. Until then assignments remain provisional and the harness must not dispatch work to them. Current inventory: 67 legacy registry entries mapped provisionally; zero verified assignments.
+
 ## Architecture
 1. Existing runtime and platforms.
 2. Universal harness contract: metadata, evidence, tools, policy, evaluation and lifecycle.
