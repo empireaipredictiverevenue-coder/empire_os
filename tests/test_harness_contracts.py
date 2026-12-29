@@ -32,6 +32,24 @@ def sample_evidence(source_ref):
         "limitations": ["Synthetic fixture; not real-world evidence."],
     }
 
+@pytest.mark.parametrize("status", ["proposed", "verified", "retired"])
+def test_non_active_workflow_versions_cannot_start(status):
+    workflow = sample_workflow()
+    workflow["status"] = status
+    run = WorkflowRun(workflow, f"run-inactive-{status}")
+    with pytest.raises(WorkflowStateError, match="workflow must be active"):
+        run.start()
+    assert run.state.value == "pending"
+
+
+def test_workflow_deactivation_blocks_further_step_progress():
+    run = WorkflowRun(sample_workflow(), "run-deactivated")
+    run.start()
+    run.workflow["status"] = "retired"
+    with pytest.raises(WorkflowStateError, match="workflow must be active"):
+        run.begin_step()
+
+
 def test_workflow_rejects_external_side_effect_without_approval():
     workflow = sample_workflow()
     workflow["steps"][1]["requires_approval"] = False
