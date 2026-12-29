@@ -401,17 +401,16 @@ def lookup_existing_prospect(
             },
         )
 
-        if not isinstance(batch, list):
+        if (
+            not isinstance(batch, list)
+            or any(not isinstance(row, dict) for row in batch)
+        ):
             raise ProspectIngestError(
                 "prospect lookup returned invalid response"
             )
 
         pages += 1
-        rows.extend(
-            row
-            for row in batch
-            if isinstance(row, dict)
-        )
+        rows.extend(batch)
 
         if len(batch) < page_size:
             break
