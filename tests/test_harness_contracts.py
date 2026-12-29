@@ -1,6 +1,9 @@
 """Tests for governed harness contracts and workflow state transitions."""
+import json
+from pathlib import Path
 import pytest
-from empire_os.harness import ContractError, WorkflowRun, WorkflowStateError, validate_workflow
+from empire_os.harness import ContractError, WorkflowRun, WorkflowStateError, validate_harness, validate_workflow
+from empire_os.harness.contracts import validate_agent_workflow_map
 from empire_os.harness.runtime import evaluate_metrics, learning_candidate
 
 
@@ -58,3 +61,29 @@ def test_learning_candidate_is_review_only():
         ["eval-12"], "Promote workflow v2")
     assert candidate["status"] == "pending_review"
     assert "owner_approval" in candidate["promotion_requires"]
+
+
+def test_repository_harness_and_workflow_catalogs_are_consistent():
+    root = Path(__file__).resolve().parents[1]
+    harness_catalog = json.loads((root / "config/harness_catalog.json").read_text())
+    workflow_catalog = json.loads((root / "config/workflow_catalog.json").read_text())
+    workflow_ids = {item["id"] for item in workflow_catalog["workflows"]}
+    for harness in harness_catalog["harnesses"]:
+        validate_harness(harness)
+        assert set(harness["workflow_refs"]) <= workflow_ids
+    for workflow in workflow_catalog["workflows"]:
+        validate_workflow(workflow)
+
+
+def test_all_registered_agents_have_provisional_workflow_assignments():
+    root = Path(__file__).resolve().parents[1]
+    registry = json.loads((root / "config/agent_registry.json").read_text())
+    mapping = json.loads((root / "config/agent_workflow_map.json").read_text())
+    harness_catalog = json.loads((root / "config/harness_catalog.json").read_text())
+    workflow_catalog = json.loads((root / "config/workflow_catalog.json").read_text())
+    validate_agent_workflow_map(mapping, set(registry["agents"]))
+    workflow_ids = {item["id"] for item in workflow_catalog["workflows"]}
+    harness_ids = {item["id"] for item in harness_catalog["harnesses"]}
+    for assignment in mapping["assignments"].values():
+        assert assignment["primary_workflow"] in workflow_ids
+        assert set(assignment["harnesses"]) <= harness_ids
