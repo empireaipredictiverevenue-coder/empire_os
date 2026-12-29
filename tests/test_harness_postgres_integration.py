@@ -81,10 +81,18 @@ def test_postgres_round_trip_and_state_update(postgres_store):
     original_updated_at = run.updated_at
     run.start()
     postgres_store.save(tenant, run, expected_updated_at=original_updated_at)
+    last_read = run.updated_at
+    run.begin_step()
+    run.complete_step(
+        output={"verified": True},
+        evidence=[{"ref": "integration-test"}],
+    )
+    postgres_store.save(tenant, run, expected_updated_at=last_read)
 
     restored = postgres_store.load(tenant, run.run_id, workflow)
     assert restored is not None
     assert restored.snapshot() == run.snapshot()
+    assert restored.outputs["inspect"] == {"verified": True}
 
 
 def test_postgres_compare_and_swap_rejects_stale_worker(postgres_store):
