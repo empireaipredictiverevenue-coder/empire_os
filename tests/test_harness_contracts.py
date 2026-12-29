@@ -502,7 +502,7 @@ def test_platform_architecture_preserves_approved_frontier_and_product_compositi
     assert result["canonical_stack"]["platform_substrate"] == "Predictive Cloud Fabric"
     assert result["shared_platform"]["id"] == "predictive-cloud-fabric"
     assert len(result["shared_platform"]["existing_assets"]) >= 10
-    assert result["shared_platform"]["inventory_scope"]["commit_sha"] == "aef456f77eaa350177164d74e8be8b3e75d9a99b"
+    assert result["shared_platform"]["inventory_scope"]["commit_sha"] == "df76a9cad78241c07b087f26368502aeb818466b"
     assert result["canonical_stack"]["canonical_architecture_source"]["integration_status"] == "not_present_on_harness_pr_branch"
     assert len(result["shared_platform"]["frontier_systems"]) == 12
     assert result["shared_platform"]["reality_states"] == [

@@ -101,8 +101,8 @@ def validate_platform_architecture(
 
     architecture_source = stack.get("canonical_architecture_source")
     if not isinstance(architecture_source, Mapping) or (
-        architecture_source.get("branch") != "agent/solar-commercial-owner-release-review-20261027"
-        or architecture_source.get("commit_sha") != "aef456f77eaa350177164d74e8be8b3e75d9a99b"
+        architecture_source.get("branch") != "founder/athena-frontier-foundation-v1-20261227"
+        or architecture_source.get("commit_sha") != "df76a9cad78241c07b087f26368502aeb818466b"
         or architecture_source.get("integration_status") != "not_present_on_harness_pr_branch"
     ):
         raise ContractError("canonical Predictive Cloud architecture source and branch status must be explicit")
