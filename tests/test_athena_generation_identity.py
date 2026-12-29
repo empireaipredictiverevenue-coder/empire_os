@@ -11,7 +11,6 @@ from jwt import PyJWKClientError
 from starlette.requests import Request
 
 from empire_os.athena_generation_identity import (
-    AthenaGenerationIdentityUnavailable,
     AuthentikAthenaGenerationAuthenticator,
     build_authentik_athena_generation_authenticator_from_env,
 )
@@ -185,7 +184,8 @@ def test_jwks_outage_is_unavailable_not_anonymous_success(signing_keys):
             PyJWKClientError("unavailable")
         ),
     )
-    with pytest.raises(AthenaGenerationIdentityUnavailable):
+    from empire_os.agi_generation import AgiGenerationIdentityUnavailable
+    with pytest.raises(AgiGenerationIdentityUnavailable):
         verifier(make_request("header.payload.signature"))
 
 
