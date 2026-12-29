@@ -12,6 +12,8 @@ from pathlib import Path
 from statistics import median
 from typing import Any, Mapping
 
+from empire_os.solar_economics_policy import build_market_economics_proposal
+
 
 OBSERVATION_ROOT = Path(os.getenv(
     "EMPIRE_SOLAR_ECONOMICS_DIR",
@@ -23,12 +25,31 @@ SNAPSHOT_PATH = Path(os.getenv(
 ))
 
 
-def _read(path: Path) -> dict[str, Any] | None:
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return value if isinstance(value, dict) else None
+class EconomicsObservationLoadError(RuntimeError):
+    """An observation directory could not be read completely and safely."""
+
+    def __init__(
+        self,
+        *,
+        attempted: int,
+        loaded: int,
+        failures: list[str],
+    ) -> None:
+        self.attempted = attempted
+        self.loaded = loaded
+        self.failures = tuple(failures)
+        super().__init__(
+            "solar economics observations incomplete: "
+            f"attempted={attempted}, loaded={loaded}, failed={len(failures)}; "
+            + "; ".join(failures[:5])
+        )
+
+
+def _read(path: Path) -> dict[str, Any]:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError("observation JSON root must be an object")
+    return value
 
 
 def load_observations(
@@ -38,24 +59,63 @@ def load_observations(
     limit: int = 200,
 ) -> list[dict[str, Any]]:
     target = Path(root or OBSERVATION_ROOT)
-    if not target.exists():
+    try:
+        paths = [
+            path for path in target.iterdir()
+            if path.name.endswith(".json")
+        ]
+    except FileNotFoundError:
+        # A never-created observation directory is a valid UNKNOWN/empty state.
         return []
+    except OSError as exc:
+        raise EconomicsObservationLoadError(
+            attempted=0,
+            loaded=0,
+            failures=[f"directory:{type(exc).__name__}"],
+        ) from exc
+
     bounded = max(1, min(int(limit), 5000))
+    failures: list[str] = []
+    dated_paths: list[tuple[float, Path]] = []
+    for path in paths:
+        try:
+            dated_paths.append((path.stat().st_mtime, path))
+        except OSError as exc:
+            failures.append(f"{path.name}:{type(exc).__name__}")
+
+    if failures:
+        raise EconomicsObservationLoadError(
+            attempted=0,
+            loaded=0,
+            failures=failures,
+        )
+
+    dated_paths.sort(key=lambda item: item[0], reverse=True)
+    selected = [path for _, path in dated_paths[:bounded]]
     rows: list[dict[str, Any]] = []
-    for path in sorted(
-        target.glob("*.json"),
-        key=lambda item: item.stat().st_mtime,
-        reverse=True,
-    ):
-        row = _read(path)
-        if row is None:
+    attempted = 0
+    loaded = 0
+    for path in selected:
+        attempted += 1
+        try:
+            row = _read(path)
+        except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+            failures.append(f"{path.name}:{type(exc).__name__}")
             continue
+        loaded += 1
         if product_code and str(row.get("product_code") or "") != product_code:
             continue
         row["_path"] = str(path)
         rows.append(row)
-        if len(rows) >= bounded:
-            break
+
+    if failures:
+        # Never publish a partial readiness summary as if the observation
+        # sample were complete.
+        raise EconomicsObservationLoadError(
+            attempted=attempted,
+            loaded=loaded,
+            failures=failures,
+        )
     return rows
 
 
@@ -78,6 +138,32 @@ def _median(rows: list[Mapping[str, Any]], key: str) -> float | None:
         if value is not None
     ]
     return round(float(median(values)), 6) if values else None
+
+
+def _approved_margin_policy(product_code: str | None) -> dict[str, Any] | None:
+    if not product_code:
+        return None
+    proposal = build_market_economics_proposal()
+    market = next(
+        (
+            row for row in proposal.get("markets", [])
+            if str(row.get("product_code") or "") == product_code
+        ),
+        None,
+    )
+    if not isinstance(market, Mapping) or market.get("founder_approved") is not True:
+        return None
+    policy = market.get("margin_policy")
+    if (
+        not isinstance(policy, Mapping)
+        or str(policy.get("state") or "").upper() != "FOUNDER_APPROVED"
+    ):
+        return None
+    return {
+        **dict(policy),
+        "approval_date": proposal.get("founder_approval_date"),
+        "source": "empire_os.solar_economics_policy",
+    }
 
 
 def build_economics_readiness(
@@ -122,6 +208,16 @@ def build_economics_readiness(
         for row in success
     )
 
+    observed_product_codes = {
+        str(row.get("product_code") or "").strip()
+        for row in matching
+        if str(row.get("product_code") or "").strip()
+    }
+    policy_product_code = product_code
+    if not policy_product_code and len(observed_product_codes) == 1:
+        policy_product_code = next(iter(observed_product_codes))
+    approved_margin_policy = _approved_margin_policy(policy_product_code)
+
     blockers = []
     if not success:
         blockers.append("no_successful_fulfilment_resource_observation")
@@ -129,7 +225,8 @@ def build_economics_readiness(
         blockers.append("cash_allocation_rule_unverified")
     if not acquisition_cost_known:
         blockers.append("acquisition_cost_basis_unverified")
-    blockers.append("founder_margin_policy_unverified")
+    if not approved_margin_policy:
+        blockers.append("founder_margin_policy_unverified")
 
     return {
         "schema_version": "empire.solar-economics-readiness.v1",
@@ -176,7 +273,15 @@ def build_economics_readiness(
             if acquisition_cost_known
             else "UNKNOWN"
         ),
-        "margin_policy_state": "UNKNOWN",
+        "margin_policy_state": (
+            approved_margin_policy["state"]
+            if approved_margin_policy
+            else "UNKNOWN"
+        ),
+        "margin_policy_evidence": approved_margin_policy,
+        "margin_policy_product_code": (
+            policy_product_code if approved_margin_policy else None
+        ),
         "binding_economics_ready": not blockers,
         "readiness_blockers": blockers,
         "cost_inferred_from_resource_usage": False,
