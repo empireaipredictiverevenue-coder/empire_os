@@ -18,6 +18,15 @@ def test_health_does_not_claim_human_level_agi():
     assert body["execution_authority"] == "none"
 
 
+def test_generation_endpoint_fails_closed_when_runtime_is_not_injected():
+    response = client().post(
+        "/v1/agi-control/generation",
+        json={"prompt": "This request must not reach a model provider."},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "athena_generation_runtime_not_configured"
+
+
 def test_cognitive_packet_preview_is_non_executing():
     response = client().post(
         "/v1/agi-control/cognitive-packet/preview",
