@@ -52,8 +52,19 @@ class PostgresWorkflowRunStore:
             cursor.close()
             raise
 
-    def save(self, tenant_id: str, run: WorkflowRun) -> None:
+    def save(self, tenant_id: str, run: WorkflowRun,
+             expected_updated_at: str | None = None) -> None:
+        """Persist a run; updates require the caller's last-read timestamp.
+
+        Omitting expected_updated_at permits an initial insert only. Existing
+        rows are updated with compare-and-swap semantics to prevent stale
+        workers from silently overwriting a newer workflow state.
+        """
         tenant = self._tenant(tenant_id)
+        if expected_updated_at is not None and (
+            not isinstance(expected_updated_at, str) or not expected_updated_at.strip()
+        ):
+            raise ValueError("expected_updated_at must be a non-empty timestamp or None")
         if not isinstance(run, WorkflowRun):
             raise TypeError("run must be a WorkflowRun")
         snapshot = run.snapshot()
@@ -70,13 +81,14 @@ class PostgresWorkflowRunStore:
                 updated_at = EXCLUDED.updated_at
             WHERE stored.workflow_id = EXCLUDED.workflow_id
               AND stored.workflow_version = EXCLUDED.workflow_version
+              AND stored.updated_at = %s::timestamptz
         """
         connection = self._connection_factory()
         try:
             cursor = self._execute(connection, sql, (
                 tenant, run.run_id, run.workflow["id"], run.workflow["version"],
                 run.state.value, json.dumps(snapshot, separators=(",", ":")),
-                run.created_at, run.updated_at,
+                run.created_at, run.updated_at, expected_updated_at,
             ))
             try:
                 if cursor.rowcount == 0:
