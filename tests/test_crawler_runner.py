@@ -423,3 +423,13 @@ def test_crawler_run_backend_provenance_uses_canonical_runtime_env(monkeypatch):
 
     monkeypatch.setattr(crawler_runner, "load_runtime_env", lambda _path: {})
     assert crawler_runner._canonical_backend_for_run() == "empiredb"
+
+
+def test_crawler_log_attaches_current_run_id(monkeypatch, tmp_path):
+    log_path = tmp_path / "crawler_runs.jsonl"
+    monkeypatch.setattr(crawler_runner, "LOG_PATH", log_path)
+    monkeypatch.setattr(crawler_runner, "CURRENT_RUN_ID", "run-proof-123")
+    crawler_runner.log("INFO", "fixture_event", source="recc_solar")
+    row = json.loads(log_path.read_text().strip())
+    assert row["run_id"] == "run-proof-123"
+    assert row["source"] == "recc_solar"
