@@ -159,7 +159,7 @@ def test_active_fixture_completes_read_only_solar_workflow_with_durable_cas(tmp_
     assert result["payment_mutation"] is False
     assert len(store.snapshots) == 11
     assert [item["state"] for item in store.snapshots[:3]] == ["running", "running", "running"]
-    assert [item["step_states"][step] for step in ("decompose", "gather", "analyse", "validate", "brief")] == ["completed"] * 5
+    assert [result["run"]["step_states"][step] for step in ("decompose", "gather", "analyse", "validate", "brief")] == ["completed"] * 5
 
 
 def test_incomplete_solar_source_run_remains_incomplete_in_brief(tmp_path):
