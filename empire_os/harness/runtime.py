@@ -200,12 +200,12 @@ class WorkflowRun:
             raise ValueError("snapshot workflow_id does not match workflow")
         if snapshot.get("workflow_version") != run.workflow["version"]:
             raise ValueError("snapshot workflow_version does not match workflow")
+        for field in ("step_states", "approvals", "evidence", "outputs"):
+            if not isinstance(snapshot.get(field, {}), Mapping):
+                raise ValueError(f"snapshot {field} must be an object")
         try:
             state = RunState(snapshot["state"])
             step_index = snapshot["step_index"]
-            for field in ("step_states", "approvals", "evidence", "outputs"):
-                if not isinstance(snapshot.get(field, {}), Mapping):
-                    raise ValueError(f"snapshot {field} must be an object")
             step_states = dict(snapshot["step_states"])
             approvals = deepcopy(dict(snapshot.get("approvals", {})))
             evidence = deepcopy(dict(snapshot.get("evidence", {})))
