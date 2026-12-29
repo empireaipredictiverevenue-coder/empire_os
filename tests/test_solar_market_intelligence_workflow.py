@@ -49,6 +49,8 @@ def source_snapshot(_country, *, repo_root):
         "source_plan": {"selected_source": "recc_solar"},
         "latest_proof": {
             "available": True,
+            "run_id": "solar-run-fixture-1",
+            "run_identity_verified": True,
             "completed": True,
             "source": "recc_solar",
             "started_at": "2026-12-29T20:00:00+00:00",
