@@ -10,7 +10,7 @@ DATABASE_URL=os.environ.get("EMPIRE_TEST_DATABASE_URL")
 pytestmark=pytest.mark.skipif(not DATABASE_URL,reason="PostgreSQL CI service is required")
 
 
-def test_held_migration_081_executes_and_enforces_session_user_tenant_scope():
+def test_held_migration_081_executes_and_enforces_session_user_tenant_scope(monkeypatch):
     psycopg=pytest.importorskip("psycopg")
     from psycopg.types.json import Jsonb
     admin=psycopg.connect(DATABASE_URL,autocommit=True)
@@ -20,6 +20,7 @@ def test_held_migration_081_executes_and_enforces_session_user_tenant_scope():
     run_id="run-migration-081"
     migration=(Path(__file__).resolve().parents[1]/"migrations/empiredb/081_universal_workflow_run_persistence_held.sql").read_text()
     runtime=None
+    tenant_conn=None
     try:
         admin.execute("DROP DATABASE IF EXISTS empiredb WITH (FORCE)")
         admin.execute("CREATE DATABASE empiredb")
@@ -60,8 +61,8 @@ def test_held_migration_081_executes_and_enforces_session_user_tenant_scope():
         assert event_owner=="empire_harness_owner"
         assert db.execute("SELECT has_table_privilege('empire_harness_runtime','public.empire_workflow_runs','SELECT')").fetchone()[0] is False
         assert db.execute("SELECT has_function_privilege('empire_harness_runtime','public.empire_harness_save_workflow_run(uuid,text,text,text,text,jsonb,timestamptz)','EXECUTE')").fetchone()[0] is True
-        db.execute("CREATE ROLE harness_tenant_a LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS")
-        db.execute("CREATE ROLE harness_tenant_b LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS")
+        db.execute("CREATE ROLE harness_tenant_a LOGIN PASSWORD 'fixture-secret' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS")
+        db.execute("CREATE ROLE harness_tenant_b LOGIN PASSWORD 'fixture-secret' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS")
         db.execute("GRANT empire_harness_runtime TO harness_tenant_a")
         db.execute("GRANT empire_harness_runtime TO harness_tenant_b")
         db.execute("INSERT INTO public.empire_tenant_role_bindings(role_name,tenant_id) VALUES (%s,%s),(%s,%s)",
@@ -104,7 +105,72 @@ def test_held_migration_081_executes_and_enforces_session_user_tenant_scope():
         runtime.execute("RESET SESSION AUTHORIZATION")
         runtime.close()
         runtime=None
+
+        host_part = parts.netloc.rsplit("@", 1)[-1]
+        def tenant_dsn(role_name):
+            return urlunsplit((
+                parts.scheme,
+                f"{role_name}:fixture-secret@{host_part}",
+                "/empiredb",
+                parts.query,
+                parts.fragment,
+            ))
+
+        from empire_os.harness.empiredb_store import (
+            EmpireDbWorkflowRunStore,
+            EmpireDbWorkflowRunStoreError,
+        )
+        from empire_os.harness.runtime import WorkflowRun
+        from empire_os.solar_market_intelligence_workflow import _load_workflow
+
+        workflow = _load_workflow(
+            "market-intelligence",
+            repo_root=Path(__file__).resolve().parents[1],
+        )
+        workflow["status"] = "active"
+        store_a_dsn = tenant_dsn("harness_tenant_a")
+        monkeypatch.setenv("EMPIRE_HARNESS_DSN", store_a_dsn)
+        store_a = EmpireDbWorkflowRunStore.from_environment()
+        run = WorkflowRun(
+            workflow,
+            "run-store-adapter-081",
+            {
+                "market_question": "fixture",
+                "target_segment": "fixture",
+                "geography": "GB",
+                "time_horizon": "latest",
+            },
+        )
+        run.start()
+        assert store_a.current_tenant_id() == tenant_a
+        assert store_a.save_for_current_tenant(run) == 1
+        loaded = store_a.load_for_current_tenant(run.run_id, workflow)
+        assert loaded is not None and loaded.state.value == "running"
+        history = store_a.history_for_current_tenant(run.run_id, workflow)
+        assert len(history) == 1 and history[0]["revision"] == 1
+
+        store_b_dsn = tenant_dsn("harness_tenant_b")
+        monkeypatch.setenv("EMPIRE_HARNESS_DSN", store_b_dsn)
+        store_b = EmpireDbWorkflowRunStore.from_environment()
+        assert store_b.current_tenant_id() == tenant_b
+        assert store_b.load_for_current_tenant(run.run_id, workflow) is None
+        spoofed = WorkflowRun(workflow, "run-tenant-spoof", {"market_question": "fixture"})
+        spoofed.start()
+        with pytest.raises(EmpireDbWorkflowRunStoreError):
+            store_b.save(tenant_a, spoofed)
+
+        tenant_conn = psycopg.connect(store_a_dsn, autocommit=True)
+        tenant_conn.execute("SET ROLE empire_harness_runtime")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            tenant_conn.execute("SELECT * FROM public.empire_workflow_runs")
+        tenant_conn.close()
+        tenant_conn=None
     finally:
+        if tenant_conn is not None:
+            try:
+                tenant_conn.close()
+            except Exception:
+                pass
         if runtime is not None:
             try:
                 runtime.execute("RESET ROLE")
