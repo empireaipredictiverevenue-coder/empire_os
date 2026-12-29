@@ -82,3 +82,12 @@ def test_apply_market_economics_fails_closed_when_proposal_rpc_is_unavailable():
 
     with pytest.raises(DataGatewayUnavailable, match="propose_commercial_product_version"):
         apply.apply_market_economics("GB", request=request)
+
+
+
+def test_apply_market_economics_rejects_malformed_catalog_rows():
+    with pytest.raises(ValueError, match="invalid response shape"):
+        apply.apply_market_economics(
+            "GB",
+            request=lambda method, path, payload=None, **kwargs: [None],
+        )
