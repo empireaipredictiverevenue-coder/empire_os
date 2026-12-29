@@ -76,6 +76,7 @@ def _latest_source_run(
                 continue
             candidates.append(
                 {
+                    "event": msg,
                     "name": row.get("name"),
                     "source": row.get("source"),
                     "niche": row.get("niche") or niche,
@@ -101,8 +102,12 @@ def _latest_source_run(
         "started_at": start.get("ts"),
         "dry_run": start.get("dry_run") if isinstance(start.get("dry_run"), bool) else None,
         "canonical_store": start.get("canonical_store"),
+        "canonical_backend": start.get("canonical_backend"),
         "max_candidates": start.get("max_candidates"),
-        "candidate_count": len(candidates),
+        "candidate_count": done.get("candidates") if done else None,
+        "observed_event_count": len(candidates),
+        "created_count": sum(1 for item in candidates if item.get("event") == "prospect_acquired" and item.get("decision") == "created"),
+        "matched_count": sum(1 for item in candidates if item.get("event") == "prospect_matched"),
         "candidates": candidates,
         "completed": done is not None,
         "reason": None if done is not None else "crawler_run_incomplete",
@@ -110,6 +115,8 @@ def _latest_source_run(
             "candidates": done.get("candidates") if done else None,
             "accepted": done.get("accepted") if done else None,
             "errors": done.get("errors") if done else None,
+            "sources_ok": done.get("sources_ok") if done else None,
+            "sources_err": done.get("sources_err") if done else None,
         },
         "actual_revenue": False,
         "execution_authority": "none",
@@ -132,21 +139,31 @@ def build_solar_source_intelligence_snapshot(
     log_path = root / "runtime" / "feedback" / "crawler_runs.jsonl"
     proof = _latest_source_run(log_path, source=selected_source, niche="solar")
     result = proof.get("run_result") or {}
+    error_count = result.get("errors")
+    reported_candidates = proof.get("candidate_count")
     clean_completed_run = (
         proof.get("available") is True
         and proof.get("completed") is True
-        and result.get("errors") == 0
+        and isinstance(error_count, int)
+        and not isinstance(error_count, bool)
+        and error_count == 0
+        and isinstance(reported_candidates, int)
+        and not isinstance(reported_candidates, bool)
+        and reported_candidates >= 0
     )
-    verified_source_proof = bool(
-        clean_completed_run and proof.get("candidate_count", 0) > 0
-    )
+    verified_source_proof = bool(clean_completed_run)
+    canonical_backend = str(proof.get("canonical_backend") or "").strip().casefold()
     canonical_write_observed = bool(
         clean_completed_run
         and proof.get("dry_run") is False
-        and str(proof.get("canonical_store") or "").strip().lower() == "empiredb"
-        and isinstance(result.get("accepted"), int)
-        and not isinstance(result.get("accepted"), bool)
-        and result.get("accepted", 0) > 0
+        and canonical_backend == "empiredb"
+        and proof.get("created_count", 0) > 0
+    )
+    canonical_match_observed = bool(
+        clean_completed_run
+        and proof.get("dry_run") is False
+        and canonical_backend == "empiredb"
+        and proof.get("matched_count", 0) > 0
     )
     return {
         "schema_version": "empire.founder_source_intelligence.v1",
@@ -176,6 +193,7 @@ def build_solar_source_intelligence_snapshot(
         "truth": {
             "verified_source_proof": verified_source_proof,
             "canonical_write_observed": canonical_write_observed,
+            "canonical_match_observed": canonical_match_observed,
             "commercial_outcome_observed": False,
             "recognized_revenue_observed": False,
         },
