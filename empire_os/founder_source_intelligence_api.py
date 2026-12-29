@@ -26,6 +26,8 @@ def _latest_source_run(
             "niche": niche,
             "candidates": [],
             "candidate_count": 0,
+            "completed": False,
+            "reason": "crawler_run_log_unavailable",
         }
 
     rows: list[dict[str, Any]] = []
@@ -54,6 +56,8 @@ def _latest_source_run(
             "niche": niche,
             "candidates": [],
             "candidate_count": 0,
+            "completed": False,
+            "reason": "no_matching_crawler_run",
         }
 
     start = rows[start_index]
@@ -100,6 +104,8 @@ def _latest_source_run(
         "max_candidates": start.get("max_candidates"),
         "candidate_count": len(candidates),
         "candidates": candidates,
+        "completed": done is not None,
+        "reason": None if done is not None else "crawler_run_incomplete",
         "run_result": {
             "candidates": done.get("candidates") if done else None,
             "accepted": done.get("accepted") if done else None,
@@ -119,35 +125,87 @@ def create_founder_source_intelligence_router(
         tags=["founder-source-intelligence"],
     )
 
+def build_solar_source_intelligence_snapshot(
+    country: str = "GB",
+    *,
+    repo_root: Path | None = None,
+) -> dict[str, Any]:
+    """Build a read-only, provenance-bounded Solar source snapshot."""
+    code = str(country or "").strip().upper()
+    if len(code) != 2 or not code.isalpha():
+        raise ValueError("country must be a two-letter ISO-style code")
+    root = repo_root or Path(__file__).resolve().parents[1]
+    plan = source_plan(code, "solar")
+    markets = acquisition_markets(countries=[code])
+    selected_source = "recc_solar" if code == "GB" else str(plan.get("selected_source") or "")
+    log_path = root / "runtime" / "feedback" / "crawler_runs.jsonl"
+    proof = _latest_source_run(log_path, source=selected_source, niche="solar")
+    result = proof.get("run_result") or {}
+    clean_completed_run = (
+        proof.get("available") is True
+        and proof.get("completed") is True
+        and result.get("errors") == 0
+    )
+    verified_source_proof = bool(
+        clean_completed_run and proof.get("candidate_count", 0) > 0
+    )
+    canonical_write_observed = bool(
+        clean_completed_run
+        and proof.get("dry_run") is False
+        and str(proof.get("canonical_store") or "").strip().lower() == "empiredb"
+        and isinstance(result.get("accepted"), int)
+        and not isinstance(result.get("accepted"), bool)
+        and result.get("accepted", 0) > 0
+    )
+    return {
+        "schema_version": "empire.founder_source_intelligence.v1",
+        "mode": "OBSERVE",
+        "country_code": code,
+        "niche": "solar",
+        "market_anchor_count": len(markets),
+        "source_plan": plan,
+        "latest_proof": proof,
+        "source_provenance": [
+            {
+                "source_ref": f"internal://empire_os/source_intelligence/solar/{code}",
+                "source_type": "first_party_source_registry",
+                "authority": "EmpireOS source registry",
+            },
+            {
+                "source_ref": f"internal://empire_os/geo_registry/acquisition_markets/{code}",
+                "source_type": "first_party_market_registry",
+                "authority": "EmpireOS geo registry",
+            },
+            {
+                "source_ref": f"internal://empire_os/crawler_runs/{selected_source}/latest",
+                "source_type": "first_party_crawler_run_log",
+                "authority": "EmpireOS crawler runtime",
+            },
+        ],
+        "truth": {
+            "verified_source_proof": verified_source_proof,
+            "canonical_write_observed": canonical_write_observed,
+            "commercial_outcome_observed": False,
+            "recognized_revenue_observed": False,
+        },
+        "execution_authority": "none",
+        "actual_revenue": False,
+        "outbound_sent": False,
+        "payment_mutation": False,
+    }
+
+
+def create_founder_source_intelligence_router(
+    repo_root: Path | None = None,
+) -> APIRouter:
+    root = repo_root or Path(__file__).resolve().parents[1]
+    router = APIRouter(
+        prefix="/v1/founder-source-intelligence",
+        tags=["founder-source-intelligence"],
+    )
+
     @router.get("/solar")
     def solar(country: str = Query(default="GB", min_length=2, max_length=2)):
-        code = country.upper()
-        plan = source_plan(code, "solar")
-        markets = acquisition_markets(countries=[code])
-        proof = _latest_source_run(
-            root / "runtime" / "feedback" / "crawler_runs.jsonl",
-            source="recc_solar" if code == "GB" else str(plan.get("selected_source") or ""),
-            niche="solar",
-        )
-        return {
-            "schema_version": "empire.founder_source_intelligence.v1",
-            "mode": "OBSERVE",
-            "country_code": code,
-            "niche": "solar",
-            "market_anchor_count": len(markets),
-            "source_plan": plan,
-            "latest_proof": proof,
-            "truth": {
-                "verified_source_proof": proof.get("candidate_count", 0) > 0,
-                "canonical_write_observed": (
-                    proof.get("dry_run") is False
-                    and (proof.get("run_result") or {}).get("accepted", 0) > 0
-                ),
-                "commercial_outcome_observed": False,
-                "recognized_revenue_observed": False,
-            },
-            "execution_authority": "none",
-            "actual_revenue": False,
-        }
+        return build_solar_source_intelligence_snapshot(country, repo_root=root)
 
     return router
