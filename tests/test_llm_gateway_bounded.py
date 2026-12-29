@@ -75,6 +75,8 @@ def test_preflight_pins_allowlisted_model_and_checks_untrusted_input_route():
 
 def test_bounded_chat_uses_one_pinned_route_and_enforces_token_limits():
     gateway, client, _route_calls = build_gateway()
+    receipt_events = []
+    gateway._receipt = lambda **event: receipt_events.append(event)
     receipt, values = preflight(gateway)
     result = gateway.chat_bounded(
         prompt=values["prompt"],
@@ -90,12 +92,15 @@ def test_bounded_chat_uses_one_pinned_route_and_enforces_token_limits():
         allowed_model_ids=values["allowed_model_ids"],
         allowed_providers=values["allowed_providers"],
         reservation_id="budget-1",
+        authorization_audit_receipt_id="audit-receipt-1",
         request_id=values["request_id"],
         policy_decision_id=values["policy_decision_id"],
     )
     assert result["content"].startswith('{"component"')
     assert result["settled_cost_usd"] == pytest.approx(0.00512)
     assert result["cost_basis"] == "worst_case_reserved"
+    assert result["authorization_audit_receipt_id"] == "audit-receipt-1"
+    assert receipt_events[0]["authorization_audit_receipt_id"] == "audit-receipt-1"
     assert len(client.calls) == 1
     assert client.calls[0]["max_tokens"] == 512
 
@@ -117,6 +122,7 @@ def test_bounded_route_receipt_is_single_use():
         "allowed_model_ids": values["allowed_model_ids"],
         "allowed_providers": values["allowed_providers"],
         "reservation_id": "budget-1",
+        "authorization_audit_receipt_id": "audit-receipt-1",
         "request_id": values["request_id"],
         "policy_decision_id": values["policy_decision_id"],
     }
@@ -154,3 +160,28 @@ def test_bounded_preflight_rejects_missing_provider_credentials():
     )
     with pytest.raises(GatewayError, match="credentials_unavailable"):
         preflight(gateway)
+
+
+def test_bounded_chat_requires_authorization_audit_receipt_before_provider_call():
+    gateway, client, _route_calls = build_gateway()
+    receipt, values = preflight(gateway)
+    with pytest.raises(GatewayError, match="route_receipt_binding_mismatch"):
+        gateway.chat_bounded(
+            prompt=values["prompt"],
+            system_prompt=values["system_prompt"],
+            tenant_id=values["tenant_id"],
+            subject=values["subject"],
+            max_input_bytes=values["max_input_bytes"],
+            max_output_tokens=values["max_output_tokens"],
+            max_cost_usd=receipt["max_cost_usd"],
+            route_receipt_id=receipt["route_receipt_id"],
+            expected_model_id=receipt["model_id"],
+            expected_provider=receipt["provider"],
+            allowed_model_ids=values["allowed_model_ids"],
+            allowed_providers=values["allowed_providers"],
+            reservation_id="budget-1",
+            authorization_audit_receipt_id="",
+            request_id=values["request_id"],
+            policy_decision_id=values["policy_decision_id"],
+        )
+    assert client.calls == []
