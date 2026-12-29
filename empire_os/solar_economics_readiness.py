@@ -60,7 +60,10 @@ def load_observations(
 ) -> list[dict[str, Any]]:
     target = Path(root or OBSERVATION_ROOT)
     try:
-        paths = list(target.glob("*.json"))
+        paths = [
+            path for path in target.iterdir()
+            if path.name.endswith(".json")
+        ]
     except FileNotFoundError:
         # A never-created observation directory is a valid UNKNOWN/empty state.
         return []
