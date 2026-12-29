@@ -29,9 +29,12 @@ def _read_rows(request, path: str) -> list[dict[str, Any]]:
             f"canonical data unavailable while reading {path}; "
             "an unavailable backend must not be treated as an empty result"
         )
-    if not isinstance(rows, list):
-        raise ValueError(f"{path} projection must be a list")
-    return [dict(row) for row in rows if isinstance(row, Mapping)]
+    if (
+        not isinstance(rows, list)
+        or any(not isinstance(row, Mapping) for row in rows)
+    ):
+        raise ValueError(f"{path} projection contains an invalid row")
+    return [dict(row) for row in rows]
 
 
 def materialize_solar_maps_for_review_outcomes(
