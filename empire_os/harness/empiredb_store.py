@@ -1,6 +1,6 @@
 """Canonical EmpireDB store for tenant-bound universal workflow runs."""
 from __future__ import annotations
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 from typing import Any, Mapping
 from .runtime import WorkflowRun
@@ -42,6 +42,27 @@ class EmpireDbWorkflowRunStore:
         if parsed.tzinfo is None:
             raise ValueError("expected_updated_at must include a timezone")
         return value
+
+
+    @staticmethod
+    def _timestamp_matches(left: Any, right: Any) -> bool:
+        """Compare PostgreSQL JSON timestamps by instant, not text formatting."""
+        def parse(value: Any):
+            if isinstance(value, datetime):
+                parsed = value
+            elif isinstance(value, str) and value.strip():
+                try:
+                    parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+                except ValueError:
+                    return None
+            else:
+                return None
+            if parsed.tzinfo is None:
+                return None
+            return parsed.astimezone(timezone.utc)
+
+        left_parsed, right_parsed = parse(left), parse(right)
+        return left_parsed is not None and right_parsed is not None and left_parsed == right_parsed
 
     def _call(self, operation: str, params: Mapping[str,Any]) -> Any:
         from .empiredb_transport import EmpireHarnessPersistenceRequestError,EmpireHarnessPersistenceUnavailable
@@ -91,7 +112,7 @@ class EmpireDbWorkflowRunStore:
         revision=raw.get("revision")
         if isinstance(revision,bool) or not isinstance(revision,int) or revision<1:
             raise EmpireDbWorkflowRunStoreError("invalid canonical save revision")
-        if raw["created"] != (expected is None) or raw.get("updated_at") != run.updated_at:
+        if raw["created"] != (expected is None) or not self._timestamp_matches(raw.get("updated_at"), run.updated_at):
             raise EmpireDbWorkflowRunStoreError("canonical save outcome mismatch")
         return revision
 
@@ -104,7 +125,7 @@ class EmpireDbWorkflowRunStore:
         snapshot,revision=raw.get("snapshot"),raw.get("revision")
         if not isinstance(snapshot,Mapping) or isinstance(revision,bool) or not isinstance(revision,int) or revision<1:
             raise EmpireDbWorkflowRunStoreError("invalid canonical workflow snapshot response")
-        if snapshot.get("run_id")!=run_id.strip() or raw.get("updated_at")!=snapshot.get("updated_at"):
+        if snapshot.get("run_id")!=run_id.strip() or not self._timestamp_matches(raw.get("updated_at"), snapshot.get("updated_at")):
             raise EmpireDbWorkflowRunStoreError("canonical workflow snapshot identity mismatch")
         try: return WorkflowRun.from_snapshot(workflow,snapshot)
         except (TypeError,ValueError) as exc:
