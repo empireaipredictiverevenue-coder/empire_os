@@ -243,17 +243,36 @@ class SolarMarketIntelligenceWorkflow:
             proof = snapshot.get("latest_proof") or {}
             candidates = proof.get("candidates") or []
             truth = snapshot.get("truth") or {}
+            run_result = proof.get("run_result") or {}
+            accepted = run_result.get("accepted")
+            candidate_count = proof.get("candidate_count")
             checks = {
                 "candidate_count_matches_observed_rows": (
-                    proof.get("candidate_count") == len(candidates)
+                    isinstance(candidate_count, int)
+                    and not isinstance(candidate_count, bool)
+                    and candidate_count >= 0
+                    and candidate_count == len(candidates)
+                ),
+                "verified_source_proof_requires_completed_clean_run": (
+                    truth.get("verified_source_proof") is not True
+                    or (
+                        proof.get("available") is True
+                        and proof.get("completed") is True
+                        and candidate_count > 0
+                        and run_result.get("errors") == 0
+                    )
                 ),
                 "canonical_write_requires_empiredb_proof": (
                     truth.get("canonical_write_observed") is not True
                     or (
-                        proof.get("completed") is True
+                        proof.get("available") is True
+                        and proof.get("completed") is True
                         and proof.get("dry_run") is False
                         and str(proof.get("canonical_store") or "").lower() == "empiredb"
-                        and (proof.get("run_result") or {}).get("errors") == 0
+                        and run_result.get("errors") == 0
+                        and isinstance(accepted, int)
+                        and not isinstance(accepted, bool)
+                        and accepted > 0
                     )
                 ),
                 "commercial_outcome_not_inferred": (
