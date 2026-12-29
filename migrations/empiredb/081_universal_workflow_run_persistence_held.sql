@@ -71,10 +71,10 @@ END;
 $guard$;
 
 GRANT empire_harness_owner TO empiredb_migrator;
-SET LOCAL ROLE empire_harness_owner;
 GRANT USAGE ON SCHEMA public TO empire_harness_owner,empire_harness_runtime;
 GRANT CREATE ON SCHEMA public TO empire_harness_owner;
 GRANT EXECUTE ON FUNCTION public.empire_current_tenant_id() TO empire_harness_owner;
+SET LOCAL ROLE empire_harness_owner;
 
 CREATE TABLE public.empire_workflow_runs (
   tenant_id uuid NOT NULL,
