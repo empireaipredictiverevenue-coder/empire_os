@@ -5,6 +5,7 @@ on:
     paths:
       - "empire_os/harness/**"
       - "config/harness_catalog.json"
+      - "config/platform_architecture.json"
       - "config/workflow_catalog.json"
       - "config/agent_workflow_map.json"
       - "config/agent_registry.json"
@@ -12,7 +13,7 @@ on:
       - "tests/test_harness_postgres_integration.py"
       - ".github/workflows/harness-contracts.yml"
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "empire_os/harness/**"
       - "config/harness_catalog.json"
