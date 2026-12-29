@@ -39,14 +39,39 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='empire_harness_runtime') THEN
     EXECUTE 'CREATE ROLE empire_harness_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='empire_harness_owner') THEN
+    EXECUTE 'CREATE ROLE empire_harness_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS';
+  END IF;
   SELECT * INTO v_role FROM pg_catalog.pg_roles WHERE rolname='empire_harness_runtime';
   IF NOT FOUND OR v_role.rolcanlogin OR v_role.rolsuper OR v_role.rolcreatedb
      OR v_role.rolcreaterole OR v_role.rolreplication OR v_role.rolbypassrls
-     OR v_role.rolinherit THEN
+     OR v_role.rolinherit OR pg_catalog.pg_has_role('empire_harness_runtime','empire_harness_owner','MEMBER')
+     OR EXISTS (
+       SELECT 1 FROM pg_catalog.pg_roles privileged
+        WHERE (privileged.rolsuper OR privileged.rolbypassrls OR privileged.rolcreatedb
+               OR privileged.rolcreaterole OR privileged.rolreplication)
+          AND pg_catalog.pg_has_role('empire_harness_runtime',privileged.oid,'MEMBER')
+     ) THEN
     RAISE EXCEPTION 'EMPIREDB_081_UNSAFE_RUNTIME_ROLE';
+  END IF;
+  SELECT * INTO v_role FROM pg_catalog.pg_roles WHERE rolname='empire_harness_owner';
+  IF NOT FOUND OR v_role.rolcanlogin OR v_role.rolsuper OR v_role.rolcreatedb
+     OR v_role.rolcreaterole OR v_role.rolreplication OR v_role.rolbypassrls
+     OR v_role.rolinherit OR EXISTS (
+       SELECT 1 FROM pg_catalog.pg_roles privileged
+        WHERE (privileged.rolsuper OR privileged.rolbypassrls OR privileged.rolcreatedb
+               OR privileged.rolcreaterole OR privileged.rolreplication)
+          AND pg_catalog.pg_has_role('empire_harness_owner',privileged.oid,'MEMBER')
+     ) THEN
+    RAISE EXCEPTION 'EMPIREDB_081_UNSAFE_OWNER_ROLE';
   END IF;
 END;
 $guard$;
+
+GRANT empire_harness_owner TO empiredb_migrator;
+SET LOCAL ROLE empire_harness_owner;
+GRANT USAGE ON SCHEMA public TO empire_harness_owner,empire_harness_runtime;
+GRANT EXECUTE ON FUNCTION public.empire_current_tenant_id() TO empire_harness_owner;
 
 CREATE TABLE public.empire_workflow_runs (
   tenant_id uuid NOT NULL,
@@ -102,19 +127,16 @@ ALTER TABLE public.empire_workflow_run_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.empire_workflow_run_events FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY empire_workflow_runs_tenant_scope ON public.empire_workflow_runs
-FOR ALL TO empire_harness_runtime
+FOR ALL TO empire_harness_owner
 USING (tenant_id=public.empire_current_tenant_id())
 WITH CHECK (tenant_id=public.empire_current_tenant_id());
 CREATE POLICY empire_workflow_run_events_tenant_scope ON public.empire_workflow_run_events
-FOR ALL TO empire_harness_runtime
+FOR ALL TO empire_harness_owner
 USING (tenant_id=public.empire_current_tenant_id())
 WITH CHECK (tenant_id=public.empire_current_tenant_id());
 
 REVOKE ALL ON public.empire_workflow_runs,public.empire_workflow_run_events
-  FROM PUBLIC,empiredb_app,empiredb_readonly;
-GRANT SELECT,INSERT,UPDATE ON public.empire_workflow_runs TO empire_harness_runtime;
-GRANT SELECT,INSERT ON public.empire_workflow_run_events TO empire_harness_runtime;
-GRANT EXECUTE ON FUNCTION public.empire_current_tenant_id() TO empire_harness_runtime;
+  FROM PUBLIC,empiredb_app,empiredb_readonly,empire_harness_runtime;
 
 CREATE OR REPLACE FUNCTION public.empire_harness_save_workflow_run(
   p_tenant_id uuid,p_run_id text,p_workflow_id text,p_workflow_version text,
