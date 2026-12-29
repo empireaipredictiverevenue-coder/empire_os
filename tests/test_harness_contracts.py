@@ -105,3 +105,26 @@ def test_gtm_harness_is_composed_into_existing_agent_map():
                      "finance-agent", "predictive-agent", "business-agent",
                      "copywriting-agent"):
         assert "gtm-engineering" in mapping["assignments"][agent_id]["harnesses"]
+
+\n\ndef test_workflow_run_snapshot_round_trip_preserves_inputs_and_approval_state():
+    workflow = sample_workflow()
+    run = WorkflowRun(workflow, "run-round-trip", {"question": "test"})
+    run.start()
+    run.begin_step()
+    run.complete_step(evidence=[{"ref": "source-1"}])
+    assert run.begin_step()["status"] == "approval_required"
+
+    restored = WorkflowRun.from_snapshot(workflow, run.snapshot())
+    assert restored.snapshot() == run.snapshot()
+    restored.approve("publish", "owner", "Approved after restore")
+    assert restored.state.value == "running"
+    assert restored.inputs == {"question": "test"}
+
+
+def test_workflow_run_snapshot_rejects_wrong_workflow_version():
+    workflow = sample_workflow()
+    run = WorkflowRun(workflow, "run-version-check")
+    snapshot = run.snapshot()
+    snapshot["workflow_version"] = "0.0.0"
+    with pytest.raises(ValueError, match="workflow_version"):
+        WorkflowRun.from_snapshot(workflow, snapshot)
