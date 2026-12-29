@@ -343,3 +343,84 @@ def test_generation_rejects_gateway_receipt_not_bound_to_authorization_audit():
     assert error.value.code == "gateway_execution_receipt_missing_or_unbound"
     assert any(isinstance(event, tuple) and event[0] == "settled" for event in events)
     assert not any(isinstance(event, tuple) and event[0] == "released" for event in events)
+
+
+def test_generation_composes_with_existing_bounded_llm_gateway_without_wrapper():
+    from types import SimpleNamespace
+
+    from empire_os.llm_gateway import LLMGateway
+
+    class Model:
+        model_id = "approved-model"
+        provider = "gemini"
+        model = "gemini-test"
+        pricing_known = True
+        cost_known = True
+        cost_per_1k_input = 0.001
+        cost_per_1k_output = 0.002
+
+    class Client:
+        api_key = "test-only-not-a-real-key"
+
+        def __init__(self):
+            self.calls = []
+
+        def chat(self, **kwargs):
+            self.calls.append(kwargs)
+            return '{"component":"AthenaOverview","props":{}}'
+
+    model = Model()
+    registry = SimpleNamespace(all=lambda: [model], providers=lambda: ["gemini"])
+    gateway = LLMGateway(registry=registry, router=object())
+    gateway.route = lambda *_args, **_kwargs: SimpleNamespace(
+        model=model, estimated_cost=0.00512
+    )
+    client = Client()
+    gateway._bounded_client = lambda *_args: client
+    gateway_receipts = []
+    gateway._receipt = lambda **event: gateway_receipts.append(event)
+
+    service = AgiGenerationService(
+        authenticate=lambda _request: {
+            "subject": "verified-subject",
+            "tenant_id": "tenant-1",
+        },
+        rate_limit=lambda *_args: {
+            "allowed": True,
+            "receipt_id": "rate-receipt-1",
+        },
+        authorize=lambda *_args: {
+            "permitted": True,
+            "decision_id": "warden-decision-1",
+            "policy_owner": "WARDEN",
+        },
+        preflight_gateway=gateway.preflight_bounded,
+        reserve_budget=lambda *_args: {
+            "reservation_id": "budget-reservation-1",
+            "reserved_usd": 0.02,
+        },
+        bounded_generate=gateway.chat_bounded,
+        settle_budget=lambda *_args: {
+            "receipt_id": "budget-settlement-1",
+            "settled": True,
+            "durable": True,
+        },
+        release_budget=lambda *_args: True,
+        record_audit=lambda _event: {
+            "receipt_id": "authorization-audit-1",
+            "durable": True,
+        },
+        enabled=True,
+        max_cost_usd=0.02,
+        allowed_model_ids={"approved-model"},
+        allowed_providers={"gemini"},
+    )
+
+    result = service.generate(AgiGenerationRequest(prompt="Render status"), None)
+
+    assert result["authorization_audit_receipt_id"] == "authorization-audit-1"
+    assert result["budget_settlement_receipt_id"] == "budget-settlement-1"
+    assert result["content"] == '{"component":"AthenaOverview","props":{}}'
+    assert len(client.calls) == 1
+    assert gateway_receipts[0]["authorization_audit_receipt_id"] == "authorization-audit-1"
+    assert gateway_receipts[0]["task"] == "athena_openui_generation:" + result["request_id"]
