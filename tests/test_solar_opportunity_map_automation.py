@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 import empire_os.solar_opportunity_map_automation as auto
 
 
@@ -141,3 +143,25 @@ def test_missing_map_backlog_skips_existing_and_retries_missing(monkeypatch, tmp
     assert result["skipped_existing"] == 1
     assert result["materialized_count"] == 1
     assert len(calls) == 1
+
+
+def test_solar_map_automation_reports_unavailable_prospect_read_as_error():
+    from empire_os.canonical_data_gateway import DataGatewayUnavailable
+
+    result = auto.materialize_solar_maps_for_review_outcomes(
+        [{"prospect_id": PID, "status": "proposed"}],
+        request=lambda method, path, payload=None, prefer=None: None,
+    )
+
+    assert result["error_count"] == 1
+    assert result["skipped_count"] == 0
+    assert result["errors"][0]["error"].startswith("DataGatewayUnavailable")
+
+
+def test_missing_map_backlog_fails_closed_when_review_read_is_unavailable():
+    from empire_os.canonical_data_gateway import DataGatewayUnavailable
+
+    with pytest.raises(DataGatewayUnavailable):
+        auto.materialize_missing_solar_map_backlog(
+            request=lambda method, path, payload=None, prefer=None: None,
+        )
