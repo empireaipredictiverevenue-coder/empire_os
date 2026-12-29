@@ -49,8 +49,9 @@ Statuses distinguish repository implementation from runtime operation:
 4. **Emotion and danger remain unimplemented.** Existing emotion-aware prompt assets and general safety policies cannot be represented as acoustic affect or hazard detection.
 5. **ATHENA must not duplicate ASTRA.** ATHENA owns the new cognitive architecture and integration direction. Existing ASTRA executive and dispatch components retain their bounded company-operating responsibilities unless an approved migration explicitly changes ownership.
 6. **Memory is distributed and typed.** Existing task, commercial, economic and AGI memory contracts have distinct semantics. Resolve canonical Honcho/MEMOS/EmpireDB owners before integration.
-7. **JEVOS must be retrieved, not replaced.** No JEVOS adapter was found in this branch tree. This is a retrieval/integration blocker, not permission to build a competing computer-use runtime.
-8. **No operational claims from source presence.** Runtime host, models, credentials, workers, live input devices and deployment health have not been checked.
+7. **JEVOS must be retrieved, not replaced.** No JEVOS adapter was found in this branch tree, no dedicated JEVOS repository was present among the 38 repositories accessible to the connected GitHub account, and exact JEVOS source references were not found in the Library search. The archived NOD evaluation identifies EmpireOS `typesafe/jev-1.13` as a decision adapter and explicitly distinguishes it from NOD's `jev-1.14` trust check; neither establishes the JEVOS browser/desktop action owner. NOD was evaluated only as an isolated candidate and was not installed or approved. Do not conflate or substitute these systems.
+8. **ORVEX must be retrieved, not recreated.** No canonical ORVEX repository or source document was recovered from the accessible repositories or Library search. Existing Control Fabric, ASTRA queues, execution leases and domain-specific Governor controls remain bounded owners; do not create a duplicate workflow engine, audit store or recovery platform to fill this retrieval gap.
+9. **No operational claims from source presence.** Runtime host, models, credentials, workers, live input devices and deployment health have not been checked.
 
 ## Next implementation sequence
 
