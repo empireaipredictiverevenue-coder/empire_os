@@ -33,6 +33,7 @@ class WorkflowRun:
         self.step_states = {step["id"]: "pending" for step in self.workflow["steps"]}
         self.approvals: dict[str, dict[str, Any]] = {}
         self.evidence: dict[str, list[dict[str, Any]]] = {}
+        self.outputs: dict[str, dict[str, Any]] = {}
         self.failure: dict[str, Any] | None = None
         self.created_at = self._now()
         self.updated_at = self.created_at
@@ -87,10 +88,13 @@ class WorkflowRun:
         step = self.current_step
         if step is None or self.step_states[step["id"]] != "running":
             raise WorkflowStateError("current step has not been started")
+        if output is not None and not isinstance(output, Mapping):
+            raise TypeError("output must be a mapping or None")
         proof = [dict(item) for item in (evidence or [])]
         if step.get("evidence_required", True) and not proof:
             raise WorkflowStateError(f"step {step['id']} requires evidence")
         self.evidence[step["id"]] = proof
+        self.outputs[step["id"]] = deepcopy(dict(output or {}))
         self.step_states[step["id"]] = "completed"
         self.step_index += 1
         if self.step_index == len(self.workflow["steps"]):
@@ -130,6 +134,7 @@ class WorkflowRun:
             step_states = dict(snapshot["step_states"])
             approvals = deepcopy(dict(snapshot.get("approvals", {})))
             evidence = deepcopy(dict(snapshot.get("evidence", {})))
+            outputs = deepcopy(dict(snapshot.get("outputs", {})))
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("snapshot is missing valid run state") from exc
         step_ids = {step["id"] for step in run.workflow["steps"]}
@@ -142,6 +147,9 @@ class WorkflowRun:
             raise ValueError("snapshot step_states do not match workflow steps")
         if not set(approvals) <= step_ids or not set(evidence) <= step_ids:
             raise ValueError("snapshot approvals/evidence contain unknown steps")
+        completed_steps = {step_id for step_id, value in step_states.items() if value == "completed"}
+        if not set(outputs) <= completed_steps or any(not isinstance(value, Mapping) for value in outputs.values()):
+            raise ValueError("snapshot outputs must be objects for completed workflow steps")
         if not isinstance(snapshot.get("created_at"), str) or not isinstance(snapshot.get("updated_at"), str):
             raise ValueError("snapshot timestamps are required")
         failure = deepcopy(snapshot.get("failure"))
@@ -152,6 +160,7 @@ class WorkflowRun:
         run.step_states = step_states
         run.approvals = approvals
         run.evidence = evidence
+        run.outputs = outputs
         run.failure = dict(failure) if failure is not None else None
         run.created_at = snapshot["created_at"]
         run.updated_at = snapshot["updated_at"]
@@ -162,7 +171,7 @@ class WorkflowRun:
             "workflow_version": self.workflow["version"], "inputs": deepcopy(self.inputs),
             "state": self.state.value, "step_index": self.step_index, "step_states": deepcopy(self.step_states),
             "approvals": deepcopy(self.approvals), "evidence": deepcopy(self.evidence),
-            "failure": deepcopy(self.failure), "created_at": self.created_at,
+            "outputs": deepcopy(self.outputs), "failure: deepcopy(self.failure), "created_at": self.created_at,
             "updated_at": self.updated_at}
 
 
