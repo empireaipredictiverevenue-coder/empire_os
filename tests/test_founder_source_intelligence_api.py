@@ -68,7 +68,7 @@ def _write_run(root, *, canonical_store="supabase", dry_run=False, errors=0, com
     if complete:
         rows.append({"ts": "2026-12-29T20:00:02+00:00", "msg": "crawler_run_done",
                      "candidates": 1, "accepted": 1, "errors": errors})
-    log_path.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n")
+    log_path.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
 
 
 def test_latest_source_run_does_not_treat_incomplete_run_as_complete(tmp_path):
@@ -117,7 +117,7 @@ def test_solar_truth_flags_reject_errors_dry_run_and_unknown_dry_run(tmp_path):
         {"ts": "2026-12-29T20:00:02+00:00", "msg": "crawler_run_done",
          "candidates": 1, "accepted": 1, "errors": 0},
     ]
-    log_path.write_text("\\n".join(json.dumps(row) for row in rows) + "\\n")
+    log_path.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
     unknown_dry_run = build_solar_source_intelligence_snapshot("GB", repo_root=tmp_path)
     assert unknown_dry_run["latest_proof"]["dry_run"] is None
     assert unknown_dry_run["truth"]["canonical_write_observed"] is False
