@@ -253,5 +253,6 @@ COMMENT ON TABLE public.empire_workflow_runs IS
   'Tenant-bound current state for governed workflow runs; session_user tenant binding is enforced by EmpireDB.';
 COMMENT ON TABLE public.empire_workflow_run_events IS
   'Append-only tenant-bound workflow snapshot history for audit and recovery.';
+SET LOCAL ROLE empiredb_migrator;
 REVOKE CREATE ON SCHEMA public FROM empire_harness_owner;
 COMMIT;
