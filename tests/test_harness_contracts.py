@@ -196,7 +196,7 @@ def test_workflow_run_snapshot_rejects_wrong_workflow_version():
 @pytest.mark.parametrize("mutate, message", [
     (lambda snapshot: snapshot.update(step_index=1), "completed-step prefix"),
     (lambda snapshot: snapshot.update(evidence={"research": "not-a-list"}), "evidence must exist only for completed steps"),
-    (lambda snapshot: snapshot.update(approvals={"publish": {"approved": True}}), "approval record is invalid"),
+    (lambda snapshot: (snapshot.update(step_index=1), snapshot["step_states"].update(research="completed"), snapshot.update(approvals={"publish": {"approved": True}})), "approval record is invalid"),
     (lambda snapshot: snapshot.update(state="failed"), "failed snapshot must identify"),
 ])
 def test_workflow_snapshot_rejects_inconsistent_or_malformed_state(mutate, message):
