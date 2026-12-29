@@ -107,7 +107,7 @@ def _latest_source_run(
         "candidate_count": done.get("candidates") if done else None,
         "observed_event_count": len(candidates),
         "created_count": sum(1 for item in candidates if item.get("event") == "prospect_acquired" and item.get("decision") == "created"),
-        "matched_count": sum(1 for item in candidates if item.get("event") == "prospect_matched"),
+        "matched_count": sum(1 for item in candidates if item.get("event") == "prospect_matched" and item.get("decision") == "matched"),
         "candidates": candidates,
         "completed": done is not None,
         "reason": None if done is not None else "crawler_run_incomplete",
@@ -157,12 +157,18 @@ def build_solar_source_intelligence_snapshot(
         clean_completed_run
         and proof.get("dry_run") is False
         and canonical_backend == "empiredb"
+        and isinstance(result.get("accepted"), int)
+        and not isinstance(result.get("accepted"), bool)
+        and result.get("accepted", 0) >= proof.get("created_count", 0) + proof.get("matched_count", 0)
         and proof.get("created_count", 0) > 0
     )
     canonical_match_observed = bool(
         clean_completed_run
         and proof.get("dry_run") is False
         and canonical_backend == "empiredb"
+        and isinstance(result.get("accepted"), int)
+        and not isinstance(result.get("accepted"), bool)
+        and result.get("accepted", 0) >= proof.get("created_count", 0) + proof.get("matched_count", 0)
         and proof.get("matched_count", 0) > 0
     )
     return {
