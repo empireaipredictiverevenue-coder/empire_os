@@ -3,7 +3,8 @@
 These tests run only against an isolated PostgreSQL 18 test database named
 ``empiredb`` and are skipped unless ``ATHENA_TEST_POSTGRES_ADMIN_DSN`` points
 at that scratch database. The fixture applies HELD migration 080 inside the
-scratch database only; it never connects to production.
+scratch database only; it never connects to production. The admin DSN must
+target a loopback address; the fixture refuses any other host.
 
 Provision a disposable cluster with
 ``scripts/verify_athena_atomic_stage_recovery_postgres_18.py``.
@@ -19,7 +20,7 @@ import pytest
 
 psycopg = pytest.importorskip("psycopg")
 from psycopg import sql as pgsql
-from psycopg.conninfo import make_conninfo
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.types.json import Jsonb
 
 from empire_os.athena_empiredb_transport import (
@@ -92,6 +93,13 @@ pytestmark = pytest.mark.skipif(
 def pg_env():
     assert ADMIN_DSN, "ATHENA_TEST_POSTGRES_ADMIN_DSN not set"
     assert MIGRATION.is_file(), "migration 080 file is missing"
+    admin_host = str(
+        conninfo_to_dict(ADMIN_DSN).get("host") or ""
+    ).strip().lower()
+    assert admin_host in {"127.0.0.1", "::1", "localhost"}, (
+        "ATHENA_TEST_POSTGRES_ADMIN_DSN must target loopback only; "
+        f"got host {admin_host!r}"
+    )
     with psycopg.connect(ADMIN_DSN, autocommit=True) as conn:
         version, version_num, dbname = conn.execute(
             "SELECT version(), current_setting('server_version_num')::integer, "
@@ -156,7 +164,7 @@ def _tenant():
 
 
 def _live_store(dsn, clock):
-    transport = AthenaEmpireDbTransport(dsn)
+    transport = AthenaEmpireDbTransport(dsn, connect_timeout_seconds=15)
     return transport, EmpireDbCognitiveRunStore(transport, clock=clock)
 
 
@@ -909,6 +917,16 @@ def test_pg07_expiry_fencing_epoch_version_and_tenant_rejections(
     expect_rejected(
         {"p_recorded_at": EVAL, "p_event": early_event}, "stage_lease_not_expired"
     )
+    bad_task_checkpoint = dict(prepared["checkpoint_to_store"])
+    bad_task_checkpoint["task_id"] = "other-task"
+    expect_rejected(
+        {"p_checkpoint": bad_task_checkpoint}, "stage_lease_recovery_invalid"
+    )
+    bad_engine_checkpoint = dict(prepared["checkpoint_to_store"])
+    bad_engine_checkpoint["engine_run_id"] = "athena-engine-run:spoof"
+    expect_rejected(
+        {"p_checkpoint": bad_engine_checkpoint}, "stage_lease_recovery_invalid"
+    )
     assert _db_state(pg_admin, tenant, run_id) == state_before
 
 
@@ -1444,3 +1462,131 @@ def test_pg12_postgresql_matches_file_adapter_and_in_memory_mirror(
     for result in results.values():
         result.pop("atomicity")
     assert results["file"] == results["memory"] == results["pg"]
+
+
+def test_pg13_checkpoint_one_replay_concurrent_append_and_task_binding(
+    pg_env, pg_admin
+):
+    tenant = _tenant()
+    transport, store = _live_store(pg_env["runtime_dsn"], MutableClock())
+    first_run = store.make_run_id(tenant, "lease-test", "cp1-replay")
+    record = _provisional_record(stages=("planning",))
+    first = store.append_checkpoint(
+        first_run,
+        tenant,
+        0,
+        record,
+        lifecycle_state="ACTIVE",
+        idempotency_key="cp1-replay",
+        recorded_at=EVAL,
+    )
+    assert first["created"] is True
+    assert first["checkpoint"]["checkpoint_version"] == 1
+    v1 = first["checkpoint"]
+    state = _db_state(pg_admin, tenant, first_run)
+    assert [row[0] for row in state["checkpoints"]] == [1]
+
+    # Direct RPC replay with expected_version=0 exercises the SQL checkpoint-1
+    # replay branch (the Python store resolves replays before calling SQL).
+    replay = transport.execute(
+        "append_checkpoint",
+        {
+            "p_tenant_id": tenant,
+            "p_cognitive_run_id": first_run,
+            "p_expected_version": 0,
+            "p_checkpoint": v1,
+        },
+    )
+    assert replay["created"] is False
+    assert replay["checkpoint"]["checkpoint_version"] == 1
+    assert replay["checkpoint"]["checkpoint_digest"] == v1["checkpoint_digest"]
+    assert _db_state(pg_admin, tenant, first_run) == state
+
+    # A valid chain whose task_id does not match the run row fails closed.
+    bad_v2 = dict(v1)
+    bad_v2.update(
+        {
+            "checkpoint_version": 2,
+            "previous_checkpoint_digest": v1["checkpoint_digest"],
+            "task_id": "other-task",
+        }
+    )
+    with pytest.raises(
+        AthenaPersistenceRequestError, match="checkpoint_task_mismatch"
+    ):
+        transport.execute(
+            "append_checkpoint",
+            {
+                "p_tenant_id": tenant,
+                "p_cognitive_run_id": first_run,
+                "p_expected_version": 1,
+                "p_checkpoint": bad_v2,
+            },
+        )
+    assert _db_state(pg_admin, tenant, first_run) == state
+
+    # A pre-existing run row missing checkpoint 1 must reject a fresh checkpoint.
+    partial_tenant = _tenant()
+    partial_run = "athena-crun:" + uuid4().hex
+    pg_admin.execute(
+        "INSERT INTO public.athena_cognitive_runs (tenant_id, cognitive_run_id, "
+        "task_id, latest_checkpoint_version, lifecycle_state, checkpoint_digest) "
+        "VALUES (%s, %s, %s, 1, 'ACTIVE', %s)",
+        (partial_tenant, partial_run, "lease-test", "c" * 64),
+    )
+    partial_payload = dict(v1)
+    partial_payload["tenant_id"] = partial_tenant
+    partial_payload["cognitive_run_id"] = partial_run
+    with pytest.raises(
+        AthenaPersistenceRequestError, match="stale_checkpoint_version"
+    ):
+        transport.execute(
+            "append_checkpoint",
+            {
+                "p_tenant_id": partial_tenant,
+                "p_cognitive_run_id": partial_run,
+                "p_expected_version": 0,
+                "p_checkpoint": partial_payload,
+            },
+        )
+    partial_state = _db_state(pg_admin, partial_tenant, partial_run)
+    assert partial_state["checkpoints"] == []
+    assert partial_state["events"] == []
+
+    # Concurrent first-checkpoint requests: one insert and one SQL replay.
+    concurrent_tenant = _tenant()
+    concurrent_run = "athena-crun:" + uuid4().hex
+    payload = dict(v1)
+    payload["tenant_id"] = concurrent_tenant
+    payload["cognitive_run_id"] = concurrent_run
+    barrier = threading.Barrier(2)
+
+    def append_first():
+        worker_transport = AthenaEmpireDbTransport(
+            pg_env["runtime_dsn"], connect_timeout_seconds=15
+        )
+        barrier.wait(timeout=10)
+        return worker_transport.execute(
+            "append_checkpoint",
+            {
+                "p_tenant_id": concurrent_tenant,
+                "p_cognitive_run_id": concurrent_run,
+                "p_expected_version": 0,
+                "p_checkpoint": payload,
+            },
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(append_first) for _ in range(2)]
+        results = [future.result(timeout=30) for future in futures]
+    created = [row for row in results if row["created"] is True]
+    replays = [row for row in results if row["created"] is False]
+    assert len(created) == 1
+    assert len(replays) == 1
+    for row in results:
+        assert row["checkpoint"]["checkpoint_version"] == 1
+        assert row["checkpoint"]["checkpoint_digest"] == v1["checkpoint_digest"]
+    concurrent_state = _db_state(pg_admin, concurrent_tenant, concurrent_run)
+    assert len(concurrent_state["checkpoints"]) == 1
+    assert concurrent_state["checkpoints"][0][0] == 1
+    assert concurrent_state["run"][:2] == (1, "ACTIVE")

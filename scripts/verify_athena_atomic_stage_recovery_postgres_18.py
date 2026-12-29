@@ -87,6 +87,7 @@ def main() -> int:
     env["ATHENA_TEST_POSTGRES_ADMIN_DSN"] = (
         f"postgresql://postgres@127.0.0.1:{port}/empiredb"
     )
+    exit_code = 1
     try:
         _run(
             [
@@ -156,10 +157,12 @@ def main() -> int:
             cwd=str(REPO_ROOT),
             env=env,
         )
-        return result.returncode
+        exit_code = result.returncode
     finally:
+        stop_ok = not started
+        stop_rc: int | None = None
         if started:
-            subprocess.run(
+            stop = subprocess.run(
                 [
                     str(binary / f"pg_ctl{suffix}"),
                     "-D",
@@ -174,8 +177,20 @@ def main() -> int:
                 text=True,
                 timeout=120,
             )
+            stop_rc = stop.returncode
+            stop_ok = stop_rc == 0
         shutil.rmtree(root, ignore_errors=True)
-        print("ISOLATED_POSTGRES_18_CLUSTER_STOPPED_AND_REMOVED=true")
+        removed = not root.exists()
+        if stop_ok and removed:
+            print("ISOLATED_POSTGRES_18_CLUSTER_STOPPED_AND_REMOVED=true")
+        else:
+            print(
+                "ISOLATED_POSTGRES_18_CLUSTER_CLEANUP_INCOMPLETE "
+                f"stop_rc={stop_rc} removed={removed} root={root}",
+                file=sys.stderr,
+            )
+            exit_code = 1
+    return exit_code
 
 
 if __name__ == "__main__":
