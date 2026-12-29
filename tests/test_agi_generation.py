@@ -62,7 +62,10 @@ def build_service(*, authorize_result=None, auth_result=None, generated=None):
 
     def bounded_generate(**kwargs):
         events.append(("generated", kwargs))
-        return result
+        return {
+            **result,
+            "authorization_audit_receipt_id": kwargs["authorization_audit_receipt_id"],
+        }
 
     def settle(reservation, cost, usage):
         events.append(("settled", cost))
