@@ -17,7 +17,8 @@ def _validate_evidence_fields(item: Mapping[str, Any]) -> None:
         for field in required_text
     ):
         raise ValueError("evidence requires source_ref, source_type, authority and observation")
-    if item.get("epistemic_status") not in _EPISTEMIC_STATUSES:
+    epistemic_status = item.get("epistemic_status")
+    if not isinstance(epistemic_status, str) or epistemic_status not in _EPISTEMIC_STATUSES:
         raise ValueError("evidence epistemic_status is invalid")
     confidence = item.get("confidence")
     if isinstance(confidence, bool) or not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1 or (isinstance(confidence, float) and not math.isfinite(confidence)):
