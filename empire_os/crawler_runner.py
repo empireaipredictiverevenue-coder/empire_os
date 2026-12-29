@@ -64,6 +64,11 @@ def _die_on_hang(signum, frame):
     sys.exit(124)
 
 
+def _canonical_backend_for_run() -> str:
+    runtime_env = load_runtime_env("/etc/empire_os.env")
+    return str(runtime_env.get("EMPIRE_DATA_BACKEND") or "empiredb").strip().casefold()
+
+
 def log(level, msg, **fields):
     event = {
         "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -391,6 +396,7 @@ def main():
 
     signal.signal(signal.SIGALRM, _die_on_hang)
     signal.alarm(MAX_RUN_SEC)
+    canonical_backend = _canonical_backend_for_run()
 
     log(
         "INFO",
@@ -400,6 +406,7 @@ def main():
         source=args.source,
         max_candidates=args.max_candidates,
         canonical_store="canonical_data_gateway",
+        canonical_backend=canonical_backend,
         timeout_s=MAX_RUN_SEC,
     )
 
