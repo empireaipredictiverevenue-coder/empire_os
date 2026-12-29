@@ -28,6 +28,7 @@ def test_held_migration_081_executes_and_enforces_session_user_tenant_scope():
         db.execute("CREATE ROLE empiredb_migrator NOLOGIN NOSUPERUSER NOCREATEDB CREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS")
         db.execute("CREATE ROLE empiredb_app NOLOGIN")
         db.execute("CREATE ROLE empiredb_readonly NOLOGIN")
+        db.execute("ALTER SCHEMA public OWNER TO empiredb_migrator")
         db.execute("""
           CREATE TABLE public.empire_tenant_role_bindings(
             role_name name PRIMARY KEY, tenant_id uuid NOT NULL, active boolean NOT NULL DEFAULT true
@@ -113,9 +114,15 @@ def test_held_migration_081_executes_and_enforces_session_user_tenant_scope():
         try:
             cleanup=psycopg.connect(DATABASE_URL,autocommit=True)
             cleanup.execute("DROP DATABASE IF EXISTS empiredb WITH (FORCE)")
-            cleanup.execute("REVOKE empire_harness_owner FROM empiredb_migrator")
+            try:
+                cleanup.execute("REVOKE empire_harness_owner FROM empiredb_migrator")
+            except Exception:
+                pass
             for role in ("harness_tenant_a","harness_tenant_b","empire_harness_runtime","empire_harness_owner","empiredb_app","empiredb_readonly","empiredb_migrator"):
-                cleanup.execute(f"DROP ROLE IF EXISTS {role}")
+                try:
+                    cleanup.execute(f"DROP ROLE IF EXISTS {role}")
+                except Exception:
+                    pass
             cleanup.close()
         except Exception:
             pass
