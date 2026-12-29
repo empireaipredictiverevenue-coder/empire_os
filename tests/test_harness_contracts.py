@@ -71,6 +71,23 @@ def test_workflow_completion_rejects_evidence_without_source_lineage():
         run.complete_step(evidence=[incomplete])
 
 
+@pytest.mark.parametrize("field, value, message", [
+    ("confidence", True, "confidence must be a finite number"),
+    ("confidence", 1.5, "confidence must be a finite number"),
+    ("epistemic_status", "guess", "epistemic_status is invalid"),
+    ("retrieved_at", "not-a-date", "retrieved_at must be an ISO-8601 timestamp"),
+    ("limitations", [""], "limitations must be a list of non-empty strings"),
+])
+def test_workflow_completion_rejects_invalid_evidence_metadata(field, value, message):
+    run = WorkflowRun(sample_workflow(), "run-invalid-evidence")
+    run.start()
+    run.begin_step()
+    record = sample_evidence("source-1")
+    record[field] = value
+    with pytest.raises(ValueError, match=message):
+        run.complete_step(evidence=[record])
+
+
 def test_workflow_snapshot_rejects_evidence_provenance_tampering():
     workflow = sample_workflow()
     run = WorkflowRun(workflow, "run-evidence-provenance")
