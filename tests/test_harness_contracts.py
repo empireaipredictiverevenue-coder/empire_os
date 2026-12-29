@@ -113,14 +113,25 @@ def test_workflow_run_snapshot_round_trip_preserves_inputs_and_approval_state():
     run = WorkflowRun(workflow, "run-round-trip", {"question": "test"})
     run.start()
     run.begin_step()
-    run.complete_step(evidence=[{"ref": "source-1"}])
+    run.complete_step(output={"finding_count": 2}, evidence=[{"ref": "source-1"}])
+    assert run.outputs["research"] == {"finding_count": 2}
     assert run.begin_step()["status"] == "approval_required"
 
     restored = WorkflowRun.from_snapshot(workflow, run.snapshot())
     assert restored.snapshot() == run.snapshot()
+    assert restored.outputs["research"] == {"finding_count": 2}
     restored.approve("publish", "owner", "Approved after restore")
     assert restored.state.value == "running"
     assert restored.inputs == {"question": "test"}
+
+
+def test_workflow_run_rejects_outputs_for_incomplete_or_unknown_steps():
+    workflow = sample_workflow()
+    run = WorkflowRun(workflow, "run-invalid-output")
+    snapshot = run.snapshot()
+    snapshot["outputs"] = {"publish": {"result": "not completed"}}
+    with pytest.raises(ValueError, match="outputs"):
+        WorkflowRun.from_snapshot(workflow, snapshot)
 
 
 def test_workflow_run_snapshot_rejects_wrong_workflow_version():
