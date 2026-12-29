@@ -21,6 +21,21 @@ USER_AGENT = "EmpireOS-SourceIntelligence/1.0 (contact@empire-ai.co.uk)"
 MAX_DETAILS = 40
 TIMEOUT = 30
 
+
+class ReccSourceIncomplete(RuntimeError):
+    """A bounded RECC scan could not verify every selected member detail."""
+
+    def __init__(self, *, attempted: int, fetched: int, failed: int) -> None:
+        self.attempted = attempted
+        self.fetched = fetched
+        self.failed = failed
+        super().__init__(
+            "RECC Solar member scan incomplete: "
+            f"attempted={attempted}, fetched={fetched}, failed={failed}; "
+            "partial candidates withheld"
+        )
+
+
 _UK_POSTCODE = re.compile(
     r"\b(?:GIR ?0AA|(?:[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}))\b",
     re.I,
@@ -175,13 +190,29 @@ def run(metro: str | None = None) -> Iterator[LeadCandidate]:
         "submitbutton": "submit",
     })
     html = _get(f"{SEARCH_URL}?{query}")
-    for url, name in _member_links(html):
+    members = _member_links(html)
+    candidates: list[LeadCandidate] = []
+    fetched = 0
+    failed = 0
+
+    for url, name in members:
         try:
             candidate = _detail(name, url)
         except Exception:
+            failed += 1
             continue
+        fetched += 1
         if candidate is not None:
-            yield candidate
+            candidates.append(candidate)
+
+    if failed:
+        raise ReccSourceIncomplete(
+            attempted=len(members),
+            fetched=fetched,
+            failed=failed,
+        )
+
+    yield from candidates
 
 
 def register_source(reg):
