@@ -232,7 +232,7 @@ class AgiGenerationService:
                 raise AgiGenerationError("invalid_budget_reservation", 503)
 
         try:
-            self.record_audit({
+            audit_receipt = self.record_audit({
                 "event": "athena_openui_generation_authorized",
                 "request_id": request_body.request_id,
                 "tenant_id": tenant_id,
@@ -242,6 +242,7 @@ class AgiGenerationService:
                 "route_receipt_id": route_receipt_id,
                 "budget_reservation_id": reservation_id,
                 "worst_case_reserved_usd": estimated_max_cost,
+                "prompt_persisted": False,
             })
         except Exception as exc:
             try:
@@ -249,8 +250,54 @@ class AgiGenerationService:
             finally:
                 raise AgiGenerationError("generation_audit_unavailable", 503) from exc
 
+        audit_receipt_id = (
+            str(audit_receipt.get("receipt_id") or "").strip()
+            if isinstance(audit_receipt, Mapping) else ""
+        )
+        if (
+            not audit_receipt_id
+            or not isinstance(audit_receipt, Mapping)
+            or audit_receipt.get("durable") is not True
+        ):
+            try:
+                self.release_budget(reservation, "generation_audit_receipt_unverified")
+            finally:
+                raise AgiGenerationError("generation_audit_receipt_unverified", 503)
+
         gateway_invoked = False
+        budget_settlement_attempted = False
         budget_settled = False
+
+        def settle_reserved_budget(usage: Mapping[str, Any]) -> str:
+            nonlocal budget_settlement_attempted, budget_settled
+            if budget_settlement_attempted:
+                if budget_settled:
+                    return ""
+                raise AgiGenerationError("generation_budget_settlement_uncertain", 503)
+            # Mark before calling: a timeout may happen after the ledger commits.
+            # Never issue a second settlement attempt for the same reservation.
+            budget_settlement_attempted = True
+            try:
+                receipt = self.settle_budget(reservation, estimated_max_cost, usage)
+            except Exception as exc:
+                raise AgiGenerationError(
+                    "generation_budget_settlement_uncertain", 503
+                ) from exc
+            receipt_id = (
+                str(receipt.get("receipt_id") or "").strip()
+                if isinstance(receipt, Mapping) else ""
+            )
+            if (
+                not receipt_id
+                or not isinstance(receipt, Mapping)
+                or receipt.get("settled") is not True
+                or receipt.get("durable") is not True
+            ):
+                raise AgiGenerationError(
+                    "generation_budget_settlement_unverified", 503
+                )
+            budget_settled = True
+            return receipt_id
         try:
             gateway_invoked = True
             result = self.bounded_generate(
@@ -267,6 +314,7 @@ class AgiGenerationService:
                 allowed_model_ids=self.allowed_model_ids,
                 allowed_providers=self.allowed_providers,
                 reservation_id=reservation_id,
+                authorization_audit_receipt_id=audit_receipt_id,
                 request_id=request_body.request_id,
                 policy_decision_id=str(decision["decision_id"]),
             )
@@ -275,8 +323,7 @@ class AgiGenerationService:
             usage = result.get("usage")
             if not isinstance(usage, Mapping):
                 usage = {"input_bytes_upper_bound": MAX_INPUT_BYTES, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"}
-            self.settle_budget(reservation, estimated_max_cost, usage)
-            budget_settled = True
+            budget_settlement_receipt_id = settle_reserved_budget(usage)
             content = result.get("content")
             model_id = str(result.get("model_id") or "")
             provider = str(result.get("provider") or "").lower()
@@ -305,20 +352,32 @@ class AgiGenerationService:
                 "settled_cost_usd": settled_cost,
                 "cost_basis": cost_basis,
                 "policy_decision_id": str(decision["decision_id"]),
+                "authorization_audit_receipt_id": audit_receipt_id,
+                "budget_settlement_receipt_id": budget_settlement_receipt_id,
                 "execution_performed": True,
                 "external_actions_performed": False,
             }
         except AgiGenerationError:
             if not budget_settled:
                 if gateway_invoked:
-                    self.settle_budget(reservation, estimated_max_cost, {"input_bytes_upper_bound": MAX_INPUT_BYTES, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"})
+                    if not budget_settlement_attempted:
+                        settle_reserved_budget({
+                            "input_bytes_upper_bound": MAX_INPUT_BYTES,
+                            "output_tokens_max": request_body.max_output_tokens,
+                            "billing_basis": "worst_case_reserved",
+                        })
                 else:
                     self.release_budget(reservation, "generation_contract_rejected")
             raise
         except Exception as exc:
             if not budget_settled:
                 if gateway_invoked:
-                    self.settle_budget(reservation, estimated_max_cost, {"input_bytes_upper_bound": MAX_INPUT_BYTES, "output_tokens_max": request_body.max_output_tokens, "billing_basis": "worst_case_reserved"})
+                    if not budget_settlement_attempted:
+                        settle_reserved_budget({
+                            "input_bytes_upper_bound": MAX_INPUT_BYTES,
+                            "output_tokens_max": request_body.max_output_tokens,
+                            "billing_basis": "worst_case_reserved",
+                        })
                 else:
                     self.release_budget(reservation, "generation_failed")
             raise AgiGenerationError("athena_generation_failed", 502) from exc
