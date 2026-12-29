@@ -24,9 +24,11 @@ class WorkflowRun:
     def __init__(self, workflow: Mapping[str, Any], run_id: str,
                  inputs: Mapping[str, Any] | None = None):
         self.workflow = validate_workflow(workflow)
-        if not run_id:
+        if not isinstance(run_id, str) or not run_id.strip():
             raise ValueError("run_id is required")
-        self.run_id = run_id
+        if inputs is not None and not isinstance(inputs, Mapping):
+            raise TypeError("inputs must be a mapping or None")
+        self.run_id = run_id.strip()
         self.inputs = dict(inputs or {})
         self.state = RunState.PENDING
         self.step_index = 0
@@ -133,6 +135,9 @@ class WorkflowRun:
         try:
             state = RunState(snapshot["state"])
             step_index = snapshot["step_index"]
+            for field in ("step_states", "approvals", "evidence", "outputs"):
+                if not isinstance(snapshot.get(field, {}), Mapping):
+                    raise ValueError(f"snapshot {field} must be an object")
             step_states = dict(snapshot["step_states"])
             approvals = deepcopy(dict(snapshot.get("approvals", {})))
             evidence = deepcopy(dict(snapshot.get("evidence", {})))
@@ -181,8 +186,14 @@ class WorkflowRun:
             raise ValueError("snapshot outputs must exist for every completed workflow step")
         if not isinstance(snapshot.get("inputs"), Mapping):
             raise ValueError("snapshot inputs must be an object")
-        if not isinstance(snapshot.get("created_at"), str) or not isinstance(snapshot.get("updated_at"), str):
-            raise ValueError("snapshot timestamps are required")
+        for field in ("created_at", "updated_at"):
+            value = snapshot.get(field)
+            if not isinstance(value, str):
+                raise ValueError("snapshot timestamps are required")
+            try:
+                datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError(f"snapshot {field} must be an ISO-8601 timestamp") from exc
         failure = deepcopy(snapshot.get("failure"))
         if failure is not None and (not isinstance(failure, Mapping) or any(
             not isinstance(failure.get(field), str) or not failure[field].strip()
