@@ -112,6 +112,7 @@ def test_held_migration_enforces_session_user_tenant_boundary():
     assert "ENABLE ROW LEVEL SECURITY" in sql and "FORCE ROW LEVEL SECURITY" in sql
     assert "NOLOGIN" in sql and "NOBYPASSRLS" in sql
     assert "GRANT LOGIN" not in sql and "GRANT empire_harness_runtime TO" not in sql
+    assert "GRANT empire_harness_owner TO empiredb_migrator" in sql
     assert "REVOKE ALL" in sql and "append_only" in sql
     assert "FOR ALL TO empire_harness_owner" in sql
     assert "SET LOCAL ROLE empire_harness_owner" in sql
