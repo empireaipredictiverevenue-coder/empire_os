@@ -13,6 +13,10 @@ class FakeStore:
     def __init__(self):
         self.snapshots = []
         self.updated_at = None
+        self.tenant_id = "8b1f4f44-68f0-4b61-bf26-1c650a3b1b9e"
+
+    def current_tenant_id(self):
+        return self.tenant_id
 
     def save_for_current_tenant(self, run, expected_updated_at=None):
         if not self.snapshots:
@@ -23,6 +27,15 @@ class FakeStore:
         self.snapshots.append(snapshot)
         self.updated_at = snapshot["updated_at"]
         return len(self.snapshots)
+
+
+def allow_policy(*, tenant_id, purpose, workflow, inputs):
+    return {
+        "allowed": True,
+        "tenant_id": tenant_id,
+        "purpose": purpose,
+        "policy_ref": "test://warden/solar-market-intelligence",
+    }
 
 
 def source_snapshot(_country, *, repo_root):
@@ -75,6 +88,48 @@ def test_proposed_catalogue_workflow_cannot_execute_or_read_solar_source(tmp_pat
     assert source_calls == []
 
 
+def test_active_workflow_fails_closed_without_warden_policy_before_source_read(tmp_path):
+    store_calls = []
+    source_calls = []
+    workflow = deepcopy(_load_workflow("market-intelligence", repo_root=Path(__file__).resolve().parents[1]))
+    workflow["status"] = "active"
+    adapter = SolarMarketIntelligenceWorkflow(
+        repo_root=tmp_path,
+        workflow_loader=lambda _workflow_id: workflow,
+        source_snapshot=lambda *args, **kwargs: source_calls.append("source"),
+        store_factory=lambda: store_calls.append("store"),
+    )
+    with pytest.raises(WorkflowStateError, match="WARDEN policy authorization"):
+        adapter.run(country="GB", run_id="no-policy")
+    assert store_calls == []
+    assert source_calls == []
+
+
+def test_active_workflow_rejects_policy_decision_for_another_tenant(tmp_path):
+    workflow = deepcopy(_load_workflow("market-intelligence", repo_root=Path(__file__).resolve().parents[1]))
+    workflow["status"] = "active"
+    store = FakeStore()
+    source_calls = []
+    def wrong_tenant_policy(*, tenant_id, purpose, workflow, inputs):
+        return {
+            "allowed": True,
+            "tenant_id": "00000000-0000-0000-0000-000000000001",
+            "purpose": purpose,
+            "policy_ref": "test://warden/wrong-tenant",
+        }
+    adapter = SolarMarketIntelligenceWorkflow(
+        repo_root=tmp_path,
+        workflow_loader=lambda _workflow_id: workflow,
+        source_snapshot=lambda *args, **kwargs: source_calls.append("source"),
+        store_factory=lambda: store,
+        policy_authorizer=wrong_tenant_policy,
+    )
+    with pytest.raises(WorkflowStateError, match="WARDEN policy denied"):
+        adapter.run(country="GB", run_id="wrong-tenant")
+    assert source_calls == []
+    assert store.snapshots == []
+
+
 def test_active_fixture_completes_read_only_solar_workflow_with_durable_cas(tmp_path):
     workflow = deepcopy(_load_workflow("market-intelligence", repo_root=Path(__file__).resolve().parents[1]))
     workflow["status"] = "active"
@@ -84,6 +139,7 @@ def test_active_fixture_completes_read_only_solar_workflow_with_durable_cas(tmp_
         workflow_loader=lambda _workflow_id: workflow,
         source_snapshot=source_snapshot,
         store_factory=lambda: store,
+        policy_authorizer=allow_policy,
     )
     result = adapter.run(country="GB", run_id="solar-market-test")
     assert result["run"]["state"] == "completed"
