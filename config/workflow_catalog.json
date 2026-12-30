@@ -1,0 +1,1625 @@
+{
+  "version": 1,
+  "status": "proposed",
+  "note": "Reusable workflow templates. They define process and approval gates; they do not imply connected execution handlers.",
+  "workflows": [
+    {
+      "id": "business-ai-assessment",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "business-agent",
+      "objective": "Discover and quantify customer-approved AI transformation opportunities.",
+      "risk": "medium",
+      "inputs": [
+        "business_context",
+        "process_scope",
+        "stakeholders",
+        "baseline_data"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm business objectives, scope, data boundaries and decision owners.",
+          "side_effect": "read"
+        },
+        {
+          "id": "discover",
+          "action": "Map processes, pain points, costs, risks and customer journeys.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "quantify",
+          "action": "Model value, implementation cost, risk and payback with assumptions.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "prioritise",
+          "action": "Rank opportunities by value, feasibility, risk and time-to-value.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "present",
+          "action": "Deliver findings and obtain customer decision.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
+      ],
+      "acceptance_criteria": [
+        "Baseline and assumptions documented",
+        "Opportunities traceable to evidence",
+        "Value model separates projected and realised outcomes",
+        "Customer approval recorded before implementation"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "business-ai-pilot",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "business-agent",
+      "objective": "Run a bounded, measurable AI pilot.",
+      "risk": "high",
+      "inputs": [
+        "approved_opportunity",
+        "baseline",
+        "pilot_scope",
+        "success_metrics"
+      ],
+      "steps": [
+        {
+          "id": "design",
+          "action": "Define pilot scope, baseline, metrics, rollback and human oversight.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "approve",
+          "action": "Obtain customer approval for data, access and pilot execution.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "implement",
+          "action": "Configure the bounded workflow in a test environment.",
+          "side_effect": "write"
+        },
+        {
+          "id": "evaluate",
+          "action": "Compare pilot outcomes against baseline and safety criteria.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "recommend",
+          "action": "Present measured outcome and implementation decision.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
+      ],
+      "acceptance_criteria": [
+        "Pilot is bounded and reversible",
+        "Baseline and evaluation dataset retained",
+        "Safety and acceptance criteria pass",
+        "Customer signs off next step"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "managed-intelligence-review",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "business-agent",
+      "objective": "Review ongoing AI system value, adoption and reliability.",
+      "risk": "medium",
+      "inputs": [
+        "tenant_metrics",
+        "incident_log",
+        "support_log",
+        "commercial_baseline"
+      ],
+      "steps": [
+        {
+          "id": "measure",
+          "action": "Collect tenant-scoped performance and adoption metrics.",
+          "side_effect": "read"
+        },
+        {
+          "id": "diagnose",
+          "action": "Identify reliability, value and adoption gaps.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "improve",
+          "action": "Propose prioritised workflow or capability changes.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "approve",
+          "action": "Obtain approval for any billable or production changes.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "report",
+          "action": "Deliver a verified performance and value report.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
+      ],
+      "acceptance_criteria": [
+        "Metrics have provenance",
+        "Projected and realised value are separated",
+        "Changes are approved and versioned"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "market-intelligence",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "deep-research",
+      "objective": "Produce cited market and buyer intelligence.",
+      "risk": "low",
+      "inputs": [
+        "market_question",
+        "target_segment",
+        "geography",
+        "time_horizon"
+      ],
+      "steps": [
+        {
+          "id": "decompose",
+          "action": "Translate question into testable research questions.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "gather",
+          "action": "Collect primary and secondary evidence with provenance.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Assess buyer pain, market structure, competitors and uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "validate",
+          "action": "Triangulate important claims and identify evidence gaps.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "brief",
+          "action": "Produce a sourced decision brief.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Claims trace to sources",
+        "Freshness and uncertainty disclosed",
+        "No unsupported market-size or ROI claims"
+      ],
+      "failure_policy": {
+        "retry_limit": 2,
+        "escalate_after": 2
+      }
+    },
+    {
+      "id": "marketing-growth-cycle",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "marketing-agent",
+      "objective": "Engineer a measurable customer acquisition and retention improvement.",
+      "risk": "medium",
+      "inputs": [
+        "offer",
+        "segment",
+        "channel",
+        "funnel_baseline"
+      ],
+      "steps": [
+        {
+          "id": "research",
+          "action": "Validate customer pain, buyer behaviour and alternatives.",
+          "side_effect": "read"
+        },
+        {
+          "id": "position",
+          "action": "Develop segment-specific positioning and offer hypotheses.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "instrument",
+          "action": "Define funnel events, attribution and baseline metrics.",
+          "side_effect": "write"
+        },
+        {
+          "id": "experiment",
+          "action": "Design controlled tests and pre-register success criteria.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "launch",
+          "action": "Launch approved campaign or external communication.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "optimise",
+          "action": "Evaluate conversion, CAC, retention and gross-profit impact.",
+          "side_effect": "compute"
+        }
+      ],
+      "acceptance_criteria": [
+        "Pain point supported by evidence",
+        "Baseline and experiment criteria fixed before launch",
+        "Spend and external communication approved",
+        "Results include sample size and uncertainty"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "conversion-experiment",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "conversion-agent",
+      "objective": "Run controlled conversion experiments.",
+      "risk": "medium",
+      "inputs": [
+        "funnel_stage",
+        "baseline",
+        "hypothesis",
+        "variants"
+      ],
+      "steps": [
+        {
+          "id": "pre_register",
+          "action": "Record hypothesis, primary metric, sample plan and guardrails.",
+          "side_effect": "write"
+        },
+        {
+          "id": "validate",
+          "action": "Check variants and instrumentation before exposure.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "approve",
+          "action": "Obtain campaign and spend approval where required.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "analyse",
+          "action": "Evaluate results and uncertainty without peeking-driven claims.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "recommend",
+          "action": "Recommend retain, reject or replicate.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Experiment has control and defined metric",
+        "Instrumentation verified",
+        "No unsupported causal claim"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "research-cycle",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "deep-research",
+      "objective": "Answer a research question with reproducible evidence.",
+      "risk": "low",
+      "inputs": [
+        "research_question",
+        "scope",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "decompose",
+          "action": "Generate falsifiable subquestions and search plan.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "retrieve",
+          "action": "Gather sources and record metadata and provenance.",
+          "side_effect": "read"
+        },
+        {
+          "id": "synthesise",
+          "action": "Compare evidence, claims, methods and limitations.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check key claims against independent sources or replication.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "publish",
+          "action": "Produce a cited research artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Source references resolve",
+        "Contradictions and uncertainty surfaced",
+        "Reproducible method recorded"
+      ],
+      "failure_policy": {
+        "retry_limit": 2,
+        "escalate_after": 2
+      }
+    },
+    {
+      "id": "experiment-cycle",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "deep-research",
+      "objective": "Run a controlled, reproducible research experiment.",
+      "risk": "high",
+      "inputs": [
+        "hypothesis",
+        "baseline",
+        "dataset_version",
+        "compute_budget",
+        "metrics"
+      ],
+      "steps": [
+        {
+          "id": "freeze",
+          "action": "Record code, data, model, config, seed and budget.",
+          "side_effect": "write"
+        },
+        {
+          "id": "baseline",
+          "action": "Run baseline under fixed evaluation conditions.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "intervene",
+          "action": "Change one declared variable in an isolated experiment branch.",
+          "side_effect": "write"
+        },
+        {
+          "id": "run",
+          "action": "Execute within approved compute and time budgets.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "compare",
+          "action": "Compare against baseline and held-out evaluation.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "review",
+          "action": "Submit findings for independent review and approval.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
+      ],
+      "acceptance_criteria": [
+        "Baseline reproducible",
+        "One principal variable changed",
+        "Budget respected",
+        "Held-out evaluation passes",
+        "No model or production promotion without approval"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "software-delivery",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "engineering-agent",
+      "objective": "Deliver the smallest safe, tested change against approved requirements.",
+      "risk": "high",
+      "inputs": [
+        "requirement",
+        "repository",
+        "constraints",
+        "acceptance_tests"
+      ],
+      "steps": [
+        {
+          "id": "retrieve",
+          "action": "Inspect repository instructions, architecture, ownership and existing changes.",
+          "side_effect": "read"
+        },
+        {
+          "id": "impact",
+          "action": "Map affected components, interfaces and rollback path.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "implement",
+          "action": "Make the smallest scoped change on an isolated branch.",
+          "side_effect": "write"
+        },
+        {
+          "id": "test",
+          "action": "Run focused tests, regression checks and security checks.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "review",
+          "action": "Compare implementation with requirements and inspect diff.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "release",
+          "action": "Deploy or merge only after explicit approval.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
+      ],
+      "acceptance_criteria": [
+        "Requirements traced to changed code",
+        "Tests and security checks pass",
+        "Diff is minimal and reviewed",
+        "Rollback documented",
+        "Release approval recorded"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "security-review",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "security-agent",
+      "objective": "Identify, prioritise and verify security risks.",
+      "risk": "high",
+      "inputs": [
+        "repository_or_asset",
+        "scope",
+        "threat_context"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm authorised scope and exclusions.",
+          "side_effect": "read"
+        },
+        {
+          "id": "model",
+          "action": "Identify assets, trust boundaries and threat paths.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "scan",
+          "action": "Run approved read-only analysis.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "triage",
+          "action": "Validate findings, exploitability and impact.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "remediate",
+          "action": "Propose minimal fix and test plan.",
+          "side_effect": "write"
+        },
+        {
+          "id": "verify",
+          "action": "Independently verify remediation; production changes require approval.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope is authorised",
+        "Findings have evidence and calibrated severity",
+        "False positives considered",
+        "Fixes independently verified"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "sales-conversion",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "sales-agent",
+      "objective": "Qualify a business opportunity and progress it with customer consent.",
+      "risk": "medium",
+      "inputs": [
+        "lead_or_account",
+        "offer_catalogue",
+        "consent_context"
+      ],
+      "steps": [
+        {
+          "id": "qualify",
+          "action": "Assess fit, need, authority, urgency and consent.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "discover",
+          "action": "Capture business outcome, constraints and decision process.",
+          "side_effect": "read"
+        },
+        {
+          "id": "match",
+          "action": "Match need to verified offer and delivery capability.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "draft",
+          "action": "Prepare proposal and next-step recommendation.",
+          "side_effect": "write"
+        },
+        {
+          "id": "contact",
+          "action": "Send approved communication or schedule approved follow-up.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "record",
+          "action": "Update outcome and evidence in the authorised CRM.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Qualification evidence present",
+        "Offer capability verified",
+        "External contact approved and lawful",
+        "CRM update auditable"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "lead-operations",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "lead-handler-agent",
+      "objective": "Acquire, validate, deduplicate and route permitted lead records.",
+      "risk": "high",
+      "inputs": [
+        "source",
+        "target_criteria",
+        "data_policy",
+        "buyer_or_tenant"
+      ],
+      "steps": [
+        {
+          "id": "source_check",
+          "action": "Verify source rights, permitted use and freshness.",
+          "side_effect": "read"
+        },
+        {
+          "id": "acquire",
+          "action": "Collect only fields required for the declared purpose.",
+          "side_effect": "read"
+        },
+        {
+          "id": "validate",
+          "action": "Normalise, deduplicate and verify records.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "qualify",
+          "action": "Score against explicit criteria and record reasons.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "route",
+          "action": "Queue records for authorised human or downstream review.",
+          "side_effect": "write"
+        },
+        {
+          "id": "deliver",
+          "action": "Transmit or bill only with buyer, consent and policy approval.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
+      ],
+      "acceptance_criteria": [
+        "Source provenance retained",
+        "Suppression and consent rules enforced",
+        "Deduplication applied",
+        "Delivery and billing require approval"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "predictive-analysis",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "predictive-agent",
+      "objective": "Produce a calibrated forecast with assumptions and uncertainty.",
+      "risk": "medium",
+      "inputs": [
+        "time_series",
+        "target_metric",
+        "forecast_horizon",
+        "assumptions"
+      ],
+      "steps": [
+        {
+          "id": "profile",
+          "action": "Check completeness, leakage, outliers and freshness.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "baseline",
+          "action": "Establish naive and incumbent baselines.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "model",
+          "action": "Generate forecast and scenario ranges.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "backtest",
+          "action": "Evaluate historical performance and calibration.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "report",
+          "action": "Publish forecast with limitations and decision context.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Baseline comparison included",
+        "Backtest and uncertainty reported",
+        "Forecast separated from actuals"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "content-production",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "copywriting-agent",
+      "objective": "Produce evidence-backed content for an approved audience and offer.",
+      "risk": "medium",
+      "inputs": [
+        "audience",
+        "offer",
+        "brand_rules",
+        "claims_evidence"
+      ],
+      "steps": [
+        {
+          "id": "brief",
+          "action": "Confirm audience, objective, channel and constraints.",
+          "side_effect": "read"
+        },
+        {
+          "id": "research",
+          "action": "Validate claims and customer language.",
+          "side_effect": "read"
+        },
+        {
+          "id": "draft",
+          "action": "Create content variants and source references.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "review",
+          "action": "Check factual, brand, legal and accessibility requirements.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "publish",
+          "action": "Publish only with explicit approval.",
+          "side_effect": "external",
+          "requires_approval": true
+        }
+      ],
+      "acceptance_criteria": [
+        "Claims substantiated",
+        "Brand and compliance review complete",
+        "Publication approval recorded"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "financial-review",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "finance-agent",
+      "objective": "Analyse financial performance and risks without initiating transactions.",
+      "risk": "high",
+      "inputs": [
+        "financial_records",
+        "period",
+        "decision_question"
+      ],
+      "steps": [
+        {
+          "id": "reconcile",
+          "action": "Check data completeness and reconcile totals.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Calculate margins, cash flow and unit economics.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "scenario",
+          "action": "Model sensitivities and downside cases.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "review",
+          "action": "Identify assumptions, risks and anomalies.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "report",
+          "action": "Deliver decision-support report; no funds movement.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Source data reconciled",
+        "Assumptions explicit",
+        "No transaction or commitment initiated"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "business-operations",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "business-agent",
+      "objective": "Coordinate an operational task with ownership, checkpoints and verified closure.",
+      "risk": "medium",
+      "inputs": [
+        "objective",
+        "owner",
+        "constraints"
+      ],
+      "steps": [
+        {
+          "id": "intake",
+          "action": "Clarify task, owner, scope and acceptance criteria.",
+          "side_effect": "read"
+        },
+        {
+          "id": "plan",
+          "action": "Break work into bounded dependencies and checkpoints.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "execute",
+          "action": "Perform authorised internal work.",
+          "side_effect": "write"
+        },
+        {
+          "id": "verify",
+          "action": "Check outcome against acceptance criteria.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "close",
+          "action": "Record evidence, unresolved risks and handoff.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Single accountable owner",
+        "Dependencies and approvals clear",
+        "Completion evidence recorded"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "coordination",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "mesh-agent",
+      "objective": "Coordinate specialist work without conflicting ownership.",
+      "risk": "medium",
+      "inputs": [
+        "task",
+        "candidate_agents",
+        "constraints"
+      ],
+      "steps": [
+        {
+          "id": "decompose",
+          "action": "Break objective into bounded work packages.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "assign",
+          "action": "Assign each package to one accountable agent.",
+          "side_effect": "write"
+        },
+        {
+          "id": "monitor",
+          "action": "Track dependencies, evidence and blockers.",
+          "side_effect": "read"
+        },
+        {
+          "id": "reconcile",
+          "action": "Resolve conflicts and surface specialist disagreements.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "handoff",
+          "action": "Return integrated result with provenance and outstanding decisions.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "One owner per work package",
+        "No conflicting writes",
+        "Integrated result retains evidence"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "data-quality-cycle",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "data-analysis-agent",
+      "objective": "Assess data quality and lineage before downstream use.",
+      "risk": "medium",
+      "inputs": [
+        "dataset",
+        "purpose",
+        "source_permissions"
+      ],
+      "steps": [
+        {
+          "id": "profile",
+          "action": "Inspect schema, nulls, distributions and freshness.",
+          "side_effect": "read"
+        },
+        {
+          "id": "lineage",
+          "action": "Record source, transformations and permissions.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "test",
+          "action": "Run quality and integrity checks.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "report",
+          "action": "Publish issues and permitted remediation recommendations.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Data provenance known",
+        "Quality issues quantified",
+        "No unauthorised data mutation"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "compliance-review",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "legal-compliance-agent",
+      "objective": "Review a workflow against applicable policy and legal constraints.",
+      "risk": "high",
+      "inputs": [
+        "workflow_or_campaign",
+        "jurisdiction",
+        "data_types"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Identify jurisdiction, data and activity scope.",
+          "side_effect": "read"
+        },
+        {
+          "id": "map",
+          "action": "Map relevant obligations and internal policies.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "assess",
+          "action": "Identify gaps, uncertainty and required controls.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "recommend",
+          "action": "Provide evidence-backed controls and escalation points.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Jurisdiction and scope explicit",
+        "Sources and uncertainty recorded",
+        "Specialist legal advice boundary disclosed"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "replication-review",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "deep-research",
+      "objective": "Verify a reported research result independently.",
+      "risk": "medium",
+      "inputs": [
+        "scoped_request",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm scope, permissions and evidence requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Perform domain-specific analysis and record provenance.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check critical findings and identify uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "deliver",
+          "action": "Produce a reviewable evidence-backed artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope and permissions recorded",
+        "Evidence and uncertainty recorded",
+        "Output reviewed against acceptance criteria"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "buyer-matching",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "sales-agent",
+      "objective": "Match verified buyer requirements to qualified assets or opportunities.",
+      "risk": "medium",
+      "inputs": [
+        "scoped_request",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm scope, permissions and evidence requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Perform domain-specific analysis and record provenance.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check critical findings and identify uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "deliver",
+          "action": "Produce a reviewable evidence-backed artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope and permissions recorded",
+        "Evidence and uncertainty recorded",
+        "Output reviewed against acceptance criteria"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "asset-intelligence",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "deep-research",
+      "objective": "Build a provenance-backed property or asset intelligence profile.",
+      "risk": "medium",
+      "inputs": [
+        "scoped_request",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm scope, permissions and evidence requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Perform domain-specific analysis and record provenance.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check critical findings and identify uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "deliver",
+          "action": "Produce a reviewable evidence-backed artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope and permissions recorded",
+        "Evidence and uncertainty recorded",
+        "Output reviewed against acceptance criteria"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "instrument-validation",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "engineering-agent",
+      "objective": "Validate an instrument and its measurement chain.",
+      "risk": "medium",
+      "inputs": [
+        "scoped_request",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm scope, permissions and evidence requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Perform domain-specific analysis and record provenance.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check critical findings and identify uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "deliver",
+          "action": "Produce a reviewable evidence-backed artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope and permissions recorded",
+        "Evidence and uncertainty recorded",
+        "Output reviewed against acceptance criteria"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "simulation-review",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "deep-research",
+      "objective": "Review simulation assumptions, boundaries and results.",
+      "risk": "medium",
+      "inputs": [
+        "scoped_request",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm scope, permissions and evidence requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Perform domain-specific analysis and record provenance.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check critical findings and identify uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "deliver",
+          "action": "Produce a reviewable evidence-backed artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope and permissions recorded",
+        "Evidence and uncertainty recorded",
+        "Output reviewed against acceptance criteria"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "knowledge-curation",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "data-analysis-agent",
+      "objective": "Curate knowledge with provenance, freshness and permissions.",
+      "risk": "medium",
+      "inputs": [
+        "scoped_request",
+        "source_constraints"
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "action": "Confirm scope, permissions and evidence requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "analyse",
+          "action": "Perform domain-specific analysis and record provenance.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "verify",
+          "action": "Check critical findings and identify uncertainty.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "deliver",
+          "action": "Produce a reviewable evidence-backed artifact.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Scope and permissions recorded",
+        "Evidence and uncertainty recorded",
+        "Output reviewed against acceptance criteria"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "ai-education-and-enablement",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "business-agent",
+      "objective": "Teach business owners and employees to use AI safely and identify practical value in their roles.",
+      "risk": "medium",
+      "inputs": [
+        "business_profile",
+        "roles",
+        "ai_maturity",
+        "approved_training_scope"
+      ],
+      "steps": [
+        {
+          "id": "assess",
+          "action": "Assess baseline AI literacy, roles, needs and constraints.",
+          "side_effect": "read"
+        },
+        {
+          "id": "curriculum",
+          "action": "Build role-based learning objectives and practical exercises.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "teach",
+          "action": "Deliver approved training and demonstrations.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "assess_learning",
+          "action": "Measure demonstrated competence and confidence against baseline.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "handover",
+          "action": "Provide role-specific playbooks, safe-use rules and next-step recommendations.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Training is role-specific",
+        "Practical competence is assessed rather than attendance alone",
+        "Data, privacy and human-review boundaries are taught",
+        "Learning gaps and follow-up actions recorded"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "business-ai-implementation",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "engineering-agent",
+      "objective": "Integrate an approved AI workflow into a customer business with measured acceptance and rollback.",
+      "risk": "high",
+      "inputs": [
+        "customer_approval",
+        "solution_design",
+        "system_inventory",
+        "data_permissions",
+        "acceptance_tests"
+      ],
+      "steps": [
+        {
+          "id": "preflight",
+          "action": "Verify scope, access, tenant boundary, data permissions and rollback.",
+          "side_effect": "read"
+        },
+        {
+          "id": "configure",
+          "action": "Configure the workflow in an isolated test environment.",
+          "side_effect": "write"
+        },
+        {
+          "id": "integrate",
+          "action": "Integrate approved systems and validate interfaces.",
+          "side_effect": "write"
+        },
+        {
+          "id": "acceptance",
+          "action": "Run functional, security, user-acceptance and value tests.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "production_change",
+          "action": "Promote to customer production only after explicit approval.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "monitor",
+          "action": "Verify live behaviour against agreed service and outcome metrics.",
+          "side_effect": "read"
+        }
+      ],
+      "acceptance_criteria": [
+        "Customer and data permissions verified",
+        "Test and rollback evidence retained",
+        "Acceptance tests pass",
+        "Production promotion explicitly approved",
+        "Owner handover completed"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "gtm-opportunity-design",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "growth-agent",
+      "objective": "Turn market evidence into a validated ideal-customer profile, pain-point thesis and commercially viable offer hypothesis.",
+      "risk": "medium",
+      "inputs": [
+        "market_scope",
+        "customer_evidence",
+        "existing_offer",
+        "commercial_constraints"
+      ],
+      "steps": [
+        {
+          "id": "segment",
+          "action": "Define candidate segments by need, urgency, ability to pay, reachability and fit.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "validate",
+          "action": "Validate buyer roles, triggers, pains, alternatives and cost of inaction against sourced evidence.",
+          "side_effect": "read"
+        },
+        {
+          "id": "offer",
+          "action": "Design an outcome-led offer, differentiation, delivery assumptions and proof requirements.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "economics",
+          "action": "Model price, delivery cost, gross margin and sensitivity ranges.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "review",
+          "action": "Present ranked opportunity and offer hypotheses for owner decision.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "ICP and buying roles are explicit",
+        "Pain points include source evidence and counter-evidence",
+        "Offer claims are substantiated or labelled hypotheses",
+        "Commercial assumptions and sensitivity ranges are disclosed"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "gtm-funnel-diagnostics",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "funnel-agent",
+      "objective": "Diagnose the complete customer journey and identify measurable acquisition and conversion bottlenecks.",
+      "risk": "medium",
+      "inputs": [
+        "authorised_funnel_events",
+        "crm_stage_definitions",
+        "reporting_period",
+        "segment_filters"
+      ],
+      "steps": [
+        {
+          "id": "reconcile",
+          "action": "Reconcile stage definitions, event completeness, identity rules and reporting windows.",
+          "side_effect": "read"
+        },
+        {
+          "id": "baseline",
+          "action": "Calculate stage volumes, conversion, velocity, ageing and cohort baselines.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "diagnose",
+          "action": "Locate drop-offs and distinguish observed causes from hypotheses.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "prioritise",
+          "action": "Rank bottlenecks by commercial impact, confidence, effort and risk.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "report",
+          "action": "Deliver diagnostic and instrumentation gaps without changing CRM records.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Metrics reconcile to authorised sources",
+        "Stage definitions and cohort windows are explicit",
+        "Bottlenecks distinguish measured facts from hypotheses",
+        "Each recommendation has an owner and verification metric"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "gtm-experiment-engineering",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "conversion-agent",
+      "objective": "Design and evaluate controlled GTM experiments across messaging, channels, offers and conversion journeys.",
+      "risk": "medium",
+      "inputs": [
+        "validated_hypothesis",
+        "target_segment",
+        "baseline_metric",
+        "experiment_constraints"
+      ],
+      "steps": [
+        {
+          "id": "hypothesis",
+          "action": "Define falsifiable hypothesis, target segment and expected mechanism.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "design",
+          "action": "Specify intervention, control/baseline, primary metric, guardrails, sample and duration assumptions.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "review",
+          "action": "Check privacy, claims, statistical design, budget and approval requirements.",
+          "side_effect": "read"
+        },
+        {
+          "id": "approve",
+          "action": "Obtain required approval before any external campaign, spend or production change.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "evaluate",
+          "action": "Analyse results, uncertainty, segment effects and adverse guardrails.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "decision",
+          "action": "Recommend stop, iterate or scale with evidence and limitations.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Hypothesis and metrics are pre-registered",
+        "Baseline/control and sample assumptions are explicit",
+        "Required approvals are recorded before activation",
+        "Result includes uncertainty and guardrail analysis"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "gtm-unit-economics-review",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "finance-agent",
+      "objective": "Measure commercial efficiency and determine whether acquisition and retention economics support sustainable growth.",
+      "risk": "high",
+      "inputs": [
+        "authorised_revenue_records",
+        "acquisition_costs",
+        "gross_margin_data",
+        "cohort_retention",
+        "pricing_assumptions"
+      ],
+      "steps": [
+        {
+          "id": "reconcile",
+          "action": "Reconcile revenue, cost, margin and cohort data to approved finance sources.",
+          "side_effect": "read"
+        },
+        {
+          "id": "calculate",
+          "action": "Calculate CAC, gross margin, contribution margin, payback and retention metrics where data permits.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "sensitivity",
+          "action": "Model LTV and payback ranges with explicit assumptions and downside scenarios.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "diagnose",
+          "action": "Identify growth constraints, unprofitable segments and measurement gaps.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "report",
+          "action": "Deliver decision-support analysis; do not initiate transactions or change pricing.",
+          "side_effect": "write"
+        }
+      ],
+      "acceptance_criteria": [
+        "Source data reconciles",
+        "Metric definitions and assumptions are explicit",
+        "LTV and payback are ranges where uncertainty is material",
+        "No funds movement or commercial commitment is initiated"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    },
+    {
+      "id": "gtm-customer-lifecycle",
+      "version": "1.0.0",
+      "status": "proposed",
+      "owner_agent": "business-agent",
+      "objective": "Improve activation, customer value realisation, retention and expansion through measurable lifecycle operations.",
+      "risk": "medium",
+      "inputs": [
+        "customer_cohort",
+        "onboarding_events",
+        "product_or_service_usage",
+        "renewal_and_support_data"
+      ],
+      "steps": [
+        {
+          "id": "baseline",
+          "action": "Establish onboarding, activation, time-to-value, retention and expansion baselines.",
+          "side_effect": "read"
+        },
+        {
+          "id": "friction",
+          "action": "Identify adoption barriers, unmet needs, churn signals and customer outcome gaps.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "intervention",
+          "action": "Design customer enablement and value-realisation interventions.",
+          "side_effect": "compute"
+        },
+        {
+          "id": "approval",
+          "action": "Obtain approval for customer communications or changes to service commitments.",
+          "side_effect": "external",
+          "requires_approval": true
+        },
+        {
+          "id": "measure",
+          "action": "Measure cohort outcomes and report retention, expansion and realised value.",
+          "side_effect": "compute"
+        }
+      ],
+      "acceptance_criteria": [
+        "Lifecycle metrics use defined cohorts and periods",
+        "Interventions trace to customer evidence",
+        "Customer communication and commitments are approved",
+        "Outcomes distinguish correlation from causal evidence"
+      ],
+      "failure_policy": {
+        "retry_limit": 1,
+        "escalate_after": 1
+      }
+    }
+  ]
+}

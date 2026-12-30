@@ -25,6 +25,7 @@ import signal
 import sys
 import time
 import traceback
+import uuid
 from pathlib import Path
 
 from empire_os.candidate_quality import (
@@ -57,11 +58,17 @@ LOG_PATH = Path(
 )
 
 MAX_RUN_SEC = int(os.environ.get("CRAWLER_TIMEOUT", "1800"))
+CURRENT_RUN_ID: str | None = None
 
 
 def _die_on_hang(signum, frame):
     log("FATAL", f"crawler exceeded {MAX_RUN_SEC}s global timeout")
     sys.exit(124)
+
+
+def _canonical_backend_for_run() -> str:
+    runtime_env = load_runtime_env("/etc/empire_os.env")
+    return str(runtime_env.get("EMPIRE_DATA_BACKEND") or "empiredb").strip().casefold()
 
 
 def log(level, msg, **fields):
@@ -71,6 +78,8 @@ def log(level, msg, **fields):
         "msg": msg,
         **fields,
     }
+    if CURRENT_RUN_ID:
+        event["run_id"] = CURRENT_RUN_ID
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     with LOG_PATH.open("a") as fh:
         fh.write(json.dumps(event, default=str) + "\n")
@@ -389,8 +398,11 @@ def main():
     if args.metro and args.country:
         parser.error("--metro and --country are mutually exclusive")
 
+    global CURRENT_RUN_ID
+    CURRENT_RUN_ID = uuid.uuid4().hex
     signal.signal(signal.SIGALRM, _die_on_hang)
     signal.alarm(MAX_RUN_SEC)
+    canonical_backend = _canonical_backend_for_run()
 
     log(
         "INFO",
@@ -400,6 +412,7 @@ def main():
         source=args.source,
         max_candidates=args.max_candidates,
         canonical_store="canonical_data_gateway",
+        canonical_backend=canonical_backend,
         timeout_s=MAX_RUN_SEC,
     )
 

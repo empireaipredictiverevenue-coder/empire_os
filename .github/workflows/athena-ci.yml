@@ -92,6 +92,7 @@ jobs:
           tests/test_solar_economics_apply.py
           tests/test_source_buyer_review_bridge.py
           tests/test_founder_source_intelligence_api.py
+          tests/test_solar_market_intelligence_workflow.py
 
   frontend-build:
     name: ATHENA OpenUI production build

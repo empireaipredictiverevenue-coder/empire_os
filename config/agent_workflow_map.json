@@ -1,0 +1,560 @@
+{
+  "version": 1,
+  "status": "provisional",
+  "source_registry": "config/agent_registry.json",
+  "source_registry_snapshot_date": "2026-07-13",
+  "review_policy": "No assignment is activated until the agent owner confirms responsibility and harness fit, canonical AgentOS identity and capability are independently verified, tenant/task scope is bound to authenticated evidence, the exact workflow version is owner-approved, and the required WARDEN decision is verified. Container inventory, declared role, process health and queue DONE status alone are insufficient.",
+  "coverage": {
+    "registered_agents": 67,
+    "mapped_agents": 67,
+    "verified_assignments": 0
+  },
+  "assignments": {
+    "ai-seo-agent": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "seo-agent": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "empire-hub": {
+      "primary_workflow": "coordination",
+      "harnesses": [
+        "business-ai-transformation"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "agi-scout": {
+      "primary_workflow": "research-cycle",
+      "harnesses": [
+        "research-scientific-discovery"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "agi-marketing": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "storm-agent": {
+      "primary_workflow": "market-intelligence",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "lead-filter": {
+      "primary_workflow": "lead-operations",
+      "harnesses": [
+        "data-knowledge-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "reddit-sniper": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "satellite-agent": {
+      "primary_workflow": "market-intelligence",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "mesh-agent": {
+      "primary_workflow": "coordination",
+      "harnesses": [
+        "business-ai-transformation"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "business-agent": {
+      "primary_workflow": "gtm-customer-lifecycle",
+      "harnesses": [
+        "business-ai-transformation",
+        "gtm-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "growth-agent": {
+      "primary_workflow": "gtm-opportunity-design",
+      "harnesses": [
+        "business-ai-transformation",
+        "gtm-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "scheduling-agent": {
+      "primary_workflow": "sales-conversion",
+      "harnesses": [
+        "sales-commercial-operations"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "engineering-agent": {
+      "primary_workflow": "software-delivery",
+      "harnesses": [
+        "software-systems-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "copywriting-agent": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence",
+        "gtm-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "email-agent": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "predictive-agent": {
+      "primary_workflow": "predictive-analysis",
+      "harnesses": [
+        "predictive-financial-intelligence",
+        "gtm-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "design-agent": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "funnel-agent": {
+      "primary_workflow": "gtm-funnel-diagnostics",
+      "harnesses": [
+        "marketing-behavioural-intelligence",
+        "gtm-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "conversion-agent": {
+      "primary_workflow": "gtm-experiment-engineering",
+      "harnesses": [
+        "marketing-behavioural-intelligence",
+        "gtm-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "traffic-agent": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence",
+        "gtm-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "lead-deliverer-agent": {
+      "primary_workflow": "sales-conversion",
+      "harnesses": [
+        "sales-commercial-operations"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "crawler-agent": {
+      "primary_workflow": "lead-operations",
+      "harnesses": [
+        "data-knowledge-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "outreach-agent": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "commander-agent": {
+      "primary_workflow": "software-delivery",
+      "harnesses": [
+        "software-systems-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "sim-agent": {
+      "primary_workflow": "research-cycle",
+      "harnesses": [
+        "research-scientific-discovery"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "sales-agent": {
+      "primary_workflow": "sales-conversion",
+      "harnesses": [
+        "sales-commercial-operations",
+        "gtm-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "marketing-agent": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence",
+        "gtm-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "ppc-router": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "data-acq": {
+      "primary_workflow": "lead-operations",
+      "harnesses": [
+        "data-knowledge-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "b2b-scraper": {
+      "primary_workflow": "lead-operations",
+      "harnesses": [
+        "data-knowledge-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "contractor-scraper": {
+      "primary_workflow": "lead-operations",
+      "harnesses": [
+        "data-knowledge-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "satellite-strike": {
+      "primary_workflow": "market-intelligence",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "supervisor": {
+      "primary_workflow": "coordination",
+      "harnesses": [
+        "business-ai-transformation"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "os-upgrade": {
+      "primary_workflow": "software-delivery",
+      "harnesses": [
+        "software-systems-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "innovator": {
+      "primary_workflow": "research-cycle",
+      "harnesses": [
+        "research-scientific-discovery"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "legal-compliance": {
+      "primary_workflow": "security-review",
+      "harnesses": [
+        "security-compliance"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "mass-tort": {
+      "primary_workflow": "market-intelligence",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "solana-listener": {
+      "primary_workflow": "predictive-analysis",
+      "harnesses": [
+        "predictive-financial-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "keyword-expert": {
+      "primary_workflow": "research-cycle",
+      "harnesses": [
+        "research-scientific-discovery"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "deep-research": {
+      "primary_workflow": "research-cycle",
+      "harnesses": [
+        "research-scientific-discovery"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "proposals-engine": {
+      "primary_workflow": "sales-conversion",
+      "harnesses": [
+        "sales-commercial-operations"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "media-suite": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "cinematic-lp": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "email-expert": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "predictive-cloud": {
+      "primary_workflow": "predictive-analysis",
+      "harnesses": [
+        "predictive-financial-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "mail-sender": {
+      "primary_workflow": "sales-conversion",
+      "harnesses": [
+        "sales-commercial-operations"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "systems-engineer-agent": {
+      "primary_workflow": "software-delivery",
+      "harnesses": [
+        "software-systems-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "code-review-agent": {
+      "primary_workflow": "software-delivery",
+      "harnesses": [
+        "software-systems-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "security-agent": {
+      "primary_workflow": "security-review",
+      "harnesses": [
+        "security-compliance"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "lead-sources-agent": {
+      "primary_workflow": "lead-operations",
+      "harnesses": [
+        "data-knowledge-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "hermes-gateway": {
+      "primary_workflow": "coordination",
+      "harnesses": [
+        "business-ai-transformation"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "data-analysis-agent": {
+      "primary_workflow": "data-quality-cycle",
+      "harnesses": [
+        "data-knowledge-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "markets-analysis-agent": {
+      "primary_workflow": "research-cycle",
+      "harnesses": [
+        "research-scientific-discovery"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "lead-handler-agent": {
+      "primary_workflow": "sales-conversion",
+      "harnesses": [
+        "sales-commercial-operations"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "video-editing-agent": {
+      "primary_workflow": "marketing-growth-cycle",
+      "harnesses": [
+        "marketing-behavioural-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "lead-sniper-agent": {
+      "primary_workflow": "lead-operations",
+      "harnesses": [
+        "data-knowledge-intelligence"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "product-research-agent": {
+      "primary_workflow": "research-cycle",
+      "harnesses": [
+        "research-scientific-discovery"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "hangout-agent": {
+      "primary_workflow": "sales-conversion",
+      "harnesses": [
+        "sales-commercial-operations"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "marketplace-agent": {
+      "primary_workflow": "sales-conversion",
+      "harnesses": [
+        "sales-commercial-operations"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "keyword-expert-agent": {
+      "primary_workflow": "research-cycle",
+      "harnesses": [
+        "research-scientific-discovery"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "synthetic-analyst-agent": {
+      "primary_workflow": "research-cycle",
+      "harnesses": [
+        "research-scientific-discovery"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "supervisor-agent": {
+      "primary_workflow": "coordination",
+      "harnesses": [
+        "business-ai-transformation"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "innovator-agent": {
+      "primary_workflow": "business-operations",
+      "harnesses": [
+        "business-ai-transformation"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "council-agent": {
+      "primary_workflow": "coordination",
+      "harnesses": [
+        "business-ai-transformation"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "legal-compliance-agent": {
+      "primary_workflow": "security-review",
+      "harnesses": [
+        "security-compliance"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    },
+    "finance-agent": {
+      "primary_workflow": "gtm-unit-economics-review",
+      "harnesses": [
+        "predictive-financial-intelligence",
+        "gtm-engineering"
+      ],
+      "review_status": "provisional",
+      "assignment_basis": "Role/name mapping from repository agent registry; owner verification required"
+    }
+  }
+}
