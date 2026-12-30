@@ -37,6 +37,7 @@ class AuthentikOIDCTaskEvidenceAuthorizer:
         jwks_uri: str,
         allowed_groups: frozenset[str] = frozenset({"founder"}),
         signing_key_resolver: Callable[[str], Any] | None = None,
+        required_scope: str = REQUIRED_SCOPE,
     ) -> None:
         self._issuer = self._https_url(issuer, "issuer")
         self._audience = str(audience or "").strip()
@@ -52,6 +53,10 @@ class AuthentikOIDCTaskEvidenceAuthorizer:
             for group in allowed_groups
         ):
             raise ValueError("authentik_allowed_groups_invalid")
+        scope = str(required_scope or "").strip()
+        if not scope or len(scope) > 128 or any(ch.isspace() for ch in scope):
+            raise ValueError("authentik_required_scope_invalid")
+        self._required_scope = scope
         self._allowed_groups = allowed_groups
         self._resolve_key = signing_key_resolver or PyJWKClient(
             self._jwks_uri,
@@ -145,7 +150,7 @@ class AuthentikOIDCTaskEvidenceAuthorizer:
             scopes = frozenset(scope_claim)
         else:
             return False
-        if self.REQUIRED_SCOPE not in scopes:
+        if self._required_scope not in scopes:
             return False
 
         # Keep only minimal, non-secret identity metadata on the request.
@@ -153,7 +158,7 @@ class AuthentikOIDCTaskEvidenceAuthorizer:
             "issuer": self._issuer,
             "subject": subject,
             "groups": sorted(principal_groups.intersection(self._allowed_groups)),
-            "scopes": [self.REQUIRED_SCOPE],
+            "scopes": [self._required_scope],
             "audience": self._audience,
         }
         return True
@@ -162,16 +167,13 @@ class AuthentikOIDCTaskEvidenceAuthorizer:
         return self.authorize(request)
 
 
-def build_authentik_task_evidence_authorizer_from_env(
-    environ: Mapping[str, str] | None = None,
+def _build_authentik_authorizer_from_env(
+    environ: Mapping[str, str] | None,
+    *,
+    names: tuple[str, str, str],
+    required_scope: str,
 ) -> AuthentikOIDCTaskEvidenceAuthorizer | None:
-    """Build the adapter only when all explicit Authentik settings exist."""
     source = os.environ if environ is None else environ
-    names = (
-        "EMPIRE_AUTHENTIK_ISSUER",
-        "EMPIRE_AUTHENTIK_AUDIENCE",
-        "EMPIRE_AUTHENTIK_JWKS_URI",
-    )
     values = {name: str(source.get(name, "")).strip() for name in names}
     configured = [bool(value) for value in values.values()]
     if not any(configured):
@@ -182,4 +184,38 @@ def build_authentik_task_evidence_authorizer_from_env(
         issuer=values[names[0]],
         audience=values[names[1]],
         jwks_uri=values[names[2]],
+        required_scope=required_scope,
+    )
+
+
+def build_authentik_task_evidence_authorizer_from_env(
+    environ: Mapping[str, str] | None = None,
+) -> AuthentikOIDCTaskEvidenceAuthorizer | None:
+    """Build the existing ATHENA task-evidence authorizer from explicit settings."""
+    return _build_authentik_authorizer_from_env(
+        environ,
+        names=(
+            "EMPIRE_AUTHENTIK_ISSUER",
+            "EMPIRE_AUTHENTIK_AUDIENCE",
+            "EMPIRE_AUTHENTIK_JWKS_URI",
+        ),
+        required_scope=AuthentikOIDCTaskEvidenceAuthorizer.REQUIRED_SCOPE,
+    )
+
+
+FOUNDER_SOLAR_SCOPE = "founder:solar-intelligence:read"
+
+
+def build_authentik_founder_solar_authorizer_from_env(
+    environ: Mapping[str, str] | None = None,
+) -> AuthentikOIDCTaskEvidenceAuthorizer | None:
+    """Build a distinct Founder Solar read authorizer; never reuse ATHENA scope."""
+    return _build_authentik_authorizer_from_env(
+        environ,
+        names=(
+            "EMPIRE_AUTHENTIK_SOLAR_ISSUER",
+            "EMPIRE_AUTHENTIK_SOLAR_AUDIENCE",
+            "EMPIRE_AUTHENTIK_SOLAR_JWKS_URI",
+        ),
+        required_scope=FOUNDER_SOLAR_SCOPE,
     )
