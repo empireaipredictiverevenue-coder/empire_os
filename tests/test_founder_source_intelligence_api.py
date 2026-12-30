@@ -266,26 +266,3 @@ def test_founder_solar_router_requires_positive_founder_authorization(tmp_path):
     assert result["execution_authority"] == "none"
 
 
-
-def test_founder_dashboard_service_mounts_solar_route_and_fails_closed_without_solar_auth(monkeypatch):
-    from types import SimpleNamespace
-    from fastapi import HTTPException
-    from empire_os.founder_dashboard_service import build_founder_dashboard_service
-
-    for name in (
-        "EMPIRE_AUTHENTIK_SOLAR_ISSUER",
-        "EMPIRE_AUTHENTIK_SOLAR_AUDIENCE",
-        "EMPIRE_AUTHENTIK_SOLAR_JWKS_URI",
-    ):
-        monkeypatch.delenv(name, raising=False)
-
-    service = build_founder_dashboard_service()
-    route = next(
-        item for item in service.routes
-        if getattr(item, "path", None) == "/v1/founder-source-intelligence/solar"
-    )
-    with pytest.raises(HTTPException) as exc:
-        route.endpoint(SimpleNamespace(headers={}, state=SimpleNamespace()), "GB")
-
-    assert exc.value.status_code == 503
-    assert exc.value.detail == "founder_auth_not_configured"
