@@ -289,3 +289,72 @@ Use one tracker and continue the existing P0–P8 programme:
 - **P8:** expand to additional countries only where source permissions, coverage, economics and delivery capability are verified.
 
 The audit precedes redesign. Preserve all existing work. No live distribution, marketing, external contact, migration, deployment or production activation without the required explicit approvals.
+
+
+## 11. Current public Solar page source audit (PR branch read-only)
+
+The current public Solar page is **not** a dedicated `solar/page.tsx`. It is served through the shared dynamic industry route:
+
+- `apps/empire-public-site/src/app/industries/[slug]/page.tsx` — blob SHA `cc6a99b24168d92874d56d137dd10676d47175bc`.
+- `apps/empire-public-site/src/lib/industry-pages.ts` — blob SHA `351fe630bd5d21f2449cd00d77699915b56c20d1`.
+- `apps/empire-public-site/src/components/IndustryIntelligencePage.tsx` — blob SHA `1b13d435f8c0c7616c173a0d5ad108baf730fce3`.
+- `apps/empire-public-site/src/lib/industry-buying-editorial.ts` — blob SHA `5f1c7f35b747dbb83d1863e079b440b34b61d345`.
+
+### Existing Solar page content
+
+The current Solar data record already defines:
+
+- **Eyebrow:** SOLAR & ENERGY INTELLIGENCE.
+- **Headline:** “See solar opportunity before it becomes obvious.”
+- **Positioning:** market signals, property triggers and commercial intelligence for solar growth.
+- **Summary:** join installer coverage, permitting, property signals, weather events, market demand and commercial evidence into one decision layer; explicitly “not another lead list”.
+- **Signal layers:** installer/territory coverage; permit/project activity; property suitability; weather/replacement triggers; commercial expansion; search and buyer-intent movement.
+- **Decision questions:** strengthening demand; under-served territories; property/permit precursors; installer capacity; 6–24 month demand shifts.
+- **Listed product applications:** solar territory intelligence; property solar opportunity maps; installer intelligence; permit-trigger alerts; commercial solar opportunity feeds.
+- **Forecast topics:** 30/90-day operational demand; 6/12/18/24-month market direction; trend acceleration/structural breaks; channel, pricing and competitive change.
+- **Connected pages:** HVAC and Property intelligence.
+
+The page metadata describes **Solar Demand & Referral Qualification** and explicitly distinguishes organic clicks, accepted leads and paid referrals.
+
+### Existing page structure and design treatment
+
+The shared `IndustryIntelligencePage` renders:
+
+1. A branded industry-intelligence navigation and hero.
+2. A generic circular “market intelligence” visual with SIGNALS / FORECAST / BUYERS / SEARCH / MARKET / EVIDENCE labels.
+3. The Solar summary.
+4. A six-card evidence/signal layer grid.
+5. Decision questions and forecast-horizon content.
+6. Listed data-product cards and a current-catalogue/pricing qualification note.
+7. Solar-specific buyer/publisher editorial.
+8. Connected-intelligence links and a nonbinding proposal CTA.
+
+This is a useful existing marketing and education surface, but it is still a shared template. It is not a live Solar command centre, interactive property/territory map, verified demand inventory, installer-capacity database or operational project pipeline. The text itself warns that listed applications are not all necessarily available to purchase; the current catalogue must be checked.
+
+### Existing Solar buyer/publisher education to preserve
+
+The Solar editorial in `industry-buying-editorial.ts` already establishes critical commercial truth boundaries:
+
+- Solar referrals become revenue only when the buyer accepts the contractual outcome.
+- Installer coverage is jurisdiction- and territory-specific; UK postcodes, US states/ZIP/utilities and Australian state/network coverage cannot be assumed interchangeable.
+- Public programme pages do not prove Empire AI's accepted payout, signed rate or settled commission.
+- A website visit is not a paid click unless a specific PPC agreement defines that event.
+- Accepted enquiry, booked consultation and completed installation are separate events with different economics.
+- Consent must exist before onward customer-data sharing.
+- Buyer capacity, source restrictions, exclusions, settlement terms, cancellations and reversals require evidence.
+- Commercial referral/affiliate relationships must be disclosed; no premature forms, redirects or payment claims.
+- The existing page does not enable affiliate clickout or homeowner data transfer.
+
+These controls are foundational content, not copy to remove during redesign.
+
+### Design audit implications
+
+- Do not rebuild the shared industry page or duplicate its content without first deciding which information belongs on the public product page versus the authenticated Founder Console.
+- A dedicated Solar experience should expose only capabilities supported by the underlying data/workflows. A concept, forecast horizon, product label or marketing illustration must not appear as a live verified capability.
+- Keep the public-facing buyer/publisher education and contractual distinctions.
+- Connect the public surface to existing Opportunity Map, Search Fabric, source intelligence, buyer readiness, CRM and commercial workflow owners rather than inventing new subsystems.
+- The internal Founder Console Solar UI from the separate owner-review branch is a different surface and must not be confused with the public `/industries/solar` route.
+- The old Founder Console source has a hard-coded “VERIFIED SOURCE PROOF” label and renders `quality_confidence` as a percentage. Before reuse, verify the backing API's exact proof semantics and make status/confidence labels evidence-derived rather than unconditional.
+- Forecast claims require actual calibrated forecast outputs and freshness/evaluation evidence; static horizon labels are not proof of an operational forecast.
+
+**P0 audit finding:** the public Solar page and Solar-specific buyer editorial already exist in the current PR branch. The redesign should be an evidence-led extension of this existing surface, not a replacement website or another Solar platform.
