@@ -208,3 +208,84 @@ Do not:
 - Solar + Commercial V2 supersession and terminal hold: `docs/website/SOLAR_COMMERCIAL_V2_ORIGINAL_OWNER_RELEASE_OPERATOR_20261027.md` and `docs/website/release_candidates/SOLAR_COMMERCIAL_V2_BRAND_SUPERSESSION_HOLD_20261027.json` on the earlier owner-review source branch.
 
 **Checkpoint status:** historical context recovered and documented; no new WARDEN implementation, production activation, migration or publication performed.
+
+
+## 10. Founder-approved Solar product direction recovered from the 2026-12-29 planning chat
+
+This section preserves the strategic decisions that were not fully captured in the earlier checkpoint sections.
+
+### Locked product ambition
+
+The target is a **global Solar Opportunity & Commercial Intelligence Network**, not a basic solar lead-generation site or a standalone report generator. Lead generation is a core engine within the larger product.
+
+The accepted ambition is a dual-sided global demand/buyer network spanning:
+
+- opportunity and market discovery;
+- source and entity verification;
+- homeowner, commercial-property and business demand identification;
+- installer, supplier and buyer discovery;
+- qualification and buyer-readiness;
+- opportunity-to-capability matching;
+- commercial conversion and attribution;
+- agreements, contracts and payment milestones;
+- project delivery and outcome capture;
+- continuous learning through a Solar World Model.
+
+The Solar World Model is intended to connect markets, properties, energy, physical assets, companies, buyers/suppliers, planning, relationships, enquiries/projects and verified outcomes. It must be composed from the shared EmpireOS intelligence, property/geospatial, Search Fabric, CRM, acquisition, economics and governance systems—not built as a parallel world model.
+
+### First commercial pilot
+
+The founder explicitly selected a friend's solar side business as the first lead-generation pilot and real commercial case study.
+
+The pilot's intended proof loop is:
+
+1. Find homeowners and businesses with evidence-backed solar opportunities.
+2. Identify and qualify genuine demand.
+3. Match opportunities to the friend's actual installation capabilities and service area.
+4. Track enquiry → qualification → appointment → quotation → accepted work → installation.
+5. Measure acquisition cost, conversion, fulfilment and independently verified revenue.
+6. Use actual outcomes to improve sourcing, qualification, matching and economics.
+
+This is a pilot direction, not permission for live marketing, distribution, outreach, binding agreements, payments or external contact. Those actions retain their separate approvals and WARDEN/governance gates.
+
+### Existing foundations that must be reused
+
+- Public product route: `/industries/solar`.
+- Solar Opportunity Map and its evidence/report generator.
+- Solar economics, fulfilment observation and exact-SKU premarket controls.
+- UK RECC source connector and other country source plans.
+- Founder source-intelligence API and Founder Console.
+- Search Fabric, buyer acquisition, opportunity radar and commercial exchange.
+- Smart CRM and existing buyer-readiness / canonical evidence / buyer-matching flows.
+- EmpireOS and canonical EmpireDB/PostgreSQL.
+
+Supabase is retired. EmpireDB/PostgreSQL remains canonical.
+
+### Recovered open design/operational gaps
+
+The 2026-12-29 handoff identified these items for evidence-led audit, not assumptions:
+
+- buyer agreements and the actual scope/authority of buyer commitments;
+- publisher/source permissions and the lawful, contractually permitted use of each data source;
+- geographic/postcode coverage and its real evidence resolution;
+- verified prices versus indicative catalogue prices, quotes and signed contracts;
+- exact current runtime/branch state and legacy dependency mapping;
+- genuine workflow, CRM and commercial-outcome verification.
+
+Do not invent postcode coverage, installer capacity, demand, buyer agreements, pricing or contract status. Preserve unknowns explicitly.
+
+### Approved execution sequence
+
+Use one tracker and continue the existing P0–P8 programme:
+
+- **P0:** recover and audit the existing Solar implementation and current branch.
+- **P1:** reconcile the shared EmpireOS/EmpireDB architecture and Solar product contract.
+- **P2:** verify acquisition sources, permissions, geographic coverage and demand evidence.
+- **P3:** verify buyer/installer identities, capabilities, service areas, agreements and matching rules.
+- **P4:** build evidence-backed property/site opportunity intelligence and feasibility/economics.
+- **P5:** redesign the Solar product surfaces using the current canonical Empire AI brand and approved design references.
+- **P6:** connect governed commercial workflows and project lifecycle tracking.
+- **P7:** prove the first pilot with real acquisition-cost, conversion, fulfilment and revenue evidence.
+- **P8:** expand to additional countries only where source permissions, coverage, economics and delivery capability are verified.
+
+The audit precedes redesign. Preserve all existing work. No live distribution, marketing, external contact, migration, deployment or production activation without the required explicit approvals.
