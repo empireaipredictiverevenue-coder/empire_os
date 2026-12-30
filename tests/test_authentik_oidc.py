@@ -12,6 +12,8 @@ from empire_os.authentik_oidc import (
     AuthentikIdentityUnavailable,
     AuthentikOIDCTaskEvidenceAuthorizer,
     build_authentik_task_evidence_authorizer_from_env,
+    build_authentik_founder_solar_authorizer_from_env,
+    FOUNDER_SOLAR_SCOPE,
 )
 
 
@@ -172,3 +174,42 @@ def test_authentik_env_factory_builds_only_from_explicit_configuration():
     })
 
     assert isinstance(verifier, AuthentikOIDCTaskEvidenceAuthorizer)
+
+
+
+def test_solar_authorizer_uses_distinct_scope_and_rejects_task_evidence_scope(signing_keys):
+    private, public = signing_keys
+    verifier = AuthentikOIDCTaskEvidenceAuthorizer(
+        issuer=ISSUER,
+        audience=AUDIENCE,
+        jwks_uri=JWKS_URI,
+        signing_key_resolver=lambda _token: SimpleNamespace(key=public),
+        required_scope=FOUNDER_SOLAR_SCOPE,
+    )
+    assert verifier(request_with(token_for(
+        private, scope="openid profile " + FOUNDER_SOLAR_SCOPE,
+    ))) is True
+    assert verifier(request_with(token_for(private))) is False
+
+
+def test_solar_authorizer_env_factory_is_separate_and_opt_in():
+    assert build_authentik_founder_solar_authorizer_from_env({}) is None
+    verifier = build_authentik_founder_solar_authorizer_from_env({
+        "EMPIRE_AUTHENTIK_SOLAR_ISSUER": ISSUER,
+        "EMPIRE_AUTHENTIK_SOLAR_AUDIENCE": "empire-founder-solar",
+        "EMPIRE_AUTHENTIK_SOLAR_JWKS_URI": JWKS_URI,
+    })
+    assert isinstance(verifier, AuthentikOIDCTaskEvidenceAuthorizer)
+    assert verifier._required_scope == FOUNDER_SOLAR_SCOPE
+    assert build_authentik_task_evidence_authorizer_from_env({
+        "EMPIRE_AUTHENTIK_ISSUER": ISSUER,
+        "EMPIRE_AUTHENTIK_AUDIENCE": AUDIENCE,
+        "EMPIRE_AUTHENTIK_JWKS_URI": JWKS_URI,
+    })._required_scope == AuthentikOIDCTaskEvidenceAuthorizer.REQUIRED_SCOPE
+
+
+def test_solar_authorizer_env_factory_rejects_partial_configuration():
+    with pytest.raises(ValueError, match="configuration_incomplete"):
+        build_authentik_founder_solar_authorizer_from_env({
+            "EMPIRE_AUTHENTIK_SOLAR_ISSUER": ISSUER,
+        })
