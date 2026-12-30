@@ -11,7 +11,10 @@ Design properties:
 
 - immutable version files (``v000001.json`` ...) with SHA-256 digest chaining;
 - optimistic concurrency using expected checkpoint version and exclusive atomic
-  publication (temp file + fsync + hard-link + exclusive fallback);
+  publication: a same-directory temp file is written, fsynced, read back and
+  SHA-256 verified, then published without replacing an existing target using
+  the platform-exclusive primitive (Windows same-directory rename that refuses
+  existing targets, as verified on the Z: SMB share; POSIX hard link);
 - idempotent replay of an identical submission, stale/gap version rejection;
 - explicit ``RECOVERY_REQUIRED`` / reconciliation lifecycle for interrupted
   stages (a stage is never silently marked complete), including one
@@ -25,6 +28,15 @@ Design properties:
 This is a local runtime checkpoint adapter. It can be replaced by an external
 authoritative persistence owner through the same method contract; no external
 persistence owner is claimed to be connected.
+
+Publication guarantees verified on the Z: SMB share: a record becomes visible
+only after its complete write, fsync and SHA-256 readback verification; an
+existing record is never replaced; concurrent writers produce one winner; an
+interrupted writer leaves only an invisible temp file that later publication
+safely sweeps. Limits: the Windows client cannot fsync a directory, so
+server-side directory-entry durability after power loss is not proven; if a
+filesystem supports neither exclusive publish primitive, publication fails
+closed and never falls back to a direct write.
 """
 from __future__ import annotations
 
@@ -37,6 +49,7 @@ from pathlib import Path
 import re
 import tempfile
 import threading
+import time
 from typing import Any, Mapping
 from uuid import uuid4
 
@@ -105,6 +118,8 @@ STAGE_LEASE_STATES = (
 MAX_STAGE_HISTORY = 2000
 MAX_LIFECYCLE_HISTORY = 512
 MAX_TEXT_LENGTH = 512
+PUBLICATION_TEMP_PREFIX = ".tmp-checkpoint-"
+ABANDONED_PUBLICATION_TEMP_AGE_SECONDS = 24 * 60 * 60
 
 
 class CognitiveRunStoreError(ValueError):
@@ -279,11 +294,133 @@ def _record_fingerprint(record: Mapping[str, Any]) -> str:
     return _digest(_strip_volatile(dict(record)))
 
 
+def cleanup_abandoned_publication_temps(
+    directory: str | Path,
+    *,
+    max_age_seconds: float = ABANDONED_PUBLICATION_TEMP_AGE_SECONDS,
+    now: float | None = None,
+) -> int:
+    """Remove stale publication temp files left by interrupted writers.
+
+    Temp files never appear as records: only the verified final rename or
+    hard link publishes a record name. A crashed writer can leave a temp file
+    behind, so publishing to a directory sweeps only its own temp prefix and
+    only files older than ``max_age_seconds``. Active writers keep recent temp
+    files and are not touched.
+    """
+    base = Path(directory)
+    if base.is_symlink() or not base.is_dir():
+        return 0
+    current = time.time() if now is None else now
+    cutoff = current - max(0.0, max_age_seconds)
+    removed = 0
+    try:
+        entries = list(base.iterdir())
+    except OSError:
+        return 0
+    for entry in entries:
+        if not entry.name.startswith(PUBLICATION_TEMP_PREFIX):
+            continue
+        try:
+            if entry.is_symlink() or not entry.is_file():
+                continue
+            if entry.stat().st_mtime > cutoff:
+                continue
+            entry.unlink()
+            removed += 1
+        except OSError:
+            continue
+    return removed
+
+
+def _write_verified_temp_file(directory: Path, raw: bytes) -> Path:
+    fd, temp_name = tempfile.mkstemp(
+        prefix=PUBLICATION_TEMP_PREFIX, dir=str(directory)
+    )
+    temp_path = Path(temp_name)
+    expected_digest = sha256(raw).hexdigest()
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        written = temp_path.read_bytes()
+        if (
+            len(written) != len(raw)
+            or sha256(written).hexdigest() != expected_digest
+        ):
+            raise CognitiveRunStoreError(
+                "atomic_publication_verification_failed"
+            )
+        return temp_path
+    except BaseException:
+        try:
+            temp_path.unlink()
+        except OSError:
+            pass
+        raise
+
+
+def _publish_by_hard_link(temp_path: Path, target: Path) -> bool:
+    """POSIX exclusive publish: a hard link creates the target only if absent."""
+    try:
+        os.link(temp_path, target)
+    except FileExistsError:
+        return False
+    except OSError as exc:
+        if getattr(exc, "errno", None) == errno.EEXIST:
+            return False
+        # Never fall back to a non-atomic direct write: an interrupted write
+        # would leave a partial immutable record visible.
+        raise CognitiveRunStoreError("atomic_publication_not_supported") from exc
+    return True
+
+
+def _publish_by_exclusive_rename(temp_path: Path, target: Path) -> bool:
+    """Windows exclusive publish: ``os.rename`` refuses an existing target.
+
+    On Windows ``os.rename`` never replaces an existing destination. Verified
+    on the Z: SMB share: rename to an absent target succeeds; rename to an
+    existing target raises ``FileExistsError`` (WinError 183) and leaves the
+    existing file intact. Concurrent writers therefore have exactly one
+    winner. ``os.replace`` is deliberately not used because it would overwrite
+    an existing immutable record.
+    """
+    try:
+        os.rename(temp_path, target)
+    except FileExistsError:
+        return False
+    except PermissionError as exc:
+        # The SMB share reports "Access is denied" when the existing target is
+        # open for reading. That is an existing-record conflict, not a failure
+        # of the publication capability.
+        if target.exists():
+            return False
+        raise CognitiveRunStoreError("atomic_publication_not_supported") from exc
+    except OSError as exc:
+        if getattr(exc, "errno", None) == errno.EEXIST:
+            return False
+        raise CognitiveRunStoreError("atomic_publication_not_supported") from exc
+    return True
+
+
+def _publish_exclusive(temp_path: Path, target: Path) -> bool:
+    if os.name == "nt":
+        return _publish_by_exclusive_rename(temp_path, target)
+    return _publish_by_hard_link(temp_path, target)
+
+
 def write_immutable_json(path: Path, payload: Mapping[str, Any]) -> bool:
     """Publish a JSON file once without overwriting an existing file.
 
     Returns ``True`` when this call created the file, ``False`` when the target
     already exists. The target directory must not be a symbolic link.
+
+    The payload is written to a same-directory temp file, flushed, fsynced and
+    read back for SHA-256 verification before the exclusive publish step. The
+    publish step never replaces an existing target. If the filesystem supports
+    neither exclusive primitive, publication fails closed with
+    ``atomic_publication_not_supported``; there is no direct-write fallback.
     """
     target = Path(path)
     if target.parent.is_symlink():
@@ -296,27 +433,11 @@ def write_immutable_json(path: Path, payload: Mapping[str, Any]) -> bool:
     ).encode("utf-8")
     if len(raw) > MAX_CHECKPOINT_BYTES:
         raise CognitiveRunStoreError("checkpoint_size_limit_exceeded")
-    fd, temp_name = tempfile.mkstemp(
-        prefix=".tmp-checkpoint-", dir=str(target.parent)
-    )
-    temp_path = Path(temp_name)
+    cleanup_abandoned_publication_temps(target.parent)
+    temp_path = _write_verified_temp_file(target.parent, raw)
     try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(raw)
-            handle.flush()
-            os.fsync(handle.fileno())
-        try:
-            os.link(temp_path, target)
-        except FileExistsError:
+        if not _publish_exclusive(temp_path, target):
             return False
-        except OSError as exc:
-            if getattr(exc, "errno", None) == errno.EEXIST:
-                return False
-            # Never fall back to a non-atomic direct write: an interrupted
-            # write would leave a partial immutable version file in the chain.
-            raise CognitiveRunStoreError(
-                "atomic_publication_not_supported"
-            ) from exc
         for directory in (target.parent, target.parent.parent):
             try:
                 dir_fd = os.open(str(directory), os.O_RDONLY)
@@ -332,7 +453,10 @@ def write_immutable_json(path: Path, payload: Mapping[str, Any]) -> bool:
     finally:
         try:
             temp_path.unlink()
-        except FileNotFoundError:
+        except OSError:
+            # A published target already exists. An undeletable temp file is
+            # abandoned and swept by a later publication; do not report a
+            # false failure for an already-published record.
             pass
 
 
@@ -1977,8 +2101,17 @@ class FileCognitiveRunStore:
         version: int,
         checkpoint: Mapping[str, Any],
     ) -> dict[str, Any]:
+        # Re-verify the record digest before publication; retrieval repeats
+        # the same digest check, so a corrupted record never enters or leaves
+        # the chain.
+        verified = self._validate_checkpoint(
+            checkpoint,
+            tenant_id=tenant_id,
+            cognitive_run_id=cognitive_run_id,
+            expected_version=version,
+        )
         path = self._checkpoint_path(tenant_id, cognitive_run_id, version)
-        created = write_immutable_json(path, checkpoint)
+        created = write_immutable_json(path, verified)
         if created:
             return self._result(
                 checkpoint,

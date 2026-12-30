@@ -1607,6 +1607,9 @@ def _record_experience_candidate_internal(
         acceptance_now=acceptance_now,
     )
     expected_id = record["experience_id"]
+    # Verify the record digest before publication; retrieval validates the
+    # same digest on every read.
+    _validate_record(record, tenant_id=tenant_id, expected_id=expected_id)
     tenant_dir = _tenant_dir(root, tenant_id)
     path = tenant_dir / f"{expected_id}.json"
     created = write_immutable_json(path, record)
