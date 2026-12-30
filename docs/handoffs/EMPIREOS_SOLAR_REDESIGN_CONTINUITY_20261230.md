@@ -358,3 +358,25 @@ These controls are foundational content, not copy to remove during redesign.
 - Forecast claims require actual calibrated forecast outputs and freshness/evaluation evidence; static horizon labels are not proof of an operational forecast.
 
 **P0 audit finding:** the public Solar page and Solar-specific buyer editorial already exist in the current PR branch. The redesign should be an evidence-led extension of this existing surface, not a replacement website or another Solar platform.
+
+
+## 12. Canonical brand reconciliation — explicit design blocker
+
+The current PR branch contains `apps/empire-public-site/BRAND_SYSTEM.md` (blob SHA `3b7bea009d36f4a95193f7959f6a061b70aa2431`). It specifies:
+
+- Empire Night `#020817`, Deep Infrastructure `#06112C`;
+- Cobalt `#2563EB`, Signal Blue `#4F8CFF`, Intelligence Blue `#60A5FA`, Signal Cyan `#22D3EE`;
+- Ice `#EAF6FF`, Primary White `#F8FBFF`;
+- primary assets `public/brand/empire-mark.svg`, `empire-logo.svg`, `empire-mark-mono.svg` and `src/app/icon.svg`.
+
+However, the current shared `IndustryIntelligencePage.tsx` uses a different visual treatment: lime `#7CFF00`, cyan `#00E5FF`, a literal “E” tile instead of the horizontal logo lockup, and lime/cyan gradients. The founder-provided saved Empire AI logo reference in ChatGPT also depicts a distinct blue/cyan angular peak/orbital mark and wordmark. The saved reference, the repository brand system and the current shared page therefore need explicit source-of-truth reconciliation; do not assume they are interchangeable.
+
+The previous Solar + Commercial V2 design was explicitly rejected for its old branding. Do not reuse it. Before changing the public Solar UI:
+
+1. Recover and verify the exact founder-approved canonical brand contract and asset hashes.
+2. Resolve any discrepancy between the saved logo reference and repository `BRAND_SYSTEM.md`.
+3. Use the approved logo assets and token palette in the Solar design.
+4. Compare actual desktop/mobile renders against the approved reference.
+5. Keep changes Solar-scoped unless the founder separately authorises a wider shared-template brand correction.
+
+**Design hold:** brand source is not yet independently reconciled; no visual redesign code has been changed in this checkpoint.
