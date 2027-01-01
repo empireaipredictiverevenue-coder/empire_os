@@ -9,6 +9,8 @@ import subprocess
 
 import pytest
 
+import empire_os.completion_task_memory as completion_memory
+
 from empire_os.completion_board_dispatcher import dispatch_completion_board
 from empire_os.completion_task_memory import (
     AttemptMemoryError, load_attempt_memory, preflight_task,
@@ -97,6 +99,102 @@ def test_memory_checkpoint_is_exclusive_and_idempotent(tmp_path):
     assert receipt["checklist_source_sha256"] == sha256(
         (root / "docs/MASTER_REMAINING_CHECKLIST.md").read_bytes()
     ).hexdigest()
+
+
+
+def test_windows_atomic_publication_uses_exclusive_rename_without_replacement(
+    tmp_path, monkeypatch,
+):
+    target = tmp_path / "task_memory_receipt.json"
+    pending = tmp_path / ".task_memory_first.pending"
+    pending.write_bytes(b"first complete receipt")
+    original_rename = completion_memory.os.rename
+
+    def exclusive_rename(source, destination):
+        if Path(destination).exists():
+            raise FileExistsError(17, "File exists", str(destination))
+        original_rename(source, destination)
+
+    monkeypatch.setattr(completion_memory.os, "rename", exclusive_rename)
+    assert completion_memory._publish_attempt_receipt(
+        pending, target, platform_name="nt",
+    ) is True
+    assert target.read_bytes() == b"first complete receipt"
+    assert not pending.exists()
+
+    second = tmp_path / ".task_memory_second.pending"
+    second.write_bytes(b"must not replace")
+    assert completion_memory._publish_attempt_receipt(
+        second, target, platform_name="nt",
+    ) is False
+    assert target.read_bytes() == b"first complete receipt"
+    assert second.exists()
+
+
+def test_windows_open_existing_receipt_permission_error_is_idempotent_conflict(
+    tmp_path, monkeypatch,
+):
+    target = tmp_path / "task_memory_receipt.json"
+    target.write_bytes(b"existing receipt")
+    pending = tmp_path / ".task_memory.pending"
+    pending.write_bytes(b"new receipt")
+
+    def access_denied(source, destination):
+        raise PermissionError(13, "Access is denied", str(destination))
+
+    monkeypatch.setattr(completion_memory.os, "rename", access_denied)
+    assert completion_memory._publish_attempt_receipt(
+        pending, target, platform_name="nt",
+    ) is False
+    assert target.read_bytes() == b"existing receipt"
+    assert pending.exists()
+
+
+def test_windows_atomic_publication_without_existing_target_fails_closed(
+    tmp_path, monkeypatch,
+):
+    target = tmp_path / "task_memory_receipt.json"
+    pending = tmp_path / ".task_memory.pending"
+    pending.write_bytes(b"receipt")
+
+    def access_denied(source, destination):
+        raise PermissionError(13, "Access is denied", str(destination))
+
+    monkeypatch.setattr(completion_memory.os, "rename", access_denied)
+    with pytest.raises(AttemptMemoryError, match="atomic_publication_not_supported"):
+        completion_memory._publish_attempt_receipt(
+            pending, target, platform_name="nt",
+        )
+    assert not target.exists()
+    assert pending.exists()
+
+
+def test_unsupported_posix_hard_link_publication_fails_closed(
+    tmp_path, monkeypatch,
+):
+    target = tmp_path / "task_memory_receipt.json"
+    pending = tmp_path / ".task_memory.pending"
+    pending.write_bytes(b"receipt")
+
+    def unsupported_link(source, destination):
+        raise OSError(87, "The parameter is incorrect")
+
+    monkeypatch.setattr(completion_memory.os, "link", unsupported_link)
+    with pytest.raises(AttemptMemoryError, match="atomic_publication_not_supported"):
+        completion_memory._publish_attempt_receipt(
+            pending, target, platform_name="posix",
+        )
+    assert not target.exists()
+
+
+def test_directory_fsync_unsupported_by_filesystem_is_best_effort(
+    tmp_path, monkeypatch,
+):
+    def unsupported_open(*args, **kwargs):
+        raise OSError(22, "directory handles unsupported")
+
+    monkeypatch.setattr(completion_memory.os, "open", unsupported_open)
+    completion_memory._fsync_checkpoint_directory(tmp_path)
 
 
 def test_code_claim_requires_real_registered_git_commit_and_test_evidence(tmp_path):
