@@ -189,6 +189,25 @@ def _validate_receipt(receipt: Any, *, now: datetime) -> dict[str, Any]:
     return receipt
 
 
+def _checkpoint_directory(root: Path, *, create: bool = False) -> Path:
+    """Reject symlinked checkpoint parents so memory cannot escape the repo."""
+    current = root
+    for component in CHECKPOINTS.parts:
+        current = current / component
+        if current.is_symlink():
+            raise AttemptMemoryError("completion memory checkpoint path cannot traverse symlinks")
+        if current.exists() and not current.is_dir():
+            raise AttemptMemoryError("completion memory checkpoint path is not a directory")
+        if create and not current.exists():
+            current.mkdir()
+        if current.is_symlink() or (current.exists() and not current.is_dir()):
+            raise AttemptMemoryError("completion memory checkpoint path changed during creation")
+    resolved = current.resolve(strict=False)
+    if not resolved.is_relative_to(root):
+        raise AttemptMemoryError("completion memory checkpoint path escapes repository root")
+    return current
+
+
 def load_attempt_memory(
     repo_root: str | Path, *, now: datetime | None = None,
 ) -> dict[str, Any]:
@@ -198,12 +217,13 @@ def load_attempt_memory(
     if current.tzinfo is None:
         raise AttemptMemoryError("timezone-aware clock required")
     current = current.astimezone(timezone.utc)
-    files = sorted((root / CHECKPOINTS).glob(PREFIX + "*.json"))
-    if len(files) > MAX_EVENTS:
-        return {"status": "MEMORY_INVALID_HOLD", "reason": "memory_event_cap_exceeded"}
     events: dict[str, list[dict[str, Any]]] = {}
     seen_attempts: set[str] = set()
     try:
+        directory = _checkpoint_directory(root)
+        files = sorted(directory.glob(PREFIX + "*.json")) if directory.exists() else []
+        if len(files) > MAX_EVENTS:
+            return {"status": "MEMORY_INVALID_HOLD", "reason": "memory_event_cap_exceeded"}
         for path in files:
             if path.is_symlink() or path.stat().st_size > MAX_BYTES:
                 raise AttemptMemoryError("memory file is unsafe or oversized")
@@ -379,8 +399,7 @@ def record_attempt(
         "external_action_performed": False,
         "execution_authority": "none",
     }
-    directory = root / CHECKPOINTS
-    directory.mkdir(parents=True, exist_ok=True)
+    directory = _checkpoint_directory(root, create=True)
     path = directory / f"{PREFIX}{identity}.json"
     payload = (json.dumps(packet, sort_keys=True, indent=2) + "\n").encode()
     if len(payload) > MAX_BYTES:
