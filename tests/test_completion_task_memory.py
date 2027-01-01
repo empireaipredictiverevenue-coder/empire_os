@@ -9,6 +9,8 @@ import subprocess
 
 import pytest
 
+import empire_os.completion_task_memory as completion_memory
+
 from empire_os.completion_board_dispatcher import dispatch_completion_board
 from empire_os.completion_task_memory import (
     AttemptMemoryError, load_attempt_memory, preflight_task,
@@ -97,6 +99,102 @@ def test_memory_checkpoint_is_exclusive_and_idempotent(tmp_path):
     assert receipt["checklist_source_sha256"] == sha256(
         (root / "docs/MASTER_REMAINING_CHECKLIST.md").read_bytes()
     ).hexdigest()
+
+
+
+def test_windows_atomic_publication_uses_exclusive_rename_without_replacement(
+    tmp_path, monkeypatch,
+):
+    target = tmp_path / "task_memory_receipt.json"
+    pending = tmp_path / ".task_memory_first.pending"
+    pending.write_bytes(b"first complete receipt")
+    original_rename = completion_memory.os.rename
+
+    def exclusive_rename(source, destination):
+        if Path(destination).exists():
+            raise FileExistsError(17, "File exists", str(destination))
+        original_rename(source, destination)
+
+    monkeypatch.setattr(completion_memory.os, "rename", exclusive_rename)
+    assert completion_memory._publish_attempt_receipt(
+        pending, target, platform_name="nt",
+    ) is True
+    assert target.read_bytes() == b"first complete receipt"
+    assert not pending.exists()
+
+    second = tmp_path / ".task_memory_second.pending"
+    second.write_bytes(b"must not replace")
+    assert completion_memory._publish_attempt_receipt(
+        second, target, platform_name="nt",
+    ) is False
+    assert target.read_bytes() == b"first complete receipt"
+    assert second.exists()
+
+
+def test_windows_open_existing_receipt_permission_error_is_idempotent_conflict(
+    tmp_path, monkeypatch,
+):
+    target = tmp_path / "task_memory_receipt.json"
+    target.write_bytes(b"existing receipt")
+    pending = tmp_path / ".task_memory.pending"
+    pending.write_bytes(b"new receipt")
+
+    def access_denied(source, destination):
+        raise PermissionError(13, "Access is denied", str(destination))
+
+    monkeypatch.setattr(completion_memory.os, "rename", access_denied)
+    assert completion_memory._publish_attempt_receipt(
+        pending, target, platform_name="nt",
+    ) is False
+    assert target.read_bytes() == b"existing receipt"
+    assert pending.exists()
+
+
+def test_windows_atomic_publication_without_existing_target_fails_closed(
+    tmp_path, monkeypatch,
+):
+    target = tmp_path / "task_memory_receipt.json"
+    pending = tmp_path / ".task_memory.pending"
+    pending.write_bytes(b"receipt")
+
+    def access_denied(source, destination):
+        raise PermissionError(13, "Access is denied", str(destination))
+
+    monkeypatch.setattr(completion_memory.os, "rename", access_denied)
+    with pytest.raises(AttemptMemoryError, match="atomic_publication_not_supported"):
+        completion_memory._publish_attempt_receipt(
+            pending, target, platform_name="nt",
+        )
+    assert not target.exists()
+    assert pending.exists()
+
+
+def test_unsupported_posix_hard_link_publication_fails_closed(
+    tmp_path, monkeypatch,
+):
+    target = tmp_path / "task_memory_receipt.json"
+    pending = tmp_path / ".task_memory.pending"
+    pending.write_bytes(b"receipt")
+
+    def unsupported_link(source, destination):
+        raise OSError(87, "The parameter is incorrect")
+
+    monkeypatch.setattr(completion_memory.os, "link", unsupported_link)
+    with pytest.raises(AttemptMemoryError, match="atomic_publication_not_supported"):
+        completion_memory._publish_attempt_receipt(
+            pending, target, platform_name="posix",
+        )
+    assert not target.exists()
+
+
+def test_directory_fsync_unsupported_by_filesystem_is_best_effort(
+    tmp_path, monkeypatch,
+):
+    def unsupported_open(*args, **kwargs):
+        raise OSError(22, "directory handles unsupported")
+
+    monkeypatch.setattr(completion_memory.os, "open", unsupported_open)
+    completion_memory._fsync_checkpoint_directory(tmp_path)
 
 
 def test_code_claim_requires_real_registered_git_commit_and_test_evidence(tmp_path):
@@ -525,12 +623,23 @@ def test_genuine_new_implementation_request_still_allowed_after_plan_only(tmp_pa
     from empire_os.execution_plane_dispatcher import ExecutionRequest,dispatch_execution_request
     from empire_os.completion_board_dispatcher import _live_rows
     import empire_os.execution_plane_dispatcher as dispatcher
+    from empire_os.completion_task_memory import preflight_checklist_source
 
     root,_=make_root(tmp_path,rows=(RADAR,))
     dispatch_completion_board(root,now=NOW)
     _complete_plan_without_implementation(root,item_count=1)
     rows,_,_=_live_rows(root/"docs/MASTER_REMAINING_CHECKLIST.md")
     r=rows[0]
+    memory_preflight = preflight_checklist_source(
+        root, f"checklist:{r['id']}:line_{r['line']}", now=NOW,
+    )
+    assert memory_preflight["decision"] == "NEW_EVIDENCE_REQUIRED"
+    # This test isolates completion-memory behaviour; remote-base freshness is
+    # a separate dispatcher precondition covered by its own tests.
+    monkeypatch.setattr(
+        dispatcher, "_hermes_source_base_mismatch",
+        lambda *args, **kwargs: None,
+    )
     published=[]
     monkeypatch.setattr(dispatcher,"publish_control_job",
         lambda root,payload:(published.append(payload) or {"published":True}))
@@ -593,3 +702,92 @@ def test_corrupt_historic_plan_handoff_blocks_rather_than_repeat(tmp_path):
     dispatch=dispatch_completion_board(root,now=NOW)
     assert dispatch["status"]=="PLAN_HISTORY_INVALID_HOLD"
     assert dispatch["queued_packet_count"]==0
+
+
+
+def test_reopening_attempt_requires_strictly_newer_recorded_at(tmp_path):
+    root, _ = make_root(tmp_path, rows=(SENSOR,))
+    blocked = record_blocked(root)
+
+    for attempted_at in (NOW, NOW - timedelta(seconds=1)):
+        with pytest.raises(AttemptMemoryError, match="strictly after"):
+            record_attempt(
+                root,
+                section=SECTION,
+                item=SENSOR,
+                owner="engineering",
+                attempt_state="RESOLVED_WITH_NEW_EVIDENCE",
+                reopens=blocked["attempt_id"],
+                evidence_refs=["model_probe:healthy"],
+                now=attempted_at,
+            )
+
+    snapshot = load_attempt_memory(root, now=NOW)
+    latest = snapshot["latest_by_task"][task_key(SECTION, SENSOR)]
+    assert latest["attempt_id"] == blocked["attempt_id"]
+    assert latest["attempt_state"] == "PROVIDER_CAPACITY_BLOCKED"
+
+
+def test_non_monotonic_historical_receipt_fails_closed(tmp_path):
+    root, _ = make_root(tmp_path, rows=(SENSOR,))
+    blocked = record_blocked(root)
+    resolved = record_attempt(
+        root,
+        section=SECTION,
+        item=SENSOR,
+        owner="engineering",
+        attempt_state="RESOLVED_WITH_NEW_EVIDENCE",
+        reopens=blocked["attempt_id"],
+        evidence_refs=["model_probe:healthy"],
+        now=NOW + timedelta(seconds=3),
+    )
+
+    receipt_path = root / resolved["checkpoint_ref"]
+    receipt = json.loads(receipt_path.read_text())
+    receipt["recorded_at"] = NOW.isoformat()
+    receipt_path.write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n")
+
+    snapshot = load_attempt_memory(root, now=NOW + timedelta(seconds=5))
+    assert snapshot["status"] == "MEMORY_INVALID_HOLD"
+    assert snapshot["reason"] == "corrupt_or_unbound_receipt"
+
+
+
+@pytest.mark.parametrize("symlink_component", [
+    "runtime", "execution_plane", "completion_checkpoints",
+])
+def test_checkpoint_memory_symlinked_directory_fails_closed(tmp_path, symlink_component):
+    root, _ = make_root(tmp_path, rows=(SENSOR,))
+    outside = tmp_path / "outside-memory"
+    outside.mkdir()
+
+    runtime = root / "runtime"
+    execution_plane = runtime / "execution_plane"
+    checkpoint_dir = execution_plane / "completion_checkpoints"
+
+    if symlink_component == "runtime":
+        runtime.symlink_to(outside, target_is_directory=True)
+    elif symlink_component == "execution_plane":
+        runtime.mkdir()
+        execution_plane.symlink_to(outside, target_is_directory=True)
+    else:
+        execution_plane.mkdir(parents=True)
+        checkpoint_dir.symlink_to(outside, target_is_directory=True)
+
+    snapshot = load_attempt_memory(root, now=NOW)
+    assert snapshot["status"] == "MEMORY_INVALID_HOLD"
+    assert snapshot["reason"] == "corrupt_or_unbound_receipt"
+
+    with pytest.raises(AttemptMemoryError, match="existing attempt memory unsafe"):
+        record_attempt(
+            root,
+            section=SECTION,
+            item=SENSOR,
+            owner="engineering",
+            attempt_state="PROVIDER_CAPACITY_BLOCKED",
+            blocker="hermes_zero_cost_model_unavailable",
+            evidence_refs=["hermes_result:symlink-boundary-test"],
+            now=NOW,
+        )
+
+    assert list(outside.iterdir()) == []

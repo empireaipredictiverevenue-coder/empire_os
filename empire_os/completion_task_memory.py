@@ -6,6 +6,7 @@ No agent, external service, timer, commercial authority or DB is introduced.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import errno
 from hashlib import sha256
 import json
 import os
@@ -189,6 +190,30 @@ def _validate_receipt(receipt: Any, *, now: datetime) -> dict[str, Any]:
     return receipt
 
 
+def _checkpoint_directory(root: Path, *, create: bool = False) -> Path:
+    """Reject symlinked checkpoint parents so memory cannot escape the repo."""
+    current = root
+    for component in CHECKPOINTS.parts:
+        current = current / component
+        if current.is_symlink():
+            raise AttemptMemoryError("completion memory checkpoint path cannot traverse symlinks")
+        if current.exists() and not current.is_dir():
+            raise AttemptMemoryError("completion memory checkpoint path is not a directory")
+        if create and not current.exists():
+            try:
+                current.mkdir()
+            except FileExistsError:
+                # Another writer may have created this directory concurrently.
+                # Revalidate the resulting entry below before using it.
+                pass
+        if current.is_symlink() or (current.exists() and not current.is_dir()):
+            raise AttemptMemoryError("completion memory checkpoint path changed during creation")
+    resolved = current.resolve(strict=False)
+    if not resolved.is_relative_to(root):
+        raise AttemptMemoryError("completion memory checkpoint path escapes repository root")
+    return current
+
+
 def load_attempt_memory(
     repo_root: str | Path, *, now: datetime | None = None,
 ) -> dict[str, Any]:
@@ -198,12 +223,13 @@ def load_attempt_memory(
     if current.tzinfo is None:
         raise AttemptMemoryError("timezone-aware clock required")
     current = current.astimezone(timezone.utc)
-    files = sorted((root / CHECKPOINTS).glob(PREFIX + "*.json"))
-    if len(files) > MAX_EVENTS:
-        return {"status": "MEMORY_INVALID_HOLD", "reason": "memory_event_cap_exceeded"}
     events: dict[str, list[dict[str, Any]]] = {}
     seen_attempts: set[str] = set()
     try:
+        directory = _checkpoint_directory(root)
+        files = sorted(directory.glob(PREFIX + "*.json")) if directory.exists() else []
+        if len(files) > MAX_EVENTS:
+            return {"status": "MEMORY_INVALID_HOLD", "reason": "memory_event_cap_exceeded"}
         for path in files:
             if path.is_symlink() or path.stat().st_size > MAX_BYTES:
                 raise AttemptMemoryError("memory file is unsafe or oversized")
@@ -218,10 +244,21 @@ def load_attempt_memory(
         latest: dict[str, dict[str, Any]] = {}
         for key, history in events.items():
             ordered = sorted(history, key=lambda x: (
-                x["recorded_at"], x["attempt_id"],
+                _timestamp(x["recorded_at"]), x["attempt_id"],
             ))
             previous: dict[str, Any] | None = None
             for receipt in ordered:
+                recorded_at = _timestamp(receipt["recorded_at"])
+                if previous is not None:
+                    previous_at = _timestamp(previous["recorded_at"])
+                    if (
+                        recorded_at is None
+                        or previous_at is None
+                        or recorded_at <= previous_at
+                    ):
+                        raise AttemptMemoryError(
+                            "attempt history must be strictly chronological"
+                        )
                 if receipt["attempt_state"] == "RUNTIME_OBSERVED_PENDING_FORMAL_CLOSURE":
                     if (previous is None
                             or previous["attempt_state"] != "CODE_VERIFIED_NOT_LIVE"
@@ -280,6 +317,75 @@ def preflight_task(
     }
 
 
+
+def _publish_attempt_receipt(
+    pending: str | Path,
+    target: Path,
+    *,
+    platform_name: str | None = None,
+) -> bool:
+    """Publish one immutable receipt without replacing an existing target.
+
+    Windows uses same-directory os.rename: unlike os.replace, it refuses an
+    existing destination and works on the supported Z: SMB share where
+    os.link fails with WinError 87. POSIX retains exclusive hard-link publish.
+    Unsupported atomic publication fails closed; there is no direct-write
+    fallback.
+    """
+    platform = os.name if platform_name is None else platform_name
+    if platform == "nt":
+        try:
+            os.rename(pending, target)
+        except FileExistsError:
+            return False
+        except PermissionError as exc:
+            # The SMB share can report access denied when the existing receipt
+            # is open for reading. Treat that as a conflict only when the target
+            # really exists; the caller then validates its immutable contents.
+            if target.exists():
+                return False
+            raise AttemptMemoryError(
+                "atomic_publication_not_supported"
+            ) from exc
+        except OSError as exc:
+            if getattr(exc, "errno", None) == errno.EEXIST:
+                return False
+            raise AttemptMemoryError(
+                "atomic_publication_not_supported"
+            ) from exc
+        return True
+
+    try:
+        os.link(pending, target)
+    except FileExistsError:
+        return False
+    except OSError as exc:
+        if getattr(exc, "errno", None) == errno.EEXIST:
+            return False
+        raise AttemptMemoryError("atomic_publication_not_supported") from exc
+    return True
+
+
+def _fsync_checkpoint_directory(directory: Path) -> None:
+    """Best-effort directory durability; some Windows/SMB handles reject fsync."""
+    try:
+        dirfd = os.open(directory, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        try:
+            os.fsync(dirfd)
+        except OSError:
+            # The receipt file itself was flushed before atomic publication.
+            # Directory fsync is not supported by every Windows/SMB provider.
+            pass
+    finally:
+        try:
+            os.close(dirfd)
+        except OSError:
+            pass
+
+
 def record_attempt(
     repo_root: str | Path,
     *,
@@ -316,6 +422,13 @@ def record_attempt(
     if existing["status"] != "AVAILABLE":
         raise AttemptMemoryError("existing attempt memory unsafe")
     previous = (existing["latest_by_task"] or {}).get(core["task_key"])
+    identity = _attempt_id(core)
+    if previous is not None and previous.get("attempt_id") != identity:
+        previous_at = _timestamp(previous.get("recorded_at"))
+        if previous_at is None or current <= previous_at:
+            raise AttemptMemoryError(
+                "new attempt must be recorded strictly after the previous attempt"
+            )
     if attempt_state == "RESOLVED_WITH_NEW_EVIDENCE":
         if (not previous or previous.get("attempt_id") != reopens
                 or previous.get("attempt_state") not in HOLD_STATES):
@@ -345,7 +458,6 @@ def record_attempt(
         )
         if check.returncode != 0 or check.stdout.strip() != "commit":
             raise AttemptMemoryError("source commit not registered in EmpireOS")
-    identity = _attempt_id(core)
     packet = {
         "schema_version": SCHEMA,
         "scope": "task_attempt_memory",
@@ -362,8 +474,7 @@ def record_attempt(
         "external_action_performed": False,
         "execution_authority": "none",
     }
-    directory = root / CHECKPOINTS
-    directory.mkdir(parents=True, exist_ok=True)
+    directory = _checkpoint_directory(root, create=True)
     path = directory / f"{PREFIX}{identity}.json"
     payload = (json.dumps(packet, sort_keys=True, indent=2) + "\n").encode()
     if len(payload) > MAX_BYTES:
@@ -378,11 +489,8 @@ def record_attempt(
             fh.write(payload)
             fh.flush()
             os.fsync(fh.fileno())
-        try:
-            os.link(pending, path)
-            created = True
-        except FileExistsError:
-            created = False
+        created = _publish_attempt_receipt(pending, path)
+        if not created:
             old = _validate_receipt(
                 json.loads(path.read_text(encoding="utf-8")), now=current,
             )
@@ -390,11 +498,7 @@ def record_attempt(
                 old.get(k) != v for k, v in core.items()
             ):
                 raise AttemptMemoryError("conflicting existing immutable attempt")
-        dirfd = os.open(directory, os.O_RDONLY)
-        try:
-            os.fsync(dirfd)
-        finally:
-            os.close(dirfd)
+        _fsync_checkpoint_directory(directory)
     finally:
         Path(pending).unlink(missing_ok=True)
     return {
