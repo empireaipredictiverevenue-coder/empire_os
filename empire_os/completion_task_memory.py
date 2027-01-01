@@ -199,7 +199,12 @@ def _checkpoint_directory(root: Path, *, create: bool = False) -> Path:
         if current.exists() and not current.is_dir():
             raise AttemptMemoryError("completion memory checkpoint path is not a directory")
         if create and not current.exists():
-            current.mkdir()
+            try:
+                current.mkdir()
+            except FileExistsError:
+                # Another writer may have created this directory concurrently.
+                # Revalidate the resulting entry below before using it.
+                pass
         if current.is_symlink() or (current.exists() and not current.is_dir()):
             raise AttemptMemoryError("completion memory checkpoint path changed during creation")
     resolved = current.resolve(strict=False)
