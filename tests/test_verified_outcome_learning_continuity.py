@@ -5,7 +5,10 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from empire_os.outcome_feedback import build_verified_outcome_feedback, validate_verified_feedback
+from empire_os.outcome_feedback import (
+    build_verified_outcome_feedback, build_verified_feedback_from_records,
+    validate_verified_feedback,
+)
 from empire_os.predictive_calibration import review_commercial_prediction
 from empire_os.economic_memory import build_economic_memory_snapshot
 from empire_os.astra_feedback import build_verified_learning_feedback
@@ -22,7 +25,9 @@ def twin():
     row = _twin()
     row['tenant_id'] = TENANT
     outcome = dict(_verified_outcome(), tenant_id=TENANT, recorded_at='2026-10-04T12:00:00+00:00',
-        evidence={'tenant_id':TENANT, 'opportunity_key':KEY, 'prediction_ref':'quant_prediction:original',
+        verified=True,
+        evidence={'tenant_id':TENANT, 'verified':True, 'opportunity_key':KEY,
+                  'prediction_ref':'quant_prediction:original',
                   'decision_ref':None, 'execution_ref':None})
     row['outcomes']['history'] = [outcome]
     row['commercial']['payment_evidence'] = [{'id':'payment-1', 'tenant_id':TENANT,
@@ -288,3 +293,113 @@ def test_unvalidated_packet_cannot_enter_scoped_outcome_memory():
     m=build_economic_memory_snapshot(executive_evaluation={},department_work=[],
         cortex_learning={'packets':[f['cortex_packet']]},tenant_id=TENANT)
     assert m['outcome_conditioned_memory_count']==0
+
+
+def canonical_records():
+    order = {
+        "id":"order-1", "tenant_id":TENANT, "entity_id":"entity-golden",
+        "opportunity_id":"opp-1", "product_id":"prod-1",
+        "delivered_at":"2026-10-04T10:00:00+00:00",
+    }
+    outcome = {
+        "id":"outcome-1", "tenant_id":TENANT, "verified":True,
+        "fulfilment_order_id":"order-1", "conversion_outcome":"won",
+        "delivery_outcome":"delivered", "evidence_kind":"buyer_feedback",
+        "evidence_reference":"canonical-evidence:outcome-1",
+        "recorded_at":"2026-10-04T12:00:00+00:00",
+        "evidence":{
+            "tenant_id":TENANT, "verified":True, "opportunity_key":KEY,
+            "prediction_ref":"quant_prediction:original",
+            "decision_ref":None, "execution_ref":None,
+        },
+    }
+    payment = [{
+        "id":"payment-1", "tenant_id":TENANT, "fulfilment_order_id":"order-1",
+        "transaction_hash":"test-payment-proof",
+        "verified_at":"2026-10-04T11:00:00+00:00",
+    }]
+    revenue = {
+        "id":"revenue-1", "tenant_id":TENANT, "event_type":"revenue_recognized",
+        "fulfilment_order_id":"order-1", "opportunity_id":"opp-1",
+        "occurred_at":"2026-10-04T13:00:00+00:00",
+        "created_at":"2026-10-04T13:00:00+00:00",
+        "amount_cents":1000, "cost_cents":1200, "margin_cents":-200,
+        "payload":{
+            "actual_revenue":True, "settlement_source":"direct_payment",
+            "evidence_id":"payment-1", "transaction_hash":"test-payment-proof",
+            "actual_cost_evidence_verified":True,
+            "actual_cost_evidence":{
+                "fulfilment_order_id":"order-1", "actual_cost_ready":True,
+                "acquisition_cost":{
+                    "evidence_id":"cost-acq-1", "source_type":"provider_invoice",
+                    "amount_cents":700, "observed_at":"2026-10-04T12:30:00+00:00",
+                },
+                "fulfilment_cost":{
+                    "evidence_id":"cost-ful-1", "source_type":"internal_actual",
+                    "amount_cents":500, "observed_at":"2026-10-04T12:45:00+00:00",
+                },
+            },
+        },
+    }
+    return dict(order=order, outcome=outcome, payment_evidence=payment,
+                revenue_event=revenue, tenant_id=TENANT, as_of=NOW)
+
+
+def test_canonical_record_handoff_preserves_explicit_tenant_and_verified_scope():
+    feedback = build_verified_feedback_from_records(**canonical_records())
+    assert feedback["tenant_id"] == TENANT
+    assert feedback["outcome_ref"] == "canonical:commercial_outcomes:outcome-1"
+    assert feedback["actual_revenue_cents"] == 1000
+    assert feedback["actual_cost_cents"] == 1200
+    assert feedback["gross_profit_cents"] == -200
+    assert feedback["execution_authority"] == "none"
+    assert feedback["shadow_only"] is True
+
+
+@pytest.mark.parametrize("source", [
+    "order", "outcome", "outcome_evidence", "payment", "revenue_event",
+])
+@pytest.mark.parametrize("tamper", ["missing", "mismatch"])
+def test_canonical_record_handoff_rejects_missing_or_mismatched_tenant_scope(source, tamper):
+    records = canonical_records()
+    tenant_value = None if tamper == "missing" else "tenant-B"
+    if source == "order":
+        records["order"].pop("tenant_id") if tamper == "missing" else records["order"].update(tenant_id=tenant_value)
+    elif source == "outcome":
+        records["outcome"].pop("tenant_id") if tamper == "missing" else records["outcome"].update(tenant_id=tenant_value)
+    elif source == "outcome_evidence":
+        records["outcome"]["evidence"].pop("tenant_id") if tamper == "missing" else records["outcome"]["evidence"].update(tenant_id=tenant_value)
+    elif source == "payment":
+        records["payment_evidence"][0].pop("tenant_id") if tamper == "missing" else records["payment_evidence"][0].update(tenant_id=tenant_value)
+    else:
+        records["revenue_event"].pop("tenant_id") if tamper == "missing" else records["revenue_event"].update(tenant_id=tenant_value)
+
+    with pytest.raises(ValueError, match="tenant scope"):
+        build_verified_feedback_from_records(**records)
+
+
+@pytest.mark.parametrize("source", ["outcome", "outcome_evidence"])
+def test_canonical_record_handoff_rejects_missing_or_false_verification(source):
+    records = canonical_records()
+    target = records["outcome"] if source == "outcome" else records["outcome"]["evidence"]
+    target.pop("verified")
+    with pytest.raises(ValueError, match="explicitly verified"):
+        build_verified_feedback_from_records(**records)
+
+    records = canonical_records()
+    target = records["outcome"] if source == "outcome" else records["outcome"]["evidence"]
+    target["verified"] = False
+    with pytest.raises(ValueError, match="explicitly verified"):
+        build_verified_feedback_from_records(**records)
+
+
+def test_scoped_twin_cannot_learn_from_missing_outcome_or_nested_evidence_scope():
+    row = twin()
+    row["outcomes"]["history"][0].pop("tenant_id")
+    with pytest.raises(ValueError):
+        feedback(row)
+
+    row = twin()
+    row["outcomes"]["history"][0]["evidence"].pop("tenant_id")
+    with pytest.raises(ValueError):
+        feedback(row)
