@@ -72,6 +72,9 @@ jobs:
             tests/test_hermes_ops_bridge.py \
             tests/test_resend_webhook_app.py
 
+      - name: Completion task memory regressions
+        run: |
+          python -m pytest -q tests/test_completion_task_memory.py
 
   search-fabric-cache-gate:
     name: Search Fabric Cache Gate
