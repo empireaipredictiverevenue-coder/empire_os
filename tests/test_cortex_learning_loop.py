@@ -222,7 +222,7 @@ def test_cortex_backfill_invalid_score_does_not_become_label():
 def test_scoped_cortex_does_not_accept_missing_outcome_tenant_or_verification():
     twin = _twin()
     twin["tenant_id"] = "tenant-A"
-    outcome = _verified_outcome()
+    outcome = _verified_outcome("lost")
     outcome["tenant_id"] = "tenant-A"
     outcome["evidence"]["tenant_id"] = "tenant-A"
     twin["outcomes"]["history"] = [outcome]
