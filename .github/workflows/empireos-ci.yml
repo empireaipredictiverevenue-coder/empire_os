@@ -72,6 +72,14 @@ jobs:
             tests/test_hermes_ops_bridge.py \
             tests/test_resend_webhook_app.py
 
+      - name: Cortex explicit verification regressions
+        run: |
+          python -m pytest -q tests/test_cortex_learning_loop.py
+
+      - name: V2B tenant-scoped outcome learning regressions
+        run: |
+          python -m pytest -q tests/test_verified_outcome_learning_continuity.py
+
 
   search-fabric-cache-gate:
     name: Search Fabric Cache Gate
