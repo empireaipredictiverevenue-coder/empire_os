@@ -218,10 +218,21 @@ def load_attempt_memory(
         latest: dict[str, dict[str, Any]] = {}
         for key, history in events.items():
             ordered = sorted(history, key=lambda x: (
-                x["recorded_at"], x["attempt_id"],
+                _timestamp(x["recorded_at"]), x["attempt_id"],
             ))
             previous: dict[str, Any] | None = None
             for receipt in ordered:
+                recorded_at = _timestamp(receipt["recorded_at"])
+                if previous is not None:
+                    previous_at = _timestamp(previous["recorded_at"])
+                    if (
+                        recorded_at is None
+                        or previous_at is None
+                        or recorded_at <= previous_at
+                    ):
+                        raise AttemptMemoryError(
+                            "attempt history must be strictly chronological"
+                        )
                 if receipt["attempt_state"] == "RUNTIME_OBSERVED_PENDING_FORMAL_CLOSURE":
                     if (previous is None
                             or previous["attempt_state"] != "CODE_VERIFIED_NOT_LIVE"
@@ -316,6 +327,13 @@ def record_attempt(
     if existing["status"] != "AVAILABLE":
         raise AttemptMemoryError("existing attempt memory unsafe")
     previous = (existing["latest_by_task"] or {}).get(core["task_key"])
+    identity = _attempt_id(core)
+    if previous is not None and previous.get("attempt_id") != identity:
+        previous_at = _timestamp(previous.get("recorded_at"))
+        if previous_at is None or current <= previous_at:
+            raise AttemptMemoryError(
+                "new attempt must be recorded strictly after the previous attempt"
+            )
     if attempt_state == "RESOLVED_WITH_NEW_EVIDENCE":
         if (not previous or previous.get("attempt_id") != reopens
                 or previous.get("attempt_state") not in HOLD_STATES):
@@ -345,7 +363,6 @@ def record_attempt(
         )
         if check.returncode != 0 or check.stdout.strip() != "commit":
             raise AttemptMemoryError("source commit not registered in EmpireOS")
-    identity = _attempt_id(core)
     packet = {
         "schema_version": SCHEMA,
         "scope": "task_attempt_memory",
