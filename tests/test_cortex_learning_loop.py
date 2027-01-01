@@ -64,6 +64,8 @@ def _verified_outcome(conversion="won"):
         "evidence_kind": "buyer_confirmation",
         "evidence_reference": "evidence://outcome/1",
         "recorded_at": "2026-09-22T12:00:00+00:00",
+        "verified": True,
+        "evidence": {"verified": True},
     }
 
 
@@ -214,3 +216,31 @@ def test_cortex_backfill_invalid_score_does_not_become_label():
     assert report["invalid_score_or_identity"] == 1
     assert report["accounts_evidence_reviewed"] == 0
     assert report["commercial_learning_labels_created"] == 0
+
+
+
+def test_scoped_cortex_does_not_accept_missing_outcome_tenant_or_verification():
+    twin = _twin()
+    twin["tenant_id"] = "tenant-A"
+    outcome = _verified_outcome()
+    outcome["tenant_id"] = "tenant-A"
+    outcome["evidence"]["tenant_id"] = "tenant-A"
+    twin["outcomes"]["history"] = [outcome]
+
+    assert build_cortex_learning_packet(twin)["label"]["available"] is True
+
+    missing_tenant = dict(outcome)
+    missing_tenant.pop("tenant_id")
+    twin["outcomes"]["history"] = [missing_tenant]
+    assert build_cortex_learning_packet(twin)["label"]["available"] is False
+
+    missing_verification = dict(outcome)
+    missing_verification.pop("verified")
+    twin["outcomes"]["history"] = [missing_verification]
+    assert build_cortex_learning_packet(twin)["label"]["available"] is False
+
+    missing_evidence_scope = dict(outcome)
+    missing_evidence_scope["evidence"] = dict(outcome["evidence"])
+    missing_evidence_scope["evidence"].pop("tenant_id")
+    twin["outcomes"]["history"] = [missing_evidence_scope]
+    assert build_cortex_learning_packet(twin)["label"]["available"] is False
