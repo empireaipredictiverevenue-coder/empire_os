@@ -525,12 +525,23 @@ def test_genuine_new_implementation_request_still_allowed_after_plan_only(tmp_pa
     from empire_os.execution_plane_dispatcher import ExecutionRequest,dispatch_execution_request
     from empire_os.completion_board_dispatcher import _live_rows
     import empire_os.execution_plane_dispatcher as dispatcher
+    from empire_os.completion_task_memory import preflight_checklist_source
 
     root,_=make_root(tmp_path,rows=(RADAR,))
     dispatch_completion_board(root,now=NOW)
     _complete_plan_without_implementation(root,item_count=1)
     rows,_,_=_live_rows(root/"docs/MASTER_REMAINING_CHECKLIST.md")
     r=rows[0]
+    memory_preflight = preflight_checklist_source(
+        root, f"checklist:{r['id']}:line_{r['line']}", now=NOW,
+    )
+    assert memory_preflight["decision"] == "NEW_EVIDENCE_REQUIRED"
+    # This test isolates completion-memory behaviour; remote-base freshness is
+    # a separate dispatcher precondition covered by its own tests.
+    monkeypatch.setattr(
+        dispatcher, "_hermes_source_base_mismatch",
+        lambda *args, **kwargs: None,
+    )
     published=[]
     monkeypatch.setattr(dispatcher,"publish_control_job",
         lambda root,payload:(published.append(payload) or {"published":True}))
