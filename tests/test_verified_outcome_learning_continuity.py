@@ -323,7 +323,7 @@ def canonical_records():
         "fulfilment_order_id":"order-1", "opportunity_id":"opp-1",
         "occurred_at":"2026-10-04T13:00:00+00:00",
         "created_at":"2026-10-04T13:00:00+00:00",
-        "amount_cents":1000, "cost_cents":1200, "margin_cents":-200,
+        "amount_cents":1000, "cost_cents":800, "margin_cents":200,
         "payload":{
             "actual_revenue":True, "settlement_source":"direct_payment",
             "evidence_id":"payment-1", "transaction_hash":"test-payment-proof",
@@ -332,11 +332,11 @@ def canonical_records():
                 "fulfilment_order_id":"order-1", "actual_cost_ready":True,
                 "acquisition_cost":{
                     "evidence_id":"cost-acq-1", "source_type":"provider_invoice",
-                    "amount_cents":700, "observed_at":"2026-10-04T12:30:00+00:00",
+                    "amount_cents":400, "observed_at":"2026-10-04T12:30:00+00:00",
                 },
                 "fulfilment_cost":{
                     "evidence_id":"cost-ful-1", "source_type":"internal_actual",
-                    "amount_cents":500, "observed_at":"2026-10-04T12:45:00+00:00",
+                    "amount_cents":400, "observed_at":"2026-10-04T12:45:00+00:00",
                 },
             },
         },
@@ -350,8 +350,8 @@ def test_canonical_record_handoff_preserves_explicit_tenant_and_verified_scope()
     assert feedback["tenant_id"] == TENANT
     assert feedback["outcome_ref"] == "canonical:commercial_outcomes:outcome-1"
     assert feedback["actual_revenue_cents"] == 1000
-    assert feedback["actual_cost_cents"] == 1200
-    assert feedback["gross_profit_cents"] == -200
+    assert feedback["actual_cost_cents"] == 800
+    assert feedback["gross_profit_cents"] == 200
     assert feedback["execution_authority"] == "none"
     assert feedback["shadow_only"] is True
 
