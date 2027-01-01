@@ -12,6 +12,17 @@ def _num(value: Any, default: float = 0.0) -> float:
         return default
 
 
+def _require_tenant_scope(row: Mapping[str, Any], tenant_id: str, *, label: str) -> None:
+    """Require scope supplied by the canonical tenant-bound reader; never stamp missing scope."""
+    if (
+        not isinstance(row, Mapping)
+        or not isinstance(tenant_id, str)
+        or not tenant_id.strip()
+        or row.get("tenant_id") != tenant_id
+    ):
+        raise ValueError(f"{label} tenant scope missing or mismatch")
+
+
 def feedback_to_revenue_features(row: Mapping[str, Any]) -> dict[str, Any]:
     conversion = str(row.get("conversion_outcome") or "unknown").lower()
     actual_revenue = bool(row.get("actual_revenue"))
@@ -90,9 +101,13 @@ def build_verified_outcome_feedback(twin, *, tenant_id, as_of, canonical_work=No
     ref = packet['label']['outcome_ref']
     outcome = next(row for row in reversed(twin['outcomes']['history'])
                    if 'canonical:commercial_outcomes:' + str(row.get('id')) == ref)
-    evidence = outcome.get('evidence') or {}
-    if not isinstance(evidence, Mapping) or outcome.get('verified') is False:
-        raise ValueError('invalid canonical outcome evidence')
+    evidence = outcome.get('evidence')
+    if not isinstance(evidence, Mapping):
+        raise ValueError('canonical outcome evidence object required')
+    _require_tenant_scope(outcome, tenant_id, label="commercial outcome")
+    _require_tenant_scope(evidence, tenant_id, label="commercial outcome evidence")
+    if outcome.get("verified") is not True or evidence.get("verified") is not True:
+        raise ValueError("explicitly verified canonical outcome evidence required")
     actual_time = timestamp(outcome.get('recorded_at'))
     available_times = [actual_time]
     if actual_time > now:
@@ -102,11 +117,18 @@ def build_verified_outcome_feedback(twin, *, tenant_id, as_of, canonical_work=No
     for group, fields in (('payment_evidence', ('verified_at',)),
                           ('fulfilment_orders', ('delivered_at', 'confirmed_at', 'outcome_at'))):
         for row in commercial.get(group) or []:
-            if row.get('tenant_id') != tenant_id:
-                raise ValueError('commercial evidence tenant mismatch or missing')
+            _require_tenant_scope(row, tenant_id, label=group)
             if any(timestamp(row[key]) > now for key in fields if row.get(key)):
                 raise ValueError('future commercial evidence')
             available_times.extend(timestamp(row[key]) for key in fields if row.get(key))
+    order_records = [
+        row for row in commercial.get("fulfilment_orders") or []
+        if row.get("id") == order
+    ]
+    if not order or len(order_records) != 1:
+        raise ValueError("unique canonical fulfilment order linkage required")
+    order_record = order_records[0]
+    _require_tenant_scope(order_record, tenant_id, label="fulfilment order")
     if packet['label']['value'] == 1:
         if not any(row.get('id') == order and (row.get('delivered_at') or row.get('confirmed_at'))
                    for row in commercial.get('fulfilment_orders') or []):
@@ -115,7 +137,6 @@ def build_verified_outcome_feedback(twin, *, tenant_id, as_of, canonical_work=No
                    for row in commercial.get('payment_evidence') or []):
             raise ValueError('outcome payment linkage missing')
     truth = twin.get('revenue_truth') or {}
-    order_record = next((row for row in commercial.get('fulfilment_orders') or [] if row.get('id') == order), {})
     causal = evidence.get('causal_lineage')
     if causal is not None:
         from empire_os.decision_identity import validate_causal_lineage, causal_lineage_from_work
@@ -230,73 +251,105 @@ def validate_verified_feedback(feedback, *, tenant_id, as_of):
 
 def build_verified_feedback_from_records(*, order, outcome, payment_evidence, revenue_event,
                                          tenant_id, as_of, canonical_work=None):
-    """Canonical full-record runtime handoff to the existing V2B truth gate."""
+    """Adapt tenant-bound canonical records without inventing or backfilling scope.
+
+    The caller must obtain every tenant_id from the authenticated canonical
+    tenant reader (which resolves the order through its buyer organisation).
+    This function only compares those bindings; it does not authenticate the
+    caller or manufacture a missing binding.
+    """
     from copy import deepcopy
-    if not order.get('id') or outcome.get('fulfilment_order_id') != order['id']:
-        raise ValueError('canonical outcome/order linkage required')
+    if not isinstance(tenant_id, str) or not tenant_id.strip():
+        raise ValueError("authenticated tenant scope required")
+    _require_tenant_scope(order, tenant_id, label="fulfilment order")
+    _require_tenant_scope(outcome, tenant_id, label="commercial outcome")
+    if not order.get("id") or outcome.get("fulfilment_order_id") != order["id"]:
+        raise ValueError("canonical outcome/order linkage required")
+
+    evidence = outcome.get("evidence")
+    if not isinstance(evidence, Mapping):
+        raise ValueError("canonical outcome evidence object required")
+    _require_tenant_scope(evidence, tenant_id, label="commercial outcome evidence")
+    if outcome.get("verified") is not True or evidence.get("verified") is not True:
+        raise ValueError("explicitly verified canonical outcome evidence required")
+
     for row in (order, outcome):
-        if row.get('tenant_id') is not None and row['tenant_id'] != tenant_id:
-            raise ValueError('canonical record tenant mismatch')
-        if row.get('synthetic') is True or row.get('forecast_derived') is True or row.get('verified') is False:
-            raise ValueError('unverified canonical commercial record')
-    if (outcome.get('evidence') or {}).get('tenant_id') not in (None, tenant_id):
-        raise ValueError('canonical outcome evidence tenant mismatch')
-    for proof in payment_evidence:
-        if proof.get('synthetic') is True or proof.get('forecast_derived') is True or proof.get('verified') is False:
-            raise ValueError('unverified canonical payment evidence')
-    causal = (order.get('commercial_payload') or {}).get('causal_lineage')
-    if causal is not None and (outcome.get('evidence') or {}).get('causal_lineage') != causal:
-        raise ValueError('canonical outcome causal lineage mismatch')
-    truth = {'available': False}
+        if row.get("synthetic") is True or row.get("forecast_derived") is True or row.get("verified") is False:
+            raise ValueError("unverified canonical commercial record")
+    if evidence.get("synthetic") is True or evidence.get("forecast_derived") is True:
+        raise ValueError("synthetic or forecast-derived outcome evidence")
+
+    payment_rows = list(payment_evidence or [])
+    for proof in payment_rows:
+        _require_tenant_scope(proof, tenant_id, label="payment evidence")
+        if (proof.get("fulfilment_order_id") != order["id"]
+                or not proof.get("id")
+                or not proof.get("transaction_hash")
+                or not proof.get("verified_at")):
+            raise ValueError("order-bound verified payment evidence required")
+        if proof.get("synthetic") is True or proof.get("forecast_derived") is True or proof.get("verified") is False:
+            raise ValueError("unverified canonical payment evidence")
+
+    causal = (order.get("commercial_payload") or {}).get("causal_lineage")
+    if causal is not None and evidence.get("causal_lineage") != causal:
+        raise ValueError("canonical outcome causal lineage mismatch")
+
+    truth = {"available": False}
     if revenue_event is not None:
         event = revenue_event
-        payload = event.get('payload') or {}
-        if (not event.get('id') or event.get('event_type') != 'revenue_recognized'
-                or event.get('tenant_id') not in (None, tenant_id)
-                or event.get('fulfilment_order_id') != order['id']
-                or event.get('opportunity_id') != order.get('opportunity_id')
-                or payload.get('actual_revenue') is not True
-                or payload.get('synthetic') is True or payload.get('forecast_derived') is True
-                or payload.get('causal_lineage') != causal):
-            raise ValueError('independent canonical recognized revenue evidence required')
-        if type(event.get('amount_cents')) is not int or event['amount_cents'] <= 0:
-            raise ValueError('canonical recognized revenue amount required')
-        if payload.get('settlement_source') not in ('direct_payment', 'escrow_release'):
-            raise ValueError('verified settlement source required')
-        matching = [row for row in payment_evidence if row.get('id') == payload.get('evidence_id')
-                    and row.get('transaction_hash') == payload.get('transaction_hash')
-                    and row.get('fulfilment_order_id') == order['id']]
+        _require_tenant_scope(event, tenant_id, label="recognized revenue event")
+        payload = event.get("payload") or {}
+        if not isinstance(payload, Mapping):
+            raise ValueError("recognized revenue event payload required")
+        if (not event.get("id") or event.get("event_type") != "revenue_recognized"
+                or event.get("fulfilment_order_id") != order["id"]
+                or event.get("opportunity_id") != order.get("opportunity_id")
+                or payload.get("actual_revenue") is not True
+                or payload.get("synthetic") is True or payload.get("forecast_derived") is True
+                or payload.get("causal_lineage") != causal):
+            raise ValueError("independent canonical recognized revenue evidence required")
+        if type(event.get("amount_cents")) is not int or event["amount_cents"] <= 0:
+            raise ValueError("canonical recognized revenue amount required")
+        if payload.get("settlement_source") not in ("direct_payment", "escrow_release"):
+            raise ValueError("verified settlement source required")
+        matching = [row for row in payment_rows if row.get("id") == payload.get("evidence_id")
+                    and row.get("transaction_hash") == payload.get("transaction_hash")
+                    and row.get("fulfilment_order_id") == order["id"]
+                    and row.get("tenant_id") == tenant_id]
         if not matching:
-            raise ValueError('recognized revenue payment evidence mismatch')
-        cost = payload.get('actual_cost_evidence') or {}
+            raise ValueError("recognized revenue payment evidence mismatch")
+        cost = payload.get("actual_cost_evidence") or {}
+        if not isinstance(cost, Mapping):
+            raise ValueError("verified actual cost evidence object required")
         cost_refs = []
-        availability = [event.get('created_at') or event['occurred_at']]
-        if payload.get('actual_cost_evidence_verified') is True:
-            if cost.get('fulfilment_order_id') != order['id'] or cost.get('actual_cost_ready') is not True:
-                raise ValueError('actual cost order evidence required')
-            for kind in ('acquisition_cost', 'fulfilment_cost'):
+        availability = [event.get("created_at") or event["occurred_at"]]
+        if payload.get("actual_cost_evidence_verified") is True:
+            if cost.get("fulfilment_order_id") != order["id"] or cost.get("actual_cost_ready") is not True:
+                raise ValueError("actual cost order evidence required")
+            for kind in ("acquisition_cost", "fulfilment_cost"):
                 row = cost.get(kind) or {}
-                if (not row.get('evidence_id') or row.get('source_type') not in ('provider_invoice', 'internal_actual')
-                        or type(row.get('amount_cents')) is not int or row['amount_cents'] < 0):
-                    raise ValueError('verified actual cost evidence required')
-                observed = str(row.get('observed_at') or '')
+                if (not isinstance(row, Mapping) or not row.get("evidence_id")
+                        or row.get("source_type") not in ("provider_invoice", "internal_actual")
+                        or type(row.get("amount_cents")) is not int or row["amount_cents"] < 0):
+                    raise ValueError("verified actual cost evidence required")
+                observed = str(row.get("observed_at") or "")
                 from datetime import datetime
-                clock = datetime.fromisoformat(observed.replace('Z', '+00:00'))
-                limit = datetime.fromisoformat(as_of.replace('Z', '+00:00')) if isinstance(as_of, str) else as_of
+                clock = datetime.fromisoformat(observed.replace("Z", "+00:00"))
+                limit = datetime.fromisoformat(as_of.replace("Z", "+00:00")) if isinstance(as_of, str) else as_of
                 if clock.tzinfo is None or clock > limit:
-                    raise ValueError('future actual cost evidence')
-                cost_refs.append('canonical:commercial_evidence_registry:' + row['evidence_id'])
+                    raise ValueError("future actual cost evidence")
+                cost_refs.append("canonical:commercial_evidence_registry:" + row["evidence_id"])
                 availability.append(observed)
-            if sum(cost[k]['amount_cents'] for k in ('acquisition_cost', 'fulfilment_cost')) != event.get('cost_cents'):
-                raise ValueError('recognized actual cost mismatch')
-        truth = dict(available=True, tenant_id=tenant_id, fulfilment_order_id=order['id'], actual_revenue=True,
-            recognized_at=event['occurred_at'], recognized_revenue_cents=event.get('amount_cents'),
-            actual_cost_cents=event.get('cost_cents'), realized_gp_cents=event.get('margin_cents'),
+            if sum(cost[k]["amount_cents"] for k in ("acquisition_cost", "fulfilment_cost")) != event.get("cost_cents"):
+                raise ValueError("recognized actual cost mismatch")
+        truth = dict(available=True, tenant_id=tenant_id, fulfilment_order_id=order["id"], actual_revenue=True,
+            recognized_at=event["occurred_at"], recognized_revenue_cents=event.get("amount_cents"),
+            actual_cost_cents=event.get("cost_cents"), realized_gp_cents=event.get("margin_cents"),
             actual_cost_verified=bool(cost_refs), actual_cost_evidence_refs=cost_refs,
             evidence_available_at=availability,
-            evidence_refs=['canonical:commercial_events:' + event['id']])
-    twin = dict(tenant_id=tenant_id, entity_id=order.get('entity_id'),
-        outcomes={'history': [{**deepcopy(outcome), 'tenant_id': tenant_id}]},
-        commercial={'fulfilment_orders': [{**deepcopy(order), 'tenant_id': tenant_id}],
-                    'payment_evidence': deepcopy(payment_evidence)}, revenue_truth=truth)
+            evidence_refs=["canonical:commercial_events:" + event["id"]])
+    twin = dict(tenant_id=tenant_id, entity_id=order.get("entity_id"),
+        outcomes={"history": [deepcopy(outcome)]},
+        commercial={"fulfilment_orders": [deepcopy(order)],
+                    "payment_evidence": deepcopy(payment_rows)}, revenue_truth=truth)
     return build_verified_outcome_feedback(twin, tenant_id=tenant_id, as_of=as_of, canonical_work=canonical_work)
