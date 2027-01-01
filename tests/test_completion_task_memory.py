@@ -641,3 +641,44 @@ def test_non_monotonic_historical_receipt_fails_closed(tmp_path):
     snapshot = load_attempt_memory(root, now=NOW + timedelta(seconds=5))
     assert snapshot["status"] == "MEMORY_INVALID_HOLD"
     assert snapshot["reason"] == "corrupt_or_unbound_receipt"
+
+
+
+@pytest.mark.parametrize("symlink_component", [
+    "runtime", "execution_plane", "completion_checkpoints",
+])
+def test_checkpoint_memory_symlinked_directory_fails_closed(tmp_path, symlink_component):
+    root, _ = make_root(tmp_path, rows=(SENSOR,))
+    outside = tmp_path / "outside-memory"
+    outside.mkdir()
+
+    runtime = root / "runtime"
+    execution_plane = runtime / "execution_plane"
+    checkpoint_dir = execution_plane / "completion_checkpoints"
+
+    if symlink_component == "runtime":
+        runtime.symlink_to(outside, target_is_directory=True)
+    elif symlink_component == "execution_plane":
+        runtime.mkdir()
+        execution_plane.symlink_to(outside, target_is_directory=True)
+    else:
+        execution_plane.mkdir(parents=True)
+        checkpoint_dir.symlink_to(outside, target_is_directory=True)
+
+    snapshot = load_attempt_memory(root, now=NOW)
+    assert snapshot["status"] == "MEMORY_INVALID_HOLD"
+    assert snapshot["reason"] == "corrupt_or_unbound_receipt"
+
+    with pytest.raises(AttemptMemoryError, match="existing attempt memory unsafe"):
+        record_attempt(
+            root,
+            section=SECTION,
+            item=SENSOR,
+            owner="engineering",
+            attempt_state="PROVIDER_CAPACITY_BLOCKED",
+            blocker="hermes_zero_cost_model_unavailable",
+            evidence_refs=["hermes_result:symlink-boundary-test"],
+            now=NOW,
+        )
+
+    assert list(outside.iterdir()) == []
