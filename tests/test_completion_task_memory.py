@@ -593,3 +593,51 @@ def test_corrupt_historic_plan_handoff_blocks_rather_than_repeat(tmp_path):
     dispatch=dispatch_completion_board(root,now=NOW)
     assert dispatch["status"]=="PLAN_HISTORY_INVALID_HOLD"
     assert dispatch["queued_packet_count"]==0
+
+
+
+def test_reopening_attempt_requires_strictly_newer_recorded_at(tmp_path):
+    root, _ = make_root(tmp_path, rows=(SENSOR,))
+    blocked = record_blocked(root)
+
+    for attempted_at in (NOW, NOW - timedelta(seconds=1)):
+        with pytest.raises(AttemptMemoryError, match="strictly after"):
+            record_attempt(
+                root,
+                section=SECTION,
+                item=SENSOR,
+                owner="engineering",
+                attempt_state="RESOLVED_WITH_NEW_EVIDENCE",
+                reopens=blocked["attempt_id"],
+                evidence_refs=["model_probe:healthy"],
+                now=attempted_at,
+            )
+
+    snapshot = load_attempt_memory(root, now=NOW)
+    latest = snapshot["latest_by_task"][task_key(SECTION, SENSOR)]
+    assert latest["attempt_id"] == blocked["attempt_id"]
+    assert latest["attempt_state"] == "PROVIDER_CAPACITY_BLOCKED"
+
+
+def test_non_monotonic_historical_receipt_fails_closed(tmp_path):
+    root, _ = make_root(tmp_path, rows=(SENSOR,))
+    blocked = record_blocked(root)
+    resolved = record_attempt(
+        root,
+        section=SECTION,
+        item=SENSOR,
+        owner="engineering",
+        attempt_state="RESOLVED_WITH_NEW_EVIDENCE",
+        reopens=blocked["attempt_id"],
+        evidence_refs=["model_probe:healthy"],
+        now=NOW + timedelta(seconds=3),
+    )
+
+    receipt_path = root / resolved["checkpoint_ref"]
+    receipt = json.loads(receipt_path.read_text())
+    receipt["recorded_at"] = NOW.isoformat()
+    receipt_path.write_text(json.dumps(receipt, sort_keys=True, indent=2) + "\n")
+
+    snapshot = load_attempt_memory(root, now=NOW + timedelta(seconds=5))
+    assert snapshot["status"] == "MEMORY_INVALID_HOLD"
+    assert snapshot["reason"] == "corrupt_or_unbound_receipt"
