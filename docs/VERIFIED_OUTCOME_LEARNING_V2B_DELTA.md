@@ -26,7 +26,15 @@ retains the existing Beta posterior mechanism for an explicitly scoped cohort.
 No duplicate ledger, store, engine or runtime. Inputs never create outcomes.
 
 Truth: canonical IDs/evidence refs, tenant, opportunity, prediction/decision/execution
-refs remain explicit or unknown. Causal linkage requires matching persisted work,
+refs remain explicit or unknown. The scoped V2B adapter requires an explicit matching
+tenant binding on the order, outcome, nested outcome evidence, every payment proof,
+and any recognized revenue event. The binding must be supplied by an authenticated
+tenant-bound canonical read (tenant derived through the order's buyer organisation);
+the adapter compares scope and never stamps the caller's tenant onto missing records.
+Outcome verification must be explicit true in both the normalized outcome and its
+canonical evidence. Missing or contradictory scope/verification produces no label.
+These checks do not authenticate an upstream caller or make a held reader live.
+Causal linkage requires matching persisted work,
 canonical execution binding and explicit outcome linkage, never temporal proximity.
 Prediction and actual values/times stay separate; unavailable timestamp/scope fails
 closed for scoped calibration. Original prediction/decision snapshots stay immutable.

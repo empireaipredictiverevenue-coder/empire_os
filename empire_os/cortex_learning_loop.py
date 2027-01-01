@@ -78,19 +78,34 @@ def _latest_verified_outcome(twin: Mapping[str, Any]) -> Mapping[str, Any] | Non
     outcomes = twin.get("outcomes")
     if not isinstance(outcomes, Mapping):
         return None
-    rows = [
-        row
-        for row in outcomes.get("history", []) or []
-        if isinstance(row, Mapping)
-        and _clean(row.get("id"))
-        and _clean(row.get("evidence_kind"))
-        and _clean(row.get("evidence_reference"))
-        and row.get("synthetic") is not True
-        and row.get("forecast_derived") is not True
-        and row.get("verified") is not False
-        and isinstance(row.get("evidence", {}), Mapping)
-        and not any((row.get("evidence") or {}).get(key) is True for key in ("synthetic", "forecast_derived"))
-    ]
+    tenant_id = _clean(twin.get("tenant_id"))
+    rows = []
+    for row in outcomes.get("history", []) or []:
+        if not isinstance(row, Mapping):
+            continue
+        evidence = row.get("evidence")
+        if not isinstance(evidence, Mapping):
+            continue
+        verification_flags = [
+            value for present, value in (
+                ("verified" in row, row.get("verified")),
+                ("verified" in evidence, evidence.get("verified")),
+            ) if present
+        ]
+        # Canonical V2B outcome evidence must carry an explicit positive
+        # verification flag; an absent flag is unknown, never verified.
+        if len(verification_flags) != 2 or any(value is not True for value in verification_flags):
+            continue
+        if (not _clean(row.get("id"))
+                or not _clean(row.get("evidence_kind"))
+                or not _clean(row.get("evidence_reference"))
+                or row.get("synthetic") is True
+                or row.get("forecast_derived") is True
+                or any(evidence.get(key) is True for key in ("synthetic", "forecast_derived"))
+                or (tenant_id and row.get("tenant_id") != tenant_id)
+                or (tenant_id and evidence.get("tenant_id") != tenant_id)):
+            continue
+        rows.append(row)
     return rows[-1] if rows else None
 
 
@@ -150,11 +165,8 @@ def build_cortex_learning_packet(twin: Mapping[str, Any]) -> dict[str, Any]:
     entity_id = _clean(twin.get("entity_id"))
     outcome = _latest_verified_outcome(twin)
     tenant_id = _clean(twin.get("tenant_id")) or None
-    if outcome is not None and tenant_id:
-        outcome_tenant = (outcome.get("tenant_id") or (outcome.get("evidence") or {}).get("tenant_id")
-                          or ((outcome.get("evidence") or {}).get("causal_lineage") or {}).get("tenant_id"))
-        if outcome_tenant != tenant_id:
-            outcome = None
+    if outcome is not None and tenant_id and outcome.get("tenant_id") != tenant_id:
+        outcome = None
     conversion_outcome = (
         _clean(outcome.get("conversion_outcome")).lower()
         if outcome else ""
