@@ -94,7 +94,7 @@ def _latest_verified_outcome(twin: Mapping[str, Any]) -> Mapping[str, Any] | Non
         ]
         # Canonical V2B outcome evidence must carry an explicit positive
         # verification flag; an absent flag is unknown, never verified.
-        if not verification_flags or any(value is not True for value in verification_flags):
+        if len(verification_flags) != 2 or any(value is not True for value in verification_flags):
             continue
         if (not _clean(row.get("id"))
                 or not _clean(row.get("evidence_kind"))
