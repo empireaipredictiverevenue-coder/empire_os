@@ -6,6 +6,7 @@ No agent, external service, timer, commercial authority or DB is introduced.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import errno
 from hashlib import sha256
 import json
 import os
@@ -316,6 +317,75 @@ def preflight_task(
     }
 
 
+
+def _publish_attempt_receipt(
+    pending: str | Path,
+    target: Path,
+    *,
+    platform_name: str | None = None,
+) -> bool:
+    """Publish one immutable receipt without replacing an existing target.
+
+    Windows uses same-directory os.rename: unlike os.replace, it refuses an
+    existing destination and works on the supported Z: SMB share where
+    os.link fails with WinError 87. POSIX retains exclusive hard-link publish.
+    Unsupported atomic publication fails closed; there is no direct-write
+    fallback.
+    """
+    platform = os.name if platform_name is None else platform_name
+    if platform == "nt":
+        try:
+            os.rename(pending, target)
+        except FileExistsError:
+            return False
+        except PermissionError as exc:
+            # The SMB share can report access denied when the existing receipt
+            # is open for reading. Treat that as a conflict only when the target
+            # really exists; the caller then validates its immutable contents.
+            if target.exists():
+                return False
+            raise AttemptMemoryError(
+                "atomic_publication_not_supported"
+            ) from exc
+        except OSError as exc:
+            if getattr(exc, "errno", None) == errno.EEXIST:
+                return False
+            raise AttemptMemoryError(
+                "atomic_publication_not_supported"
+            ) from exc
+        return True
+
+    try:
+        os.link(pending, target)
+    except FileExistsError:
+        return False
+    except OSError as exc:
+        if getattr(exc, "errno", None) == errno.EEXIST:
+            return False
+        raise AttemptMemoryError("atomic_publication_not_supported") from exc
+    return True
+
+
+def _fsync_checkpoint_directory(directory: Path) -> None:
+    """Best-effort directory durability; some Windows/SMB handles reject fsync."""
+    try:
+        dirfd = os.open(directory, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        try:
+            os.fsync(dirfd)
+        except OSError:
+            # The receipt file itself was flushed before atomic publication.
+            # Directory fsync is not supported by every Windows/SMB provider.
+            pass
+    finally:
+        try:
+            os.close(dirfd)
+        except OSError:
+            pass
+
+
 def record_attempt(
     repo_root: str | Path,
     *,
@@ -419,11 +489,8 @@ def record_attempt(
             fh.write(payload)
             fh.flush()
             os.fsync(fh.fileno())
-        try:
-            os.link(pending, path)
-            created = True
-        except FileExistsError:
-            created = False
+        created = _publish_attempt_receipt(pending, path)
+        if not created:
             old = _validate_receipt(
                 json.loads(path.read_text(encoding="utf-8")), now=current,
             )
@@ -431,11 +498,7 @@ def record_attempt(
                 old.get(k) != v for k, v in core.items()
             ):
                 raise AttemptMemoryError("conflicting existing immutable attempt")
-        dirfd = os.open(directory, os.O_RDONLY)
-        try:
-            os.fsync(dirfd)
-        finally:
-            os.close(dirfd)
+        _fsync_checkpoint_directory(directory)
     finally:
         Path(pending).unlink(missing_ok=True)
     return {
