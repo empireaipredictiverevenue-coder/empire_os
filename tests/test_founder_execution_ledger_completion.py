@@ -1,10 +1,14 @@
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from empire_os.founder_execution_ledger_api import create_founder_execution_ledger_router
+from empire_os.founder_execution_ledger_api import (
+    create_founder_execution_ledger_router,
+    read_completion_task_monitor_snapshot,
+)
 
 
 def client(tmp_path: Path, *, progress=True, registry=True):
@@ -53,3 +57,63 @@ def test_completion_program_corrupt_artifact_fails_closed(tmp_path):
     assert "completion_progress_invalid" in body["blockers"]
     assert "capability_registry_invalid" in body["blockers"]
     assert body["read_only"] is True
+
+
+def _monitor_snapshot(*, generated_at=None, **overrides):
+    from empire_os.completion_task_monitor import SCHEMA
+
+    snapshot = {
+        "schema_version": SCHEMA,
+        "status": "AVAILABLE",
+        "mode": "OBSERVE",
+        "generated_at": generated_at or datetime.now(timezone.utc).isoformat(),
+        "execution_authority": "none",
+        "monitoring_not_dispatch": True,
+        "external_execution_performed": False,
+        "tracked_pending_count": 0,
+        "items": [],
+    }
+    snapshot.update(overrides)
+    return snapshot
+
+
+def test_shared_monitor_snapshot_reader_returns_fresh_observe_snapshot(tmp_path):
+    path = tmp_path / "monitor.json"
+    expected = _monitor_snapshot()
+    path.write_text(json.dumps(expected), encoding="utf-8")
+
+    snapshot, blocker = read_completion_task_monitor_snapshot(path)
+
+    assert blocker is None
+    assert snapshot == expected
+
+
+def test_shared_monitor_snapshot_reader_fails_closed_when_stale_or_mutating(tmp_path):
+    path = tmp_path / "monitor.json"
+    stale = _monitor_snapshot(
+        generated_at=(datetime.now(timezone.utc) - timedelta(minutes=21)).isoformat()
+    )
+    path.write_text(json.dumps(stale), encoding="utf-8")
+    snapshot, blocker = read_completion_task_monitor_snapshot(path)
+    assert snapshot is None
+    assert blocker == "task_monitor_snapshot_stale_or_untrusted"
+
+    unsafe = _monitor_snapshot(external_execution_performed=True)
+    path.write_text(json.dumps(unsafe), encoding="utf-8")
+    snapshot, blocker = read_completion_task_monitor_snapshot(path)
+    assert snapshot is None
+    assert blocker == "task_monitor_snapshot_stale_or_untrusted"
+
+
+def test_shared_monitor_snapshot_reader_rejects_item_count_mismatch(tmp_path):
+    path = tmp_path / "monitor.json"
+    snapshot = _monitor_snapshot(
+        tracked_pending_count=1,
+        items=[],
+    )
+    path.write_text(json.dumps(snapshot), encoding="utf-8")
+
+    result, blocker = read_completion_task_monitor_snapshot(path)
+
+    assert result is None
+    assert blocker == "task_monitor_item_count_invalid"

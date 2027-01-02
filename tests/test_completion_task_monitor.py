@@ -594,3 +594,34 @@ def test_existing_cli_holds_forged_productivity_gate_without_hiding_valid_monito
     assert result["productivity_driver"]["status"] == "HELD"
     assert result["productivity_driver"]["work_dispatched"] is False
     assert result["execution_authority"] == "none"
+
+
+def test_monitor_carries_existing_coder_verification_result_summary():
+    rows, recon = sources()
+    summary = {
+        "schema_version": "empire.coder-verification-summary.v1",
+        "job_id": "coder_job_" + "a" * 32,
+        "job_status": "COMPLETED",
+        "job_updated_at": NOW.isoformat(),
+        "verdict": "PASS",
+        "check_count": 2,
+        "passed_check_count": 2,
+        "failed_check_names": [],
+        "warning_count": 0,
+        "verification_commands_present": True,
+        "substantive_validation_present": True,
+        "tests": ["tests/test_sample.py"],
+        "report_sha256": "b" * 64,
+        "evidence_ref": "coder_job_" + "a" * 32 + ":verification:" + "b" * 64,
+        "record_authenticity_verified": False,
+        "production_outcome_verified": False,
+        "execution_authority": "none",
+    }
+    recon["items"][0]["verification_job_id"] = summary["job_id"]
+    recon["items"][0]["verification_result_summary"] = summary
+
+    out = build_completion_task_monitor(rows, recon, now=NOW)
+
+    assert out["items"][0]["verification_result_summary"] == summary
+    assert out["items"][0]["commercial_outcome_verified"] is False
+    assert out["execution_authority"] == "none"

@@ -95,6 +95,11 @@ from empire_os.outreach_api import create_outreach_router
 from empire_os.hunter.api import create_hunter_router
 from empire_os.data_plane_api import create_data_plane_router
 from empire_os.agi_control_api import create_agi_control_router
+from empire_os.authentik_oidc import (
+    build_authentik_task_evidence_authorizer_from_env,
+)
+from empire_os.rsi_evidence_receipts import build_rsi_receipt_verifier_from_env
+from empire_os.founder_execution_ledger_api import read_completion_task_monitor_snapshot
 from empire_os.quant_brain_api import create_quant_brain_router
 from empire_os.company_operating_api import create_company_operating_router
 from empire_os.strategy_api import create_strategy_router
@@ -488,7 +493,32 @@ app.include_router(create_first_revenue_router())
 app.include_router(create_outreach_router())
 app.include_router(create_hunter_router())
 app.include_router(create_data_plane_router())
-app.include_router(create_agi_control_router())
+# Authentik is the approved Empire identity edge. Until its OIDC app,
+# issuer, audience and JWKS endpoint are explicitly configured, this remains
+# None and ATHENA's internal task-evidence routes continue to fail closed.
+try:
+    _athena_task_evidence_authorizer = (
+        build_authentik_task_evidence_authorizer_from_env()
+    )
+except ValueError as exc:
+    logger.error("ATHENA Authentik identity configuration invalid: %s", exc)
+    _athena_task_evidence_authorizer = None
+
+try:
+    _athena_rsi_receipt_verifier = build_rsi_receipt_verifier_from_env()
+except ValueError as exc:
+    logger.error("ATHENA RSI receipt trust configuration invalid: %s", exc)
+    _athena_rsi_receipt_verifier = None
+
+app.include_router(create_agi_control_router(
+    completion_monitor_provider=lambda: read_completion_task_monitor_snapshot()[0],
+    task_evidence_authorizer=(
+        _athena_task_evidence_authorizer
+        if _athena_task_evidence_authorizer is None
+        else _athena_task_evidence_authorizer.authorize
+    ),
+    rsi_receipt_verifier=_athena_rsi_receipt_verifier,
+))
 app.include_router(create_quant_brain_router())
 app.include_router(create_company_operating_router())
 app.include_router(create_strategy_router())

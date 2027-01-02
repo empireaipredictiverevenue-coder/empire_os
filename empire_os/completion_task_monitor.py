@@ -280,6 +280,9 @@ def build_completion_task_monitor(
             "attempt_memory_blocker": record.get("attempt_memory_blocker"),
             "verification_job_id": record.get("verification_job_id"),
             "verification_verdict": record.get("verification_verdict"),
+            "verification_result_summary": record.get(
+                "verification_result_summary"
+            ),
             "plan_handoff_is_not_implementation": True,
             "commercial_outcome_verified": False,
             "execution_authority": "none",

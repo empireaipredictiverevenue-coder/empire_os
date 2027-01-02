@@ -1,0 +1,146 @@
+name: ATHENA CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+    branches:
+      - "**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: athena-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-regression:
+    name: Python ATHENA regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run ATHENA cognitive and RSI regression tests
+        run: >-
+          python -m pytest -q
+          tests/test_agi_control_plane.py
+          tests/test_agi_control_api.py
+          tests/test_cognitive_planner.py
+          tests/test_cognitive_decision.py
+          tests/test_specialist_resolution.py
+          tests/test_memory_retrieval.py
+          tests/test_owner_verification_evidence.py
+          tests/test_cognitive_engine.py
+          tests/test_astra_goal_context.py
+          tests/test_model_inference.py
+          tests/test_cognitive_deliberation.py
+          tests/test_cognitive_engine_inference.py
+          tests/test_inference_reliability.py
+          tests/test_reasoning_quality.py
+          tests/test_athena_persistent_lifecycle.py
+          tests/test_athena_canonical_persistence.py
+          tests/test_athena_stage_recovery_integration.py
+          tests/test_athena_atomic_stage_recovery.py
+          tests/test_athena_atomic_publication.py
+          tests/test_intelligence_router.py
+          tests/test_model_router_health_fallback.py
+          tests/test_llm_gateway_fallback.py
+          tests/test_founder_execution_ledger_completion.py
+          tests/test_completion_reconciliation.py
+          tests/test_completion_task_monitor.py
+          tests/test_agi_generation.py
+          tests/test_athena_generation_identity.py
+          tests/test_audio_provider_adapters.py
+          tests/test_cognitive_fusion.py
+          tests/test_cognitive_world_state.py
+          tests/test_llm_gateway_bounded.py
+          tests/test_rsi_engine.py
+          tests/test_rsi_runtime.py
+          tests/test_rsi_api.py
+          tests/test_rsi_evaluators.py
+          tests/test_sensevoice_provider_adapters.py
+          tests/test_a2a_identity.py
+          tests/test_agent_peer_identity.py
+          tests/test_agent_root_signing_custody_20261022.py
+          tests/test_agent_runtime_identity_evidence.py
+          tests/test_department_collaboration.py
+          tests/test_human_principal_identity.py
+          tests/test_authentik_oidc.py
+          tests/test_rsi_evidence_receipts.py
+
+  postgresql-18-validation:
+    name: PostgreSQL 18 atomic recovery integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: empiredb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d empiredb"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ATHENA_TEST_POSTGRES_ADMIN_DSN: postgresql://postgres:postgres@127.0.0.1:5432/empiredb
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install project, test and PostgreSQL driver dependencies
+        run: python -m pip install -e ".[dev,payment-ops]"
+      - name: Run live PostgreSQL 18 atomic stage recovery tests
+        run: >-
+          python -m pytest -q
+          tests/test_athena_postgresql_atomic_stage_recovery.py
+
+  frontend-build:
+    name: ATHENA OpenUI production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/search-command-centre
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/search-command-centre/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Lint changed ATHENA frontend files
+        run: >-
+          npm run lint --
+          src/app/api/athena/route-preview/route.ts
+          src/app/athena/athena-workbench.tsx
+          src/app/athena/page.tsx
+          src/app/founder/page.tsx
+          src/lib/athena-api.ts
+          src/lib/athena-openui-library.tsx
+          src/lib/athena-openui-response.ts
+      - name: Build production frontend
+        run: npm run build

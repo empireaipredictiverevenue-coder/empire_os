@@ -20,11 +20,11 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Optional
 
-# Load /root/empire_os/.env into os.environ if not already set, so
-# per-process toggles like EXCLUDE_TEST_FROM_FUNNEL_COUNTS work even
-# when the parent shell didn't source .env. Idempotent: existing
-# os.environ keys are not overwritten.
-_ENV_PATH = Path("/root/empire_os/.env")
+# Load the deployment user's Empire OS .env into os.environ if not
+# already set. Path.home() preserves /root/empire_os/.env on the
+# existing root deployment while keeping CI and other users isolated.
+# Idempotent: existing os.environ keys are not overwritten.
+_ENV_PATH = Path.home() / "empire_os" / ".env"
 if _ENV_PATH.exists():
     try:
         for _ln in _ENV_PATH.read_text().splitlines():

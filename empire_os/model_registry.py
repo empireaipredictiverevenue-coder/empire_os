@@ -106,6 +106,50 @@ class ModelSpec:
         )
 
 
+    def _metadata_positive_int(self, *keys: str) -> int | None:
+        for key in keys:
+            value = self.metadata.get(key)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            if isinstance(value, float) and not value.is_integer():
+                continue
+            parsed = int(value)
+            if parsed > 0:
+                return parsed
+        return None
+
+    @property
+    def context_tokens(self) -> int | None:
+        """Declared context-window tokens, or None when unknown."""
+        return self._metadata_positive_int("context_tokens", "context_window")
+
+    @property
+    def output_tokens(self) -> int | None:
+        """Declared maximum output tokens, or None when unknown."""
+        return self._metadata_positive_int("output_tokens", "max_output_tokens")
+
+    @property
+    def supports_structured_output(self) -> bool:
+        return self.metadata.get("structured_output", True) is not False
+
+    def provenance(self) -> dict[str, Any]:
+        """Model identity/version metadata for inference provenance records."""
+        metadata = self.metadata or {}
+        version = metadata.get("model_version") or metadata.get("version")
+        return {
+            "model_id": self.model_id,
+            "provider": self.provider,
+            "model": self.model,
+            "version": str(version) if version is not None else None,
+            "deployment": self.deployment,
+            "source": metadata.get("source"),
+            "last_reviewed": self.last_reviewed,
+            "last_benchmark": self.last_benchmark,
+            "pricing_known": bool(self.pricing_known),
+            "health": self.health,
+        }
+
+
 class ModelRegistry:
     """Merged policy + provider-discovery model registry."""
 
@@ -393,14 +437,28 @@ class ModelRegistry:
         required_capabilities: set[str] | None = None,
         require_reasoning: bool = False,
         require_vision: bool = False,
+        min_context_tokens: int | None = None,
     ) -> list[ModelSpec]:
         required_capabilities = required_capabilities or set()
+        if min_context_tokens is not None and (
+            isinstance(min_context_tokens, bool)
+            or not isinstance(min_context_tokens, int)
+            or min_context_tokens < 0
+        ):
+            raise ValueError("min_context_tokens_invalid")
         out: list[ModelSpec] = []
 
         normalized_task = str(task or "").strip().lower()
         for model in self.all():
             if normalized_task in model.disallowed_tasks:
                 continue
+            if min_context_tokens is not None:
+                declared_context = model.context_tokens
+                if (
+                    declared_context is not None
+                    and declared_context < min_context_tokens
+                ):
+                    continue
             if require_reasoning and not model.reasoning:
                 continue
             if require_vision and not model.vision:
@@ -422,6 +480,12 @@ class ModelRegistry:
         )
 
         return out
+
+    def capabilities(self) -> list[str]:
+        discovered: set[str] = set()
+        for model in self.all():
+            discovered.update(model.capabilities)
+        return sorted(discovered)
 
     def summary(self) -> dict[str, Any]:
         models = self.all()

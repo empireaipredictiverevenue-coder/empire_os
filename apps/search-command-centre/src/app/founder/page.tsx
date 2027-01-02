@@ -128,6 +128,11 @@ export default async function FounderPage() {
                   ← Search Command Centre
                 </Link>
                 <Link
+                  href="/athena"
+                  className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-300 hover:text-cyan-200"
+                >
+                  ATHENA AGI workbench →
+                </Link>                <Link
                   href="/predictive-revenue"
                   className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-300 hover:text-cyan-200"
                 >
