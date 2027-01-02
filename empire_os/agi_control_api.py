@@ -33,6 +33,7 @@ from empire_os.cognitive_decision import (
 from empire_os.cognitive_engine import run_cognitive_engine
 from empire_os.specialist_resolution import resolve_specialist_disciplines
 from empire_os.agi_memory import build_memory_query, review_memory_item
+from empire_os.astra_goal_context import load_astra_goal_context
 from empire_os.memory_retrieval import retrieve_memory
 from empire_os.agi_orchestrator import build_agi_orchestration_packet
 from empire_os.agi_capabilities import (
@@ -146,6 +147,7 @@ class DeliberativePlanRequest(BaseModel):
     specialist_source: str = "caller_supplied"
     memory_source: str = "query_only"
     memory_tenant_id: str | None = Field(default=None, max_length=256)
+    astra_goal_source: str = "none"
 
 
 class CognitiveCycleRequest(BaseModel):
@@ -168,6 +170,7 @@ class CognitiveCycleRequest(BaseModel):
     specialist_source: str = "caller_supplied"
     memory_source: str = "query_only"
     memory_tenant_id: str | None = Field(default=None, max_length=256)
+    astra_goal_source: str = "none"
 
 
 class SpecialistResolutionRequest(BaseModel):
@@ -203,6 +206,7 @@ class CognitiveRunRequest(BaseModel):
     specialist_source: str = "caller_supplied"
     memory_source: str = "owners"
     memory_tenant_id: str | None = Field(default=None, max_length=256)
+    astra_goal_source: str = "none"
     verification_evidence: list[dict[str, Any]] = Field(
         default_factory=list, max_length=20
     )
@@ -562,6 +566,7 @@ def create_agi_control_router(
                 specialist_source=req.specialist_source,
                 memory_source=req.memory_source,
                 memory_tenant_id=req.memory_tenant_id,
+                astra_goal_source=req.astra_goal_source,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -585,9 +590,14 @@ def create_agi_control_router(
                 specialist_source=req.specialist_source,
                 memory_source=req.memory_source,
                 memory_tenant_id=req.memory_tenant_id,
+                astra_goal_source=req.astra_goal_source,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/astra/goal-context/preview")
+    def astra_goal_context_preview():
+        return load_astra_goal_context()
 
     @router.post("/specialists/resolve/preview")
     def specialist_resolution_preview(req: SpecialistResolutionRequest):
@@ -690,6 +700,7 @@ def create_agi_control_router(
                 specialist_source=req.specialist_source,
                 memory_source=req.memory_source,
                 memory_tenant_id=req.memory_tenant_id,
+                astra_goal_source=req.astra_goal_source,
                 verification_evidence=req.verification_evidence,
                 verification_evidence_source=req.verification_evidence_source,
                 completion_snapshot=snapshot,

@@ -37,6 +37,11 @@ from empire_os.agi_control_plane import (
     fuse_multimodal_perception_evidence,
 )
 from empire_os.agi_memory import build_memory_query
+from empire_os.astra_goal_context import (
+    ASTRA_GOAL_CONTEXT_SOURCES,
+    context_grounding_refs,
+    load_astra_goal_context,
+)
 from empire_os.memory_retrieval import retrieve_memory
 from empire_os.specialist_resolution import resolve_specialist_disciplines
 from empire_os.cognitive_world_state import (
@@ -63,6 +68,7 @@ MAX_EVIDENCE_REFS = 200
 MAX_CONDITIONS = 20
 MAX_SPECIALISTS = 100
 MAX_GRANTS = 50
+MAX_GOALS = 20
 MAX_OBSERVATIONS = 500
 
 SELECTION_POLICY = "transparent_lexicographic_reversibility_first_not_optimal"
@@ -663,7 +669,14 @@ def _normalise_options(
         evidence_refs = _string_list(
             raw.get("evidence_refs", []), "evidence_refs", max_items=MAX_EVIDENCE_REFS
         )
-        produces = _string_list(raw.get("produces", []), "produces", max_items=MAX_ITEMS)
+        produces = _string_list(
+            raw.get("produces", []), "produces", max_items=MAX_ITEMS
+        )
+        supports_goal_keys = _string_list(
+            raw.get("supports_goal_keys", []),
+            "supports_goal_keys",
+            max_items=MAX_GOALS,
+        )
 
         addresses_criteria: list[str] = []
         for item in _string_list(
@@ -805,6 +818,7 @@ def _normalise_options(
             "evidence_refs": evidence_refs,
             "addresses_criteria": addresses_criteria,
             "produces": produces,
+            "supports_goal_keys": supports_goal_keys,
             "required_world_conditions": conditions,
             "steps": steps,
             "dependency_order": dependency_order,
@@ -988,6 +1002,14 @@ def _next_evidence_steps(blockers: Sequence[str], unknowns: Sequence[str]) -> li
             action = "map_acceptance_criteria_to_plan_steps"
         elif code.startswith("requested_artifact_not_addressed:"):
             action = "map_requested_artifacts_to_plan_steps"
+        elif code.startswith("astra_primary_goal_not_supported:"):
+            action = "align_option_with_primary_astra_goal"
+        elif code.startswith("astra_goal_key_not_declared:"):
+            action = "use_declared_astra_goal_keys"
+        elif code.startswith(
+            ("astra_goal_context_not_available:", "unknown:astra_goal_context_")
+        ):
+            action = "refresh_astra_executive_snapshot_or_retain_held_state"
         elif code in {"assumptions_required", "stop_conditions_required"}:
             action = "add_explicit_assumptions_and_stop_conditions"
         elif code.startswith("approval_required_for_side_effect:"):
@@ -1038,6 +1060,7 @@ def build_deliberative_plan(
     memory_source: str = "query_only",
     memory_tenant_id: str | None = None,
     memory_retrieved_at: str | None = None,
+    astra_goal_source: str = "none",
 ) -> dict[str, Any]:
     """Evaluate candidate plan options and return an auditable plan preview.
 
@@ -1085,6 +1108,44 @@ def build_deliberative_plan(
         memory_retrieved_at = _aware_timestamp(
             memory_retrieved_at, "memory_retrieved_at"
         )
+    astra_goal_source = (
+        _text(
+            astra_goal_source,
+            "astra_goal_source",
+            required=False,
+            max_length=32,
+        ).lower()
+        or "none"
+    )
+    if astra_goal_source not in ASTRA_GOAL_CONTEXT_SOURCES:
+        raise ValueError("unsupported_astra_goal_source")
+    astra_context = (
+        load_astra_goal_context() if astra_goal_source == "owners" else None
+    )
+    astra_available = bool(
+        isinstance(astra_context, Mapping)
+        and astra_context.get("status") == "AVAILABLE"
+    )
+    astra_goal_keys: set[str] = set()
+    astra_primary_goal_key: str | None = None
+    astra_grounding_refs: list[str] = []
+    astra_context_blockers: list[str] = []
+    if isinstance(astra_context, Mapping) and not astra_available:
+        context_status = str(astra_context.get("status") or "UNKNOWN").lower()
+        failure_reason = str(astra_context.get("failure_reason") or "unknown")
+        astra_context_blockers.append(
+            f"astra_goal_context_not_available:{context_status}:{failure_reason}"
+        )
+    if astra_available:
+        astra_grounding_refs = context_grounding_refs(astra_context)
+        astra_goal_keys = {
+            str(goal.get("key"))
+            for goal in astra_context.get("goals") or []
+            if isinstance(goal, Mapping) and goal.get("key")
+        }
+        primary_goal = astra_context.get("primary_goal")
+        if isinstance(primary_goal, Mapping) and primary_goal.get("key"):
+            astra_primary_goal_key = str(primary_goal["key"])
 
     authority_mode = _text(
         authority_mode, "authority_mode", required=False, max_length=32
@@ -1106,6 +1167,7 @@ def build_deliberative_plan(
     grounding_refs = set(task["grounding_evidence_refs"])
     if world is not None:
         grounding_refs |= world["evidence_refs"]
+    grounding_refs.update(astra_grounding_refs)
 
     normalised_options = _normalise_options(options, task=task)
 
@@ -1163,6 +1225,8 @@ def build_deliberative_plan(
     option_results: list[dict[str, Any]] = []
     for option in normalised_options:
         blockers: list[str] = []
+        if astra_goal_source == "owners":
+            blockers.extend(astra_context_blockers)
         if not option["assumptions"]:
             blockers.append("assumptions_required")
         if not option["stop_conditions"]:
@@ -1267,6 +1331,42 @@ def build_deliberative_plan(
         )
         blockers.extend(world_blockers)
 
+        declared_goal_keys = list(option["supports_goal_keys"])
+        goal_alignment: dict[str, Any] = {
+            "status": "NOT_EVALUATED",
+            "primary_goal_key": astra_primary_goal_key,
+            "primary_goal_supported": False,
+            "supported_goal_keys": list(declared_goal_keys),
+            "unknown_goal_keys": [],
+            "execution_authority": "none",
+        }
+        if astra_goal_source == "owners":
+            if not astra_available:
+                goal_alignment["status"] = "UNKNOWN_CONTEXT_NOT_AVAILABLE"
+            else:
+                unknown_goal_keys = sorted(
+                    key for key in declared_goal_keys if key not in astra_goal_keys
+                )
+                for key in unknown_goal_keys:
+                    blockers.append(f"astra_goal_key_not_declared:{key}")
+                primary_supported = (
+                    astra_primary_goal_key is not None
+                    and astra_primary_goal_key in declared_goal_keys
+                )
+                if not primary_supported:
+                    blockers.append(
+                        "astra_primary_goal_not_supported:"
+                        f"{astra_primary_goal_key}"
+                    )
+                if unknown_goal_keys:
+                    goal_alignment["status"] = "UNKNOWN_GOAL_KEYS"
+                elif primary_supported:
+                    goal_alignment["status"] = "PRIMARY_GOAL_SUPPORTED"
+                else:
+                    goal_alignment["status"] = "PRIMARY_GOAL_NOT_SUPPORTED"
+                goal_alignment["primary_goal_supported"] = primary_supported
+                goal_alignment["unknown_goal_keys"] = unknown_goal_keys
+
         unique_blockers = sorted(set(blockers))
         steps_by_id = {step["step_id"]: step for step in option["steps"]}
         ordered_steps = []
@@ -1308,6 +1408,8 @@ def build_deliberative_plan(
             "evidence_refs": list(option["evidence_refs"]),
             "addresses_criteria": list(option["addresses_criteria"]),
             "produces": list(option["produces"]),
+            "supports_goal_keys": list(option["supports_goal_keys"]),
+            "astra_goal_alignment": goal_alignment,
             "required_world_conditions": list(option["required_world_conditions"]),
             "world_condition_checks": world_condition_checks,
             "specialist_resolution": step_specialist_resolution,
@@ -1371,6 +1473,11 @@ def build_deliberative_plan(
             "RESOLVED"
         ):
             unknowns.append(f"specialist_availability_not_resolved:{discipline}")
+    if astra_goal_source == "owners" and not astra_available:
+        context_status = str(
+            (astra_context or {}).get("status") or "UNKNOWN"
+        ).lower()
+        unknowns.append(f"astra_goal_context_{context_status}")
     if selected is None:
         unknowns.append("no_eligible_plan_option")
 
@@ -1423,6 +1530,11 @@ def build_deliberative_plan(
             for step in (selected["steps"] if selected is not None else [])
         ],
     }
+    if astra_available:
+        plan_payload["astra_goal_context_digest"] = astra_context[
+            "snapshot_digest"
+        ]
+        plan_payload["astra_primary_goal_key"] = astra_primary_goal_key
     plan_digest = _digest(plan_payload)
 
     return {
@@ -1509,6 +1621,61 @@ def build_deliberative_plan(
         "memory_source": memory_source,
         "memory_tenant_id": memory_tenant_id,
         "memory_retrieval": memory_retrieval,
+        "astra_goal_source": astra_goal_source,
+        "astra_goal_context": (
+            dict(astra_context) if isinstance(astra_context, Mapping) else None
+        ),
+        "astra_goal_context_trace": (
+            None
+            if astra_goal_source == "none"
+            else {
+                "status": (
+                    astra_context.get("status")
+                    if isinstance(astra_context, Mapping)
+                    else "UNKNOWN"
+                ),
+                "failure_reason": (
+                    astra_context.get("failure_reason")
+                    if isinstance(astra_context, Mapping)
+                    else None
+                ),
+                "source_owner": (
+                    astra_context.get("source_owner")
+                    if isinstance(astra_context, Mapping)
+                    else None
+                ),
+                "source_ref": (
+                    astra_context.get("source_ref")
+                    if isinstance(astra_context, Mapping)
+                    else None
+                ),
+                "snapshot_digest": (
+                    astra_context.get("snapshot_digest")
+                    if isinstance(astra_context, Mapping)
+                    else None
+                ),
+                "primary_goal_key": astra_primary_goal_key,
+                "goal_count": (
+                    astra_context.get("goal_count")
+                    if isinstance(astra_context, Mapping)
+                    else 0
+                ),
+                "world_state_observed_at": (
+                    astra_context.get("world_state_observed_at")
+                    if isinstance(astra_context, Mapping)
+                    else None
+                ),
+                "grounding_refs_added": list(astra_grounding_refs),
+                "owner_schema_validated": astra_available,
+                "authority_transferred": False,
+                "execution_authority": "none",
+            }
+        ),
+        "selected_astra_goal_alignment": (
+            None
+            if selected is None
+            else dict(selected["astra_goal_alignment"])
+        ),
         "verification_requirements": {
             "independent_verifier": True,
             "evidence_check": True,
@@ -1565,6 +1732,7 @@ def run_cognitive_cycle_preview(
     specialist_source: str = "caller_supplied",
     memory_source: str = "query_only",
     memory_tenant_id: str | None = None,
+    astra_goal_source: str = "none",
 ) -> dict[str, Any]:
     """Run the bounded headless ATHENA preview cycle without side effects.
 
@@ -1619,6 +1787,7 @@ def run_cognitive_cycle_preview(
         specialist_source=specialist_source,
         memory_source=memory_source,
         memory_tenant_id=memory_tenant_id,
+        astra_goal_source=astra_goal_source,
     )
     from empire_os.cognitive_decision import evaluate_plan_decision
 
@@ -1666,6 +1835,9 @@ def run_cognitive_cycle_preview(
         "memory_query": plan["memory_query"],
         "memory_source": plan["memory_source"],
         "memory_retrieval": plan["memory_retrieval"],
+        "astra_goal_source": plan["astra_goal_source"],
+        "astra_goal_context": plan["astra_goal_context"],
+        "astra_goal_context_trace": plan["astra_goal_context_trace"],
         "specialist_resolution_source": plan[
             "specialist_resolution_source"
         ],

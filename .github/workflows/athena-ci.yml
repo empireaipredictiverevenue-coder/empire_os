@@ -42,6 +42,7 @@ jobs:
           tests/test_memory_retrieval.py
           tests/test_owner_verification_evidence.py
           tests/test_cognitive_engine.py
+          tests/test_astra_goal_context.py
           tests/test_model_inference.py
           tests/test_cognitive_deliberation.py
           tests/test_cognitive_engine_inference.py

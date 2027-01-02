@@ -18,6 +18,7 @@ from empire_os.agi_control_plane import (
     build_frontier_task_packet,
     fuse_multimodal_perception_evidence,
 )
+from empire_os.astra_goal_context import ASTRA_GOAL_CONTEXT_SOURCES
 from empire_os.cognitive_decision import (
     collect_owner_verification_evidence,
     evaluate_plan_decision,
@@ -368,6 +369,7 @@ def run_cognitive_engine(
     specialist_source: str = "caller_supplied",
     memory_source: str = "owners",
     memory_tenant_id: str | None = None,
+    astra_goal_source: str = "none",
     verification_evidence: Sequence[Mapping[str, Any]] = (),
     verification_evidence_source: str = "caller_supplied",
     completion_snapshot: Mapping[str, Any] | None = None,
@@ -506,6 +508,11 @@ def run_cognitive_engine(
         })
         return int(inference.get("attempt_count") or 0) > 0
 
+    if not isinstance(astra_goal_source, str):
+        raise ValueError("unsupported_astra_goal_source")
+    astra_goal_source = astra_goal_source.strip().lower() or "none"
+    if astra_goal_source not in ASTRA_GOAL_CONTEXT_SOURCES:
+        raise ValueError("unsupported_astra_goal_source")
     if verification_evidence_source not in {"caller_supplied", "owners"}:
         raise ValueError("unsupported_verification_evidence_source")
     evidence_rows = list(verification_evidence or [])
@@ -561,6 +568,7 @@ def run_cognitive_engine(
         "specialist_source": specialist_source,
         "memory_source": memory_source,
         "memory_tenant_id": memory_tenant_id,
+        "astra_goal_source": astra_goal_source,
         "verification_evidence": list(verification_evidence or []),
         "verification_evidence_source": verification_evidence_source,
         "completion_snapshot": completion_snapshot,
@@ -960,6 +968,13 @@ def run_cognitive_engine(
             "memory_retrieval": (
                 None if plan is None else plan.get("memory_retrieval")
             ),
+            "astra_goal_source": astra_goal_source,
+            "astra_goal_context": (
+                None if plan is None else plan.get("astra_goal_context")
+            ),
+            "astra_goal_context_trace": (
+                None if plan is None else plan.get("astra_goal_context_trace")
+            ),
             "intelligence_context": intelligence_context,
             "model_inference": model_inference_record,
             "specialist_allocation": allocation,
@@ -979,6 +994,20 @@ def run_cognitive_engine(
                 "warden_governor_capability_grant_connected": False,
                 "canonical_external_memory_owners_connected": False,
                 "local_memory_owners_connected": memory_source == "owners",
+                "astra_goal_context_adapter_enabled": (
+                    astra_goal_source == "owners"
+                ),
+                "astra_goal_context_available": bool(
+                    isinstance(
+                        None if plan is None else plan.get(
+                            "astra_goal_context_trace"
+                        ),
+                        Mapping,
+                    )
+                    and (
+                        plan.get("astra_goal_context_trace") or {}
+                    ).get("status") == "AVAILABLE"
+                ),
                 "owner_collected_verification_connected": (
                     verification_evidence_source == "owners"
                 ),
@@ -1354,12 +1383,15 @@ def run_cognitive_engine(
         memory_source=memory_source,
         memory_tenant_id=memory_tenant_id,
         memory_retrieved_at=timestamp,
+        astra_goal_source=astra_goal_source,
     )
     capabilities_used.append("cognitive_planner.build_deliberative_plan")
     if memory_source == "owners":
         capabilities_used.append("memory_retrieval.retrieve_memory")
     if specialist_source == "owners":
         capabilities_used.append("specialist_resolution.resolve_specialist_disciplines")
+    if astra_goal_source == "owners":
+        capabilities_used.append("astra_goal_context.load_astra_goal_context")
 
     memory_retrieval = plan.get("memory_retrieval")
     memory_items = (
@@ -1386,12 +1418,23 @@ def run_cognitive_engine(
         plan_state=plan.get("plan_state"),
     )
     stages.append(option_row)
+    astra_trace = plan.get("astra_goal_context_trace")
     planning_stage = _stage(
         "planning",
         plan.get("plan_state", "UNKNOWN"),
         plan_ref=plan.get("plan_ref"),
         plan_digest=plan.get("plan_digest"),
         selected_option_id=plan.get("selected_option_id"),
+        astra_goal_context_status=(
+            astra_trace.get("status")
+            if isinstance(astra_trace, Mapping)
+            else None
+        ),
+        astra_primary_goal_key=(
+            astra_trace.get("primary_goal_key")
+            if isinstance(astra_trace, Mapping)
+            else None
+        ),
         revision_round=0,
     )
     stages.append(planning_stage)
@@ -1527,6 +1570,7 @@ def run_cognitive_engine(
                         memory_source=memory_source,
                         memory_tenant_id=memory_tenant_id,
                         memory_retrieved_at=timestamp,
+                        astra_goal_source=astra_goal_source,
                     )
                 except ValueError as exc:
                     candidate_plan = None
@@ -1806,6 +1850,31 @@ def run_cognitive_engine(
             "stage": "world_state_projection",
             "detail": "world_state_not_supplied",
         })
+    if astra_goal_source == "owners" and isinstance(astra_trace, Mapping):
+        if astra_trace.get("status") != "AVAILABLE":
+            attention.append({
+                "priority": 88,
+                "code": "astra_goal_context_unavailable",
+                "stage": "planning",
+                "detail": str(
+                    astra_trace.get("failure_reason")
+                    or astra_trace.get("status")
+                )[:300],
+                "requires": "valid_astra_executive_snapshot",
+            })
+        elif plan.get("plan_state") == "HELD" and any(
+            str(blocker).startswith("astra_primary_goal_not_supported:")
+            for blocker in _as_list(plan.get("blockers"))
+        ):
+            attention.append({
+                "priority": 78,
+                "code": "astra_primary_goal_not_aligned",
+                "stage": "planning",
+                "detail": str(
+                    astra_trace.get("primary_goal_key") or ""
+                )[:128],
+                "requires": "option_supports_primary_astra_goal",
+            })
     if plan.get("plan_state") == "HELD":
         attention.append({
             "priority": 90,
